@@ -1,0 +1,33 @@
+// detail_transfer.vue — root: class="main-content detail-transfer-page"
+
+.detail-transfer-page {
+  .transfer-info p {
+    margin-bottom: 0.5rem;
+  }
+
+  .invoice {
+    background: #fff;
+    padding: 20px;
+  }
+
+  .invoice-print {
+    background: #fff;
+  }
+
+  .table th {
+    border-top: 1px solid #dee2e6;
+    font-weight: 600;
+  }
+
+  .bg-light {
+    background-color: #f8f9fa !important;
+  }
+
+  .shadow-sm {
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075) !important;
+  }
+
+  .transfer-detail-qty-value {
+    font-size: 1.2em;
+  }
+}

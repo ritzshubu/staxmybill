@@ -1,0 +1,142 @@
+// JS-built tables for report print / window.open (stylesheets copied into new window)
+
+.report-html-export-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10px;
+}
+
+.report-html-export-th {
+  border: 1px solid #ddd;
+  padding: 6px 8px;
+  background-color: #f5f5f5;
+  font-weight: bold;
+  text-align: left;
+}
+
+.report-html-export-td {
+  border: 1px solid #ddd;
+  padding: 6px 8px;
+  text-align: left;
+}
+
+.report-html-export-td--details {
+  max-width: 400px;
+  word-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+// Return ratio + profit & loss summary print tables
+.rpt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  margin-top: 16px;
+}
+
+.rpt-th-title {
+  border: 1px solid #ddd;
+  padding: 12px;
+  background-color: #f5f5f5;
+  font-weight: bold;
+  text-align: left;
+}
+
+.rpt-td-meta {
+  border: 1px solid #ddd;
+  padding: 8px;
+  background-color: #f9f9f9;
+  font-size: 10px;
+}
+
+.rpt-td-sep {
+  border: 1px solid #ddd;
+  padding: 4px;
+  background-color: #f5f5f5;
+}
+
+.rpt-td {
+  border: 1px solid #ddd;
+  padding: 8px;
+}
+
+.rpt-td-right {
+  border: 1px solid #ddd;
+  padding: 8px;
+  text-align: right;
+}
+
+.rpt-td-indent {
+  padding-left: 24px;
+}
+
+.rpt-w600 {
+  font-weight: 600;
+}
+
+.rpt-w700 {
+  font-weight: 700;
+}
+
+.rpt-bg-sales {
+  background-color: #e6f0ff;
+}
+
+.rpt-bg-purchases {
+  background-color: #e6fbf6;
+}
+
+.rpt-bg-revenue {
+  background-color: #eef0ff;
+}
+
+.rpt-bg-paiement-net {
+  background-color: #eef2f7;
+}
+
+.rpt-bg-profit-fifo {
+  background-color: #e6fbff;
+}
+
+.rpt-bg-profit-avg {
+  background-color: #fff8e1;
+}
+
+// Analytics_Report print HTML
+.analytics-print-card {
+  page-break-inside: avoid;
+}
+
+.analytics-print-table {
+  width: 100%;
+}
+
+.analytics-print-row {
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.analytics-print-cell {
+  padding: 8px;
+  text-align: left;
+}
+
+.analytics-print-cell--right {
+  padding: 8px;
+  text-align: right;
+}
+
+.analytics-print-stack {
+  margin-bottom: 16px;
+}
+
+.analytics-print-flex-between {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.analytics-print-hint {
+  font-size: 11px;
+  color: #666;
+}
