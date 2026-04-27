@@ -88,14 +88,14 @@ return [
     'NoPaymentRecords' => 'No payment records yet.',
 
     // Offline submitted page
-    'PaymentProofSubmitted' => 'Payment Proof Submitted',
-    'ProofReceivedPendingReview' => 'Your proof of payment has been received and is pending review by our team.',
-    'PendingVerification' => 'Pending Verification',
-    'WhatHappensNext' => 'What happens next?',
-    'StepReviewProof' => 'Our team will review your payment proof.',
-    'StepSubscriptionActivated' => 'Once verified, your subscription will be activated automatically.',
-    'StepEmailConfirmation' => 'You\'ll receive an email once your plan is active.',
-    'BackToDashboard' => 'Back to Dashboard',
+    'PaymentProofSubmitted' => 'Thanks for your payment!',
+    'ProofReceivedPendingReview' => 'We\'ve received your payment proof and our team is reviewing it now.',
+    'PendingVerification' => 'Review in progress',
+    'WhatHappensNext' => 'What to expect next:',
+    'StepReviewProof' => 'Our team will quickly verify your payment details.',
+    'StepSubscriptionActivated' => 'Once verified, your subscription will unlock automatically.',
+    'StepEmailConfirmation' => 'We\'ll send you an email the moment your plan is active.',
+    'BackToDashboard' => 'Return to Dashboard',
 
     // Plans page
     'ChooseYourPlan' => 'Choose Your Plan',
