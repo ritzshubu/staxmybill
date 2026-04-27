@@ -76,7 +76,7 @@ return [
     'feat_pos'                 => 'Seamless POS, sales & inventory tracking',
     'feat_warehouse'           => 'Built-in barcode scanning & multi-warehouse support',
     'feat_ready'               => 'Up and running in under 60 seconds!',
-    'subdomain'                => 'Your Custome Domain',
+    'subdomain'                => 'Your Custom Domain',
     'subdomain_hint_reg'       => 'Lowercase letters, numbers, and hyphens only.',
     'company_name'             => 'Your Business name',
     'admin_email'              => 'Admin email',
