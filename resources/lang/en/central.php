@@ -2,17 +2,17 @@
 
 return [
     // checkout_offline_submitted
-    'PaymentProofSubmitted' => 'Payment Proof Submitted',
-    'ProofReceivedPendingReview' => 'Your proof of payment has been received and is pending review by our team.',
+    'PaymentProofSubmitted' => 'Thanks for your payment!',
+    'ProofReceivedPendingReview' => 'We\'ve received your payment proof and our team is reviewing it now.',
     'Plan' => 'Plan',
     'Reference' => 'Reference',
     'Status' => 'Status',
-    'PendingVerification' => 'Pending Verification',
-    'WhatHappensNext' => 'What happens next?',
-    'StepReviewProof' => 'Our team will review your payment proof.',
-    'StepWorkspaceCreated' => 'Once verified, your workspace will be created automatically.',
-    'StepEmailWorkspaceDetails' => 'You\'ll receive an email with your workspace login details.',
-    'BackToHome' => 'Back to Home',
+    'PendingVerification' => 'Review in progress',
+    'WhatHappensNext' => 'What to expect next:',
+    'StepReviewProof' => 'Our team will quickly verify your payment details.',
+    'StepWorkspaceCreated' => 'Once verified, we\'ll automatically create your workspace.',
+    'StepEmailWorkspaceDetails' => 'We\'ll email you your workspace login details the moment it\'s ready.',
+    'BackToHome' => 'Return to Home',
 
     // checkout
     'Checkout' => 'Checkout',

@@ -2,8 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Services\DatabaseSqlExporter;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 class CentralDatabaseBackup extends Command
 {
@@ -32,44 +34,20 @@ class CentralDatabaseBackup extends Command
         $filename  = 'central-backup-' . $timestamp . '.sql';
         $outputPath = $backupDir . '/' . $filename;
 
-        $dumpPath = env('DUMP_PATH', 'mysqldump');
-        $user     = env('DB_USERNAME');
-        $password = env('DB_PASSWORD');
-        $host     = env('DB_HOST', '127.0.0.1');
-        $port     = env('DB_PORT', '3306');
-        $database = env('DB_DATABASE');
-
-        $cmd  = escapeshellarg($dumpPath);
-        $cmd .= ' --user=' . escapeshellarg($user);
-        if ($password !== '' && $password !== null) {
-            $cmd .= ' --password=' . escapeshellarg($password);
-        }
-        $cmd .= ' --host=' . escapeshellarg($host);
-        $cmd .= ' --port=' . escapeshellarg($port);
-        $cmd .= ' --single-transaction --skip-lock-tables --routines --triggers';
-        $cmd .= ' ' . escapeshellarg($database);
-        $cmd .= ' > ' . escapeshellarg($outputPath);
-
-        $output = [];
-        $returnVar = null;
-        \exec($cmd . ' 2>&1', $output, $returnVar);
-
-        if ($returnVar !== 0) {
-            $err = 'Exit code: ' . $returnVar;
-            if (! empty($output)) {
-                $err .= "\n" . implode("\n", $output);
-            } elseif (file_exists($outputPath) && filesize($outputPath) > 0) {
-                $err .= "\n" . trim((string) @file_get_contents($outputPath));
-            }
+        try {
+            /** @var DatabaseSqlExporter $exporter */
+            $exporter = app(DatabaseSqlExporter::class);
+            $exporter->export(DB::connection(), $outputPath);
+        } catch (\Throwable $e) {
             if (file_exists($outputPath)) {
                 @unlink($outputPath);
             }
-            $this->line('ERROR_DETAILS: ' . $err);
-            return $returnVar;
+            $this->line('ERROR_DETAILS: ' . $e->getMessage());
+            return 1;
         }
 
         if (! file_exists($outputPath) || filesize($outputPath) === 0) {
-            $this->line('ERROR_DETAILS: Backup file is empty or missing after mysqldump completed.');
+            $this->line('ERROR_DETAILS: Backup file is empty or missing after export.');
             if (file_exists($outputPath)) {
                 @unlink($outputPath);
             }

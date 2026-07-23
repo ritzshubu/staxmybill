@@ -2,8 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Services\DatabaseSqlExporter;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 class DatabaseBackUp extends Command
 {
@@ -48,30 +50,26 @@ class DatabaseBackUp extends Command
             @unlink($path);
         }
 
-        $db_pass = env('DB_PASSWORD');
         $filename = 'backup-'.Carbon::now()->format('Y-m-d').'.sql';
         $outputPath = $backupDir.'/'.$filename;
 
-        if ($db_pass != '') {
-            $command = env('DUMP_PATH').' --user='.env('DB_USERNAME')." --password='".$db_pass."' --host=".env('DB_HOST').' '.env('DB_DATABASE').' > '.$outputPath;
-        } else {
-            $command = env('DUMP_PATH').' --user='.env('DB_USERNAME').' --password='.$db_pass.' --host='.env('DB_HOST').' '.env('DB_DATABASE').' > '.$outputPath;
-        }
-
-        $output = [];
-        $returnVar = null;
-        \exec($command.' 2>&1', $output, $returnVar);
-
-        if ($returnVar !== 0) {
-            $err = 'Exit code: '.$returnVar;
-            if (!empty($output)) {
-                $err .= "\n".implode("\n", $output);
-            } elseif (file_exists($outputPath) && filesize($outputPath) > 0) {
-                $err .= "\n".trim(@file_get_contents($outputPath));
+        try {
+            /** @var DatabaseSqlExporter $exporter */
+            $exporter = app(DatabaseSqlExporter::class);
+            $exporter->export(DB::connection(), $outputPath);
+        } catch (\Throwable $e) {
+            if (file_exists($outputPath)) {
+                @unlink($outputPath);
             }
-            $this->line('ERROR_DETAILS: '.$err);
+            $this->line('ERROR_DETAILS: '.$e->getMessage());
+            return 1;
         }
 
-        return $returnVar ?? 0;
+        if (!file_exists($outputPath) || filesize($outputPath) === 0) {
+            $this->line('ERROR_DETAILS: Backup file is empty or missing after export.');
+            return 1;
+        }
+
+        return 0;
     }
 }
