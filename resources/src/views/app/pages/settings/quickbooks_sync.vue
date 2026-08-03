@@ -40,7 +40,7 @@
         <!-- Settings tab (manual .env edit via API) -->
         <b-tab :title="$t('Settings')">
           <div class="row border rounded p-3 mt-3">
-            <b-form @submit.prevent="save" class="qb-form-full">
+            <b-form @submit.prevent="save" style="width:100%">
               <b-row>
                  <b-col md="6">
                   <b-form-group :label="$t('Client_ID')">
@@ -111,7 +111,7 @@
 
         <!-- Clients Sync Tab -->
         <b-tab :title="$t('Clients_Sync')">
-          <div class="row rounded p-3 mt-3 w-100 qb-sync-panel">
+          <div class="row rounded p-3 mt-3 w-100" style="background:#0f172a10;border:1px solid #e5e7eb">
 
             <!-- If not connected, show an alert with a connect button -->
             <b-alert
@@ -130,9 +130,9 @@
             <!-- Stats + progress -->
             <b-row class="w-100">
               <b-col md="3" class="mb-3">
-                <b-card class="h-100 shadow-sm border-0 qb-stat-card-total">
+                <b-card class="h-100 shadow-sm border-0" style="background:linear-gradient(135deg,#eef2ff,#e0e7ff)">
                   <div class="d-flex align-items-center">
-                    <div class="mr-3 qb-emoji-icon">👥</div>
+                    <div class="mr-3" style="font-size:26px">👥</div>
                     <div>
                       <div class="text-muted small">{{ $t('Total_Clients') }}</div>
                       <div class="h4 mb-0">{{ clientStats.total }}</div>
@@ -142,9 +142,9 @@
               </b-col>
 
               <b-col md="3" class="mb-3">
-                <b-card class="h-100 shadow-sm border-0 qb-stat-card-synced">
+                <b-card class="h-100 shadow-sm border-0" style="background:linear-gradient(135deg,#dcfce7,#bbf7d0)">
                   <div class="d-flex align-items-center">
-                    <div class="mr-3 qb-emoji-icon">✅</div>
+                    <div class="mr-3" style="font-size:26px">✅</div>
                     <div>
                       <div class="text-muted small">{{ $t('Synced') }}</div>
                       <div class="h4 mb-0">{{ clientStats.synced }}</div>
@@ -154,9 +154,9 @@
               </b-col>
 
               <b-col md="3" class="mb-3">
-                <b-card class="h-100 shadow-sm border-0 qb-stat-card-failed">
+                <b-card class="h-100 shadow-sm border-0" style="background:linear-gradient(135deg,#fee2e2,#fecaca)">
                   <div class="d-flex align-items-center">
-                    <div class="mr-3 qb-emoji-icon">⚠️</div>
+                    <div class="mr-3" style="font-size:26px">⚠️</div>
                     <div>
                       <div class="text-muted small">{{ $t('Not_Synced') }}</div>
                       <div class="h4 mb-0">{{ clientStats.not_synced }}</div>
@@ -295,7 +295,7 @@
 
         <!-- Audit tab -->
         <b-tab :title="$t('Audit')">
-          <div class="row border rounded p-3 mt-3 qb-form-full">
+          <div class="row border rounded p-3 mt-3" style="width:100%">
             <div class="d-flex align-items-center mb-2">
               <b-form-select v-model="level" :options="levelOptions" class="mr-2" @change="loadAudits(1)" />
               <b-button variant="outline-secondary" size="sm" @click="loadAudits(page)">{{ $t('Refresh') }}</b-button>
@@ -325,7 +325,7 @@
                     <td>{{ a.sale_id || '-' }}</td>
                     <td>{{ a.realm_id || '-' }}</td>
                     <td>{{ a.environment }}</td>
-                    <td class="text-truncate qb-audit-message">{{ a.message }}</td>
+                    <td class="text-truncate" style="max-width:300px">{{ a.message }}</td>
                     <td>{{ a.http_code || '-' }}</td>
                   </tr>
                 </tbody>

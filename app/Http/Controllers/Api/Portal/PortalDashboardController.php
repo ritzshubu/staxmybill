@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Portal;
 
 use App\Http\Controllers\Controller;
+use App\Models\Client;
 use App\Models\Sale;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -35,7 +36,9 @@ class PortalDashboardController extends Controller
             ->where('statut', 'completed')
             ->sum('paid_amount');
 
-        $totalDue = $totalAmount - $totalPaid;
+        $salesDue = $totalAmount - $totalPaid;
+        $openingBalance = (float) (Client::whereKey($clientId)->value('opening_balance') ?? 0);
+        $totalDue = $salesDue + $openingBalance;
 
         $recentInvoices = Sale::whereNull('deleted_at')
             ->where('client_id', $clientId)
@@ -48,6 +51,8 @@ class PortalDashboardController extends Controller
             'total_invoices' => $totalInvoices,
             'total_amount' => (float) $totalAmount,
             'total_paid' => (float) $totalPaid,
+            'sales_due' => (float) $salesDue,
+            'opening_balance' => (float) $openingBalance,
             'total_due' => (float) $totalDue,
             'recent_invoices' => $recentInvoices->map(function ($s) {
                 return [

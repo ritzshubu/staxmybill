@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page negative-stock-report p-2 p-md-4">
+  <div class="main-content p-2 p-md-4">
     <breadcumb :page="$t('Negative_Stock_Report')" :folder="$t('Reports')" />
 
     <b-card class="toolbar-card shadow-soft mb-3 border-0">
@@ -31,7 +31,7 @@
           <div class="export-block">
             <label class="mb-1 d-block text-muted">{{$t('Export')}}</label>
             <div class="btn-group">
-              <b-button size="sm" variant="danger" class="btn-pill" @click="exportPDF"><i class="i-File-PDF mr-1"></i>{{$t('Export_PDF')}}</b-button>
+              <b-button size="sm" variant="danger" class="btn-pill" @click="exportPDF"><lucide-icon class="mr-1" name="file-text" />{{$t('Export_PDF')}}</b-button>
               <vue-excel-xlsx
                 class="btn btn-sm btn-outline-success btn-pill"
                 :data="rows"
@@ -39,7 +39,7 @@
                 :file-name="'negative_stock_report'"
                 :file-type="'xlsx'"
                 :sheet-name="'negative_stock_report'"
-              ><i class="i-File-Excel mr-1"></i>{{$t('EXCEL')}}</vue-excel-xlsx>
+              ><lucide-icon class="mr-1" name="file-spreadsheet" />{{$t('EXCEL')}}</vue-excel-xlsx>
             </div>
           </div>
         </div>
@@ -59,7 +59,7 @@
       >
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-            <i class="i-Printer"></i> {{ $t("print") }}
+            <lucide-icon name="printer" /> {{ $t("print") }}
           </b-button>
         </div>
         <template slot="table-row" slot-scope="p">
@@ -168,11 +168,11 @@ export default {
       const rows = Array.isArray(this.rows) ? this.rows : [];
       
       // Build table header with all columns
-      let tableHTML = '<table class="report-html-export-table">';
+      let tableHTML = '<table style="width: 100%; border-collapse: collapse; font-size: 10px;">';
       tableHTML += '<thead><tr>';
       
       this.columns.forEach(col => {
-        tableHTML += `<th class="report-html-export-th">${col.label}</th>`;
+        tableHTML += `<th style="border: 1px solid #ddd; padding: 6px 8px; background-color: #f5f5f5; font-weight: bold; text-align: left;">${col.label}</th>`;
       });
       tableHTML += '</tr></thead><tbody>';
       
@@ -196,7 +196,7 @@ export default {
             cellValue = row[col.field] || '';
           }
           
-          tableHTML += `<td class="report-html-export-td">${cellValue}</td>`;
+          tableHTML += `<td style="border: 1px solid #ddd; padding: 6px 8px; text-align: left;">${cellValue}</td>`;
         });
         tableHTML += '</tr>';
       });
@@ -270,5 +270,27 @@ export default {
   created(){ this.fetchRows(1); }
 }
 </script>
+
+<style scoped>
+.rounded-xl { border-radius: 1rem; }
+.shadow-soft { box-shadow: 0 12px 24px rgba(0,0,0,0.06), 0 2px 6px rgba(0,0,0,0.05); }
+.toolbar-card { background:#fff; }
+.btn-pill { border-radius:999px; }
+.w-280 { width: 280px; }
+
+.actions-bar { display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; width:100%; gap:12px; }
+  .actions-bar .warehouse-block { flex: 0 1 280px; min-width:220px; max-width:320px; }
+.actions-bar .search-block { flex: 1 1 360px; min-width:260px; max-width:520px; }
+.actions-bar .search-input { width:100%; }
+.export-block { display:flex; flex-direction:column; align-items:flex-start; }
+.export-block .btn-group > * + * { margin-left:8px; }
+
+@media (max-width: 576px) {
+    .actions-bar { flex-wrap:wrap; justify-content:flex-start; gap:8px; }
+    .actions-bar .warehouse-block { flex:1 1 100%; max-width:100%; }
+  .actions-bar .search-block { flex:1 1 100%; max-width:100%; }
+  .export-block { width:100%; margin-top:8px; }
+}
+</style>
 
 

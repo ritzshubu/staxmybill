@@ -57,17 +57,22 @@
         <table class="logs-table">
             <thead>
                 <tr>
+                    <th class="action-cell action-cell-start"></th>
                     <th>{{ __('super.logs_health.col_severity') }}</th>
                     <th>{{ __('super.logs_health.col_type') }}</th>
                     <th>{{ __('super.logs_health.col_message') }}</th>
                     <th>{{ __('super.logs_health.col_occurred_at') }}</th>
                     <th>{{ __('super.logs_health.col_status') }}</th>
-                    <th class="action-cell"></th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($logs as $log)
                     <tr class="log-row log-row-{{ $log->severity }}">
+                        <td class="action-cell action-cell-start">
+                            <a class="btn-icon" href="{{ route('super.logs-health.show', $log) }}" title="{{ __('super.logs_health.view_details') }}">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                        </td>
                         <td>
                             <span class="severity-dot severity-dot-{{ $log->severity }}"></span>
                             <span class="small text-muted">{{ __('super.logs_health.severity_' . $log->severity) }}</span>
@@ -90,11 +95,6 @@
                                 <span class="badge-status badge-status-unresolved"><i class="bi bi-circle-fill"></i> {{ __('super.logs_health.unresolved') }}</span>
                             @endif
                         </td>
-                        <td class="action-cell">
-                            <a class="btn-icon" href="{{ route('super.logs-health.show', $log) }}" title="{{ __('super.logs_health.view_details') }}">
-                                <i class="bi bi-eye"></i>
-                            </a>
-                        </td>
                     </tr>
                 @empty
                     <tr>
@@ -109,7 +109,7 @@
     </div>
 
     @if($logs->hasPages())
-        <div class="p-3">{{ $logs->links() }}</div>
+        <div class="p-3">{{ $logs->links('vendor.pagination.bootstrap-5') }}</div>
     @endif
 </div>
 @endsection

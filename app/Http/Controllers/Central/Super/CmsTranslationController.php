@@ -14,6 +14,7 @@ use App\Models\Central\LandingPricing;
 use App\Models\Central\LandingPrivacyPolicy;
 use App\Models\Central\LandingSeo;
 use App\Models\Central\LandingStat;
+use App\Models\Central\LandingTermsConditions;
 use App\Models\Central\LandingTestimonial;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,6 +35,7 @@ class CmsTranslationController extends Controller
         'footer'           => ['model' => LandingFooter::class,          'label' => 'Footer',           'mode' => 'single'],
         'seo'              => ['model' => LandingSeo::class,             'label' => 'SEO',              'mode' => 'single'],
         'privacy_policy'   => ['model' => LandingPrivacyPolicy::class,  'label' => 'Privacy Policy',   'mode' => 'single'],
+        'terms_conditions' => ['model' => LandingTermsConditions::class, 'label' => 'Terms & Conditions', 'mode' => 'single'],
     ];
 
     /**

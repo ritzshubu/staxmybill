@@ -35,11 +35,11 @@
         </div>
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button variant="outline-info ripple m-1" size="sm" v-b-toggle.sidebar-right>
-            <i class="i-Filter-2"></i>
+            <lucide-icon name="filter" />
             {{ $t("Filter") }}
           </b-button>
           <b-button @click="Deposit_PDF()" size="sm" variant="outline-success ripple m-1">
-            <i class="i-File-Copy"></i> PDF
+            <lucide-icon name="copy" /> PDF
           </b-button>
            <vue-excel-xlsx
               class="btn btn-sm btn-outline-danger ripple m-1"
@@ -49,7 +49,7 @@
               :file-type="'xlsx'"
               :sheet-name="'Deposits'"
               >
-              <i class="i-File-Excel"></i> EXCEL
+              <lucide-icon name="file-spreadsheet" /> EXCEL
           </vue-excel-xlsx>
           <router-link
             class="btn-sm btn btn-primary ripple btn-icon m-1"
@@ -57,7 +57,7 @@
             to="/app/deposits/store"
           >
             <span class="ul-btn__icon">
-              <i class="i-Add"></i>
+              <lucide-icon name="plus" />
             </span>
             <span class="ul-btn__text ml-1">{{$t('Add')}}</span>
           </router-link>
@@ -71,7 +71,7 @@
               v-b-tooltip.hover
               :to="'/app/deposits/edit/'+props.row.id"
             >
-              <i class="i-Edit text-25 text-success"></i>
+              <lucide-icon class="text-25 text-success" name="pencil" />
             </router-link>
             <a
               title="Delete"
@@ -80,7 +80,7 @@
               v-if="currentUserPermissions && currentUserPermissions.includes('deposit_delete')"
               @click="Remove_Deposit(props.row.id)"
             >
-              <i class="i-Close-Window text-25 text-danger"></i>
+              <lucide-icon class="text-25 text-danger" name="x" />
             </a>
           </span>
         </template>
@@ -136,13 +136,13 @@
               size="sm"
               block
             >
-              <i class="i-Filter-2"></i>
+              <lucide-icon name="filter" />
               {{ $t("Filter") }}
             </b-button>
           </b-col>
           <b-col md="6" sm="12">
             <b-button @click="Reset_Filter()" variant="danger m-1" size="sm" block>
-              <i class="i-Power-2"></i>
+              <lucide-icon name="power" />
               {{ $t("Reset") }}
             </b-button>
           </b-col>
@@ -157,6 +157,7 @@ import { mapActions, mapGetters } from "vuex";
 import NProgress from "nprogress";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { getPriceDecimals } from "../../../../utils/priceFormat";
 
 export default {
   metaInfo: {
@@ -197,6 +198,10 @@ export default {
 
   computed: {
     ...mapGetters(["currentUserPermissions", "currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     columns() {
       return [
         {
@@ -240,8 +245,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];
@@ -295,7 +300,7 @@ export default {
         '',
         '',
         '',
-        totalGrandTotal.toFixed(2)
+        totalGrandTotal.toFixed(self.priceDecimals)
       ]];
 
       const marginX = 40;

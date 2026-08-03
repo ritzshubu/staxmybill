@@ -26,11 +26,11 @@
       >
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button variant="outline-info m-1" size="sm" v-b-toggle.sidebar-right>
-            <i class="i-Filter-2"></i>
+            <lucide-icon name="filter" />
             {{ $t("Filter") }}
           </b-button>
           <b-button @click="Users_PDF()" size="sm" variant="outline-success m-1">
-            <i class="i-File-Copy"></i> PDF
+            <lucide-icon name="copy" /> PDF
           </b-button>
            <vue-excel-xlsx
               class="btn btn-sm btn-outline-danger ripple m-1"
@@ -40,7 +40,7 @@
               :file-type="'xlsx'"
               :sheet-name="'users'"
               >
-              <i class="i-File-Excel"></i> EXCEL
+              <lucide-icon name="file-spreadsheet" /> EXCEL
           </vue-excel-xlsx>
           <b-button
             @click="New_User()"
@@ -48,7 +48,7 @@
             variant="btn btn-primary btn-icon m-1"
             v-if="currentUserPermissions && currentUserPermissions.includes('users_add')"
           >
-            <i class="i-Add"></i>
+            <lucide-icon name="plus" />
             {{$t('Add')}}
           </b-button>
         </div>
@@ -62,7 +62,7 @@
               class="cursor-pointer"
               v-b-tooltip.hover
             >
-              <i class="i-Edit text-25 text-success"></i>
+              <lucide-icon class="text-25 text-success" name="pencil" />
             </a>
             <a
               @click="Remove_User(props.row.id)"
@@ -71,7 +71,7 @@
               class="cursor-pointer ml-2"
               v-b-tooltip.hover
             >
-              <i class="i-Close-Window text-25 text-danger"></i>
+              <lucide-icon class="text-25 text-danger" name="x" />
             </a>
           </span>
 
@@ -128,13 +128,13 @@
 
           <b-col md="6" sm="12">
             <b-button @click="Get_Users(serverParams.page)" variant="primary m-1" size="sm" block>
-              <i class="i-Filter-2"></i>
+              <lucide-icon name="filter" />
               {{ $t("Filter") }}
             </b-button>
           </b-col>
           <b-col md="6" sm="12">
             <b-button @click="Reset_Filter()" variant="danger m-1" size="sm" block>
-              <i class="i-Power-2"></i>
+              <lucide-icon name="power" />
               {{ $t("Reset") }}
             </b-button>
           </b-col>
@@ -245,8 +245,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];

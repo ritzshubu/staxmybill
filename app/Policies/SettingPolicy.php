@@ -201,6 +201,21 @@ public function mail_settings(User $user)
         return $user->hasRole($permission->roles);
     }
 
+    public function webhooks(User $user)
+    {
+        $webhookPermission = Permission::where('name', 'webhooks_view')->first();
+        $systemPermission = Permission::where('name', 'setting_system')->first();
+
+        if (
+            ($webhookPermission && $user->hasRole($webhookPermission->roles)) ||
+            ($systemPermission && $user->hasRole($systemPermission->roles))
+        ) {
+            return true;
+        }
+
+        return false;
+    }
+
 
     /**
      * Determine whether the user can restore the model.

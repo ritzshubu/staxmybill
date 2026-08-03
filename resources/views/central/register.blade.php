@@ -172,6 +172,27 @@
                     @error('admin_email') <p class="field-error">{{ $message }}</p> @enderror
                 </div>
 
+                {{-- Owner phone (optional) --}}
+                <div class="form-group">
+                    <label for="owner_phone">{{ __('landing.owner_phone') }}</label>
+                    <div class="input-wrapper">
+                        <input
+                            id="owner_phone"
+                            name="owner_phone"
+                            type="tel"
+                            class="{{ $errors->has('owner_phone') ? 'is-invalid' : '' }}"
+                            value="{{ old('owner_phone') }}"
+                            autocomplete="tel"
+                            placeholder="+1 555 123 4567"
+                        >
+                        <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+                        </svg>
+                    </div>
+                    <p class="field-hint">{{ __('landing.owner_phone_hint') }}</p>
+                    @error('owner_phone') <p class="field-error">{{ $message }}</p> @enderror
+                </div>
+
                 {{-- Password + Confirm --}}
                 <div class="form-row">
                     <div class="form-group">
@@ -237,16 +258,24 @@
                             name="plan_id"
                             class="{{ $errors->has('plan_id') ? 'is-invalid' : '' }}"
                         >
+                            @if($starterPlan)
                             <option value=""
-                                    data-free="{{ !$starterPlan || $starterPlan->isFree() ? '1' : '0' }}"
-                                    data-price="{{ $starterPlan->price ?? 0 }}"
-                                    data-yearly="{{ $starterPlan ? $starterPlan->getPriceForCycle('yearly') : 0 }}">
-                                @if(!$starterPlan || $starterPlan->isFree())
+                                    data-free="{{ $starterPlan->isFree() ? '1' : '0' }}"
+                                    data-price="{{ $starterPlan->price }}"
+                                    data-yearly="{{ $starterPlan->getPriceForCycle('yearly') }}"
+                                    {{ old('plan_id', request('plan')) === '' || old('plan_id', request('plan')) === null ? 'selected' : '' }}>
+                                @if($starterPlan->isFree())
                                     {{ __('landing.default_plan') }}
                                 @else
                                     {{ $starterPlan->name }} — {{ $currencySymbol }}{{ number_format($starterPlan->price, 2) }}/mo
                                 @endif
                             </option>
+                            @else
+                            {{-- No public starter to default to — force an explicit choice. --}}
+                            <option value="" disabled {{ old('plan_id', request('plan')) ? '' : 'selected' }}>
+                                {{ __('landing.select_plan') }}
+                            </option>
+                            @endif
                             @foreach($plans->where('slug', '!=', 'starter') as $plan)
                                 <option value="{{ $plan->id }}"
                                         data-free="{{ $plan->isFree() ? '1' : '0' }}"

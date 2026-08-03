@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page p-2 p-md-4">
+  <div class="main-content p-2 p-md-4">
     <breadcumb :page="$t('Draft_Invoices_Report')" :folder="$t('Reports')" />
 
     <!-- Toolbar -->
@@ -20,7 +20,7 @@
           >
             <template v-slot:input="picker">
               <b-button variant="light" class="btn-pill date-btn" :class="{ 'w-100': isMobile }">
-                <i class="i-Calendar-4 mr-1"></i>
+                <lucide-icon class="mr-1" name="calendar-days" />
                 <span class="d-none d-sm-inline">
                   {{ fmt(picker.startDate) }} — {{ fmt(picker.endDate) }}
                 </span>
@@ -58,10 +58,10 @@
 
         <div class="ml-auto mb-2 d-flex">
           <b-button variant="success" class="btn-pill mr-2" @click="exportPDF">
-            <i class="i-File-PDF mr-1"></i> {{$t('Export_PDF')}}
+            <lucide-icon class="mr-1" name="file-text" /> {{$t('Export_PDF')}}
           </b-button>
           <b-button variant="primary" class="btn-pill" @click="fetchDrafts">
-            <i class="i-Reload mr-1"></i> {{$t('Refresh')}}
+            <lucide-icon class="mr-1" name="refresh-cw" /> {{$t('Refresh')}}
           </b-button>
         </div>
       </div>
@@ -94,7 +94,7 @@
       >
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-            <i class="i-Printer"></i> {{ $t("print") }}
+            <lucide-icon name="printer" /> {{ $t("print") }}
           </b-button>
         </div>
         <template slot="table-row" slot-scope="props">
@@ -145,7 +145,8 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
@@ -185,6 +186,10 @@ export default {
 
   computed: {
     ...mapGetters(["currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     currency(){ return (this.currentUser && this.currentUser.currency) || "USD"; },
     columns() {
       return [
@@ -198,7 +203,7 @@ export default {
         { label: this.$t("Discount"),   field: "discount",   type: "number", headerField: this.sumDiscount, sortable: true },
         { label: this.$t("Shipping"),   field: "shipping",   type: "number", headerField: this.sumShipping, sortable: true },
         { label: this.$t("AgeDays"),    field: "age_days",   type: "number", sortable: true },
-        { label: this.$t("Action"),     field: "actions",    sortable: false, tdClass: "text-right", thClass: "text-right" },
+        { label: this.$t("Action"),     field: "actions",    sortable: false, tdClass: "text-left", thClass: "text-left" },
       ];
     },
   },
@@ -221,7 +226,7 @@ export default {
           this.price_format_key = key;
         }
         const effectiveKey = key || null;
-        const formatted = formatPriceDisplayHelper(n, 2, effectiveKey);
+        const formatted = formatPriceDisplayHelper(n, this.priceDecimals, effectiveKey);
         return `${this.currency} ${formatted}`;
       } catch(e) {
         const n = Number(v||0);
@@ -255,12 +260,12 @@ export default {
       const items = Array.isArray(this.rows[0]?.children) ? this.rows[0].children : [];
       
       // Build table header with all columns (excluding actions)
-      let tableHTML = '<table class="report-html-export-table">';
+      let tableHTML = '<table style="width: 100%; border-collapse: collapse; font-size: 10px;">';
       tableHTML += '<thead><tr>';
       
       // Filter out the actions column for printing
       this.columns.filter(col => col.field !== 'actions').forEach(col => {
-        tableHTML += `<th class="report-html-export-th">${col.label}</th>`;
+        tableHTML += `<th style="border: 1px solid #ddd; padding: 6px 8px; background-color: #f5f5f5; font-weight: bold; text-align: left;">${col.label}</th>`;
       });
       tableHTML += '</tr></thead><tbody>';
       
@@ -281,7 +286,7 @@ export default {
             cellValue = item[col.field] || '';
           }
           
-          tableHTML += `<td class="report-html-export-td">${cellValue}</td>`;
+          tableHTML += `<td style="border: 1px solid #ddd; padding: 6px 8px; text-align: left;">${cellValue}</td>`;
         });
         tableHTML += '</tr>';
       });
@@ -437,10 +442,10 @@ export default {
           r.client || '',
           r.warehouse || '',
           r.user || '',
-          this.money ? this.money(Number(r.GrandTotal||0)) : Number(r.GrandTotal||0).toFixed(2),
-          this.money ? this.money(Number(r.TaxNet||0))     : Number(r.TaxNet||0).toFixed(2),
-          this.money ? this.money(Number(r.discount||0))   : Number(r.discount||0).toFixed(2),
-          this.money ? this.money(Number(r.shipping||0))   : Number(r.shipping||0).toFixed(2),
+          this.money ? this.money(Number(r.GrandTotal||0)) : Number(r.GrandTotal||0).toFixed(this.priceDecimals),
+          this.money ? this.money(Number(r.TaxNet||0))     : Number(r.TaxNet||0).toFixed(this.priceDecimals),
+          this.money ? this.money(Number(r.discount||0))   : Number(r.discount||0).toFixed(this.priceDecimals),
+          this.money ? this.money(Number(r.shipping||0))   : Number(r.shipping||0).toFixed(this.priceDecimals),
           String(r.age_days ?? '')
         ]));
 
@@ -459,10 +464,10 @@ export default {
           },
           foot: [[
             { content: this.$t('Totals'), colSpan: 5, styles:{ font: 'Vazirmatn', fontStyle:'bold', halign: rtl ? 'right' : 'left' } },
-            { content: this.money ? this.money(tAmount)   : tAmount.toFixed(2),   styles:{ halign:'right', fontStyle:'bold' } },
-            { content: this.money ? this.money(tTax)      : tTax.toFixed(2),      styles:{ halign:'right', fontStyle:'bold' } },
-            { content: this.money ? this.money(tDiscount) : tDiscount.toFixed(2), styles:{ halign:'right', fontStyle:'bold' } },
-            { content: this.money ? this.money(tShip)     : tShip.toFixed(2),     styles:{ halign:'right', fontStyle:'bold' } }
+            { content: this.money ? this.money(tAmount)   : tAmount.toFixed(this.priceDecimals),   styles:{ halign:'right', fontStyle:'bold' } },
+            { content: this.money ? this.money(tTax)      : tTax.toFixed(this.priceDecimals),      styles:{ halign:'right', fontStyle:'bold' } },
+            { content: this.money ? this.money(tDiscount) : tDiscount.toFixed(this.priceDecimals), styles:{ halign:'right', fontStyle:'bold' } },
+            { content: this.money ? this.money(tShip)     : tShip.toFixed(this.priceDecimals),     styles:{ halign:'right', fontStyle:'bold' } }
           ]],
           margin: { left: marginX, right: marginX }
         });
@@ -522,4 +527,28 @@ export default {
 };
 </script>
 
+<style scoped>
+.rounded-xl { border-radius: 1rem; }
+.shadow-soft { box-shadow: 0 12px 24px rgba(0,0,0,.06), 0 2px 6px rgba(0,0,0,.05); }
+.toolbar-card { background:#fff; }
+.btn-pill { border-radius:999px; }
+.w-250 { width:250px; }
 
+/* date-range responsiveness */
+.date-range-filter { min-width: 240px; }
+@media (max-width: 575.98px) {
+  .date-range-filter { width: 100%; }
+  .date-btn { justify-content: center; }
+  .daterangepicker {
+    left: 0 !important; right: 0 !important; margin: 0 !important;
+    width: 100vw !important; max-width: 100vw !important;
+  }
+  .daterangepicker .ranges, .daterangepicker .drp-calendar {
+    float: none !important; width: 100% !important;
+  }
+
+  /* Wrap quick range buttons into two columns */
+  .quick-ranges { display:flex !important; flex-wrap:wrap; width:100%; }
+  .quick-ranges .btn { flex:1 1 calc(50% - 6px); margin-bottom:6px; }
+}
+</style>

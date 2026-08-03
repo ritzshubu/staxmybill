@@ -1,10 +1,10 @@
 <template>
-  <div class="wc-gradient-stats">
+  <div>
     <b-tabs v-model="activeMiniTab" content-class="mt-3">
       <!-- Stocky -> WooCommerce -->
       <b-tab active>
         <template #title>
-          <i class="i-Arrow-Right mr-2"></i>
+          <lucide-icon class="mr-2" name="arrow-right" />
           Stocky → WooCommerce
         </template>
 
@@ -21,7 +21,7 @@
         <div class="stats-dashboard">
           <div class="stat-card total-products">
             <div class="stat-icon-wrapper">
-              <i class="i-Bar-Code stat-icon"></i>
+              <lucide-icon class="stat-icon" name="barcode" />
             </div>
             <div class="stat-content">
               <div class="stat-value">{{ totalProductsDisplay }}</div>
@@ -32,7 +32,7 @@
 
           <div class="stat-card synced-products">
             <div class="stat-icon-wrapper">
-              <i class="i-Check-2 stat-icon"></i>
+              <lucide-icon class="stat-icon" name="check-check" />
             </div>
             <div class="stat-content">
               <div class="stat-value">{{ syncedProductsDisplay }}</div>
@@ -43,7 +43,7 @@
 
           <div class="stat-card unsynced-products">
             <div class="stat-icon-wrapper">
-              <i class="i-Pause stat-icon"></i>
+              <lucide-icon class="stat-icon" name="pause" />
             </div>
             <div class="stat-content">
               <div class="stat-value">{{ unsyncedCountDisplay }}</div>
@@ -57,7 +57,7 @@
           <div class="d-flex flex-wrap align-items-center">
             <b-button variant="info" class="btn-action-primary mr-3 mb-2 d-inline-flex align-items-center" @click="manualSync('push', syncOnlyUnsynced)" :disabled="isSyncActive">
               <template v-if="!isSyncActive">
-                <i class="i-Play-Button mr-2"></i>
+                <lucide-icon class="mr-2" name="play" />
                 {{ $t('Run_Manual_Sync_Now') }}
               </template>
               <template v-else>
@@ -66,23 +66,23 @@
               </template>
             </b-button>
             <b-button v-if="showStopSync" variant="warning" size="sm" class="btn-action-warning mr-2 mb-2" :disabled="stopping" @click="stopSync">
-              <i class="i-Stop mr-1"></i>
+              <lucide-icon class="mr-1" name="square" />
               <span v-if="!stopping">Stop Sync</span>
               <span v-else>Stopping...</span>
             </b-button>
             <b-button v-if="isSyncActive" variant="outline-secondary" size="sm" class="btn-action-refresh mr-2 mb-2" :disabled="refreshing" @click="fetchProgress">
-              <i class="i-Reload mr-1"></i>
+              <lucide-icon class="mr-1" name="refresh-cw" />
               <span v-if="!refreshing">{{ $t('Refresh') }}</span>
               <span v-else>{{ $t('Refresh') }}...</span>
             </b-button>
             <b-button variant="danger" size="sm" class="btn-action-danger mr-2 mb-2" :disabled="resetting" @click="resetSync">
-              <i class="i-Reset mr-1"></i>
+              <lucide-icon class="mr-1" name="refresh-ccw" />
               <span v-if="!resetting">{{ $t('Reset_Sync_State') }}</span>
               <span v-else>{{ $t('Resetting') }}...</span>
             </b-button>
             <b-button variant="secondary" size="sm" class="mr-2 mb-2" :disabled="fixingCategories" @click="fixProductCategories">
               <template v-if="!fixingCategories">
-                <i class="i-Folder mr-1"></i>
+                <lucide-icon class="mr-1" name="folder" />
                 Fix Uncategorized Products
               </template>
               <template v-else>
@@ -96,7 +96,7 @@
         <b-card v-if="isSyncActive && syncMode === 'push' && !progress.finished" class="progress-card shadow-sm">
           <div class="progress-header mb-3">
             <h6 class="mb-0 font-weight-bold">
-              <i class="i-Loading-3 mr-2 text-primary"></i>
+              <lucide-icon class="mr-2 text-primary" name="loader" />
               {{ $t('Syncing_Products') }}
             </h6>
           </div>
@@ -108,29 +108,29 @@
           </b-progress>
           <div class="progress-details">
             <div class="progress-detail-item mb-2" v-if="displayTotal > 0">
-              <i class="i-Information mr-2 text-primary"></i>
+              <lucide-icon class="mr-2 text-primary" name="info" />
               <span class="text-muted">Progress:</span>
               <strong class="ml-1">{{ displayProcessed }}/{{ displayTotal }} products</strong>
             </div>
             <div class="progress-detail-item mb-2" v-if="progress.current_sku || progress.current_product_id">
-              <i class="i-Bar-Code mr-2 text-primary"></i>
+              <lucide-icon class="mr-2 text-primary" name="barcode" />
               <span class="text-muted">{{ $t('Product') }}:</span>
               <strong class="ml-1">{{ progress.current_sku || `#${progress.current_product_id}` }}</strong>
             </div>
             <div class="progress-detail-item mb-2" v-if="progress.stage">
-              <i class="i-Information mr-2 text-info"></i>
+              <lucide-icon class="mr-2 text-info" name="info" />
               <span class="text-muted">Stage:</span>
               <strong class="ml-1">{{ progress.stage }}</strong>
             </div>
             <div class="progress-detail-item mb-2" v-if="stopping">
-              <i class="i-Information mr-2 text-warning"></i>
+              <lucide-icon class="mr-2 text-warning" name="info" />
               <span class="text-warning">Stopping… current item will finish then the sync will stop.</span>
             </div>
             <div class="progress-detail-item" v-if="progress.failed_products > 0">
-              <i class="i-Close-Circle mr-2 text-danger"></i>
+              <lucide-icon class="mr-2 text-danger" name="x-circle" />
               <span class="text-danger">{{ $t('Errors') }}: {{ progress.failed_products }}</span>
               <b-link @click="$emit('view-logs')" class="ml-2">
-                <i class="i-File-Clipboard-Text-Image mr-1"></i>
+                <lucide-icon class="mr-1" name="clipboard-list" />
                 {{ $t('View_Logs') }}
               </b-link>
             </div>
@@ -141,14 +141,14 @@
       <!-- WooCommerce -> Stocky -->
       <b-tab>
         <template #title>
-          <i class="i-Arrow-Left mr-2"></i>
+          <lucide-icon class="mr-2" name="arrow-left" />
           WooCommerce → Stocky
         </template>
 
         <div class="stats-dashboard">
           <div class="stat-card total-products">
             <div class="stat-icon-wrapper">
-              <i class="i-Shopping-Cart stat-icon"></i>
+              <lucide-icon class="stat-icon" name="shopping-cart" />
             </div>
             <div class="stat-content">
               <div class="stat-value">{{ pullStats.total_woo != null ? pullStats.total_woo : '—' }}</div>
@@ -159,7 +159,7 @@
 
           <div class="stat-card synced-products">
             <div class="stat-icon-wrapper">
-              <i class="i-Check-2 stat-icon"></i>
+              <lucide-icon class="stat-icon" name="check-check" />
             </div>
             <div class="stat-content">
               <div class="stat-value">{{ pullStats.imported != null ? pullStats.imported : '—' }}</div>
@@ -170,7 +170,7 @@
 
           <div class="stat-card unsynced-products">
             <div class="stat-icon-wrapper">
-              <i class="i-Download stat-icon"></i>
+              <lucide-icon class="stat-icon" name="download" />
             </div>
             <div class="stat-content">
               <div class="stat-value">{{ pullStats.not_imported != null ? pullStats.not_imported : '—' }}</div>
@@ -184,8 +184,8 @@
           <div class="d-flex flex-wrap align-items-center">
             <b-button variant="success" class="btn-action-secondary mr-3 mb-2 d-inline-flex align-items-center" @click="manualSync('pull', false)" :disabled="isSyncActive">
               <template v-if="!isSyncActive">
-                <i class="i-Play-Button mr-2"></i>
-                Sync WooCommerce to Stocky
+                <lucide-icon class="mr-2" name="play" />
+                Sync Products from WooCommerce
               </template>
               <template v-else>
                 <span class="mini-spinner mr-2"></span>
@@ -193,27 +193,125 @@
               </template>
             </b-button>
             <b-button v-if="showStopSync" variant="warning" size="sm" class="btn-action-warning mr-2 mb-2" :disabled="stopping" @click="stopSync">
-              <i class="i-Stop mr-1"></i>
+              <lucide-icon class="mr-1" name="square" />
               <span v-if="!stopping">Stop Sync</span>
               <span v-else>Stopping...</span>
             </b-button>
             <b-button v-if="isSyncActive" variant="outline-secondary" size="sm" class="btn-action-refresh mr-2 mb-2" :disabled="refreshing" @click="fetchProgress">
-              <i class="i-Reload mr-1"></i>
+              <lucide-icon class="mr-1" name="refresh-cw" />
               <span v-if="!refreshing">{{ $t('Refresh') }}</span>
               <span v-else>{{ $t('Refresh') }}...</span>
             </b-button>
             <b-button variant="danger" size="sm" class="btn-action-danger mr-2 mb-2" :disabled="resetting" @click="resetSync">
-              <i class="i-Reset mr-1"></i>
+              <lucide-icon class="mr-1" name="refresh-ccw" />
               <span v-if="!resetting">{{ $t('Reset_Sync_State') }}</span>
               <span v-else>{{ $t('Resetting') }}...</span>
             </b-button>
           </div>
+
+          <hr class="my-3" />
+
+          <div class="text-muted small mb-2">
+            <lucide-icon class="mr-1" name="alert-triangle" />
+            Order import troubleshooting
+          </div>
+          <div class="d-flex flex-wrap align-items-center">
+            <b-button variant="primary" size="sm" class="mr-2 mb-2" :disabled="pullingOrders || isSyncActive" @click="pullOrders">
+              <template v-if="!pullingOrders">
+                <lucide-icon class="mr-1" name="shopping-cart" />
+                Sync Orders from WooCommerce
+              </template>
+              <template v-else>
+                <span class="mini-spinner mr-2"></span>
+                Pulling orders...
+              </template>
+            </b-button>
+            <b-button variant="info" size="sm" class="mr-2 mb-2" :disabled="autoLinking || isSyncActive" @click="autoLinkBySku">
+              <template v-if="!autoLinking">
+                <lucide-icon class="mr-1" name="link" />
+                Auto-Link Products by SKU
+              </template>
+              <template v-else>
+                <span class="mini-spinner mr-2"></span>
+                Linking...
+              </template>
+            </b-button>
+            <b-button variant="outline-secondary" size="sm" class="mr-2 mb-2" :disabled="loadingUnmapped" @click="openUnmappedModal">
+              <template v-if="!loadingUnmapped">
+                <lucide-icon class="mr-1" name="clipboard-list" />
+                View Unmapped Items
+              </template>
+              <template v-else>
+                <span class="mini-spinner mr-2"></span>
+                Loading...
+              </template>
+            </b-button>
+          </div>
         </b-card>
+
+        <b-modal v-model="unmappedModal" size="xl" title="Unmapped Items Report" hide-footer scrollable>
+          <div v-if="!unmappedReport" class="text-center text-muted py-4">
+            <span class="mini-spinner mr-2"></span> Loading...
+          </div>
+          <div v-else>
+            <p class="text-muted small">
+              Items below are why orders may fail with <strong>"Order contains unmapped products"</strong>.
+              Use <em>Auto-Link Products by SKU</em> first to fix the easy ones, then sync products from WooCommerce to import what's still missing.
+            </p>
+
+            <h6 class="mt-3 font-weight-bold">
+              <lucide-icon class="mr-1" name="x-circle" />
+              Failed order line items
+              <b-badge variant="danger" class="ml-1">{{ unmappedReport.order_failures.length }}</b-badge>
+            </h6>
+            <div v-if="!unmappedReport.order_failures.length" class="text-muted small mb-3">No recent failures.</div>
+            <b-table v-else small striped responsive
+              :items="unmappedReport.order_failures"
+              :fields="orderFailureFields"
+              class="mb-3"
+            />
+
+            <h6 class="mt-4 font-weight-bold">
+              <lucide-icon class="mr-1" name="package" />
+              Stocky products without WooCommerce link
+              <b-badge variant="warning" class="ml-1">{{ unmappedReport.unlinked_products.total }}</b-badge>
+            </h6>
+            <div class="text-muted small">Showing latest {{ unmappedReport.unlinked_products.sample.length }} of {{ unmappedReport.unlinked_products.total }}.</div>
+            <b-table v-if="unmappedReport.unlinked_products.sample.length" small striped responsive
+              :items="unmappedReport.unlinked_products.sample"
+              :fields="unlinkedProductFields"
+              class="mb-3"
+            />
+
+            <h6 class="mt-4 font-weight-bold">
+              <lucide-icon class="mr-1" name="layers" />
+              Stocky variants without WooCommerce link
+              <b-badge variant="warning" class="ml-1">{{ unmappedReport.unlinked_variants.total }}</b-badge>
+            </h6>
+            <div class="text-muted small">Showing latest {{ unmappedReport.unlinked_variants.sample.length }} of {{ unmappedReport.unlinked_variants.total }}.</div>
+            <b-table v-if="unmappedReport.unlinked_variants.sample.length" small striped responsive
+              :items="unmappedReport.unlinked_variants.sample"
+              :fields="unlinkedVariantFields"
+              class="mb-3"
+            />
+
+            <div class="d-flex justify-content-end mt-3">
+              <b-button variant="outline-secondary" size="sm" class="mr-2" @click="loadUnmappedReport">
+                <lucide-icon class="mr-1" name="refresh-cw" />
+                Refresh
+              </b-button>
+              <b-button variant="info" size="sm" :disabled="autoLinking" @click="autoLinkBySku">
+                <lucide-icon class="mr-1" name="link" />
+                Auto-Link by SKU
+              </b-button>
+            </div>
+          </div>
+        </b-modal>
 
         <b-card v-if="isSyncActive && syncMode === 'pull' && !progress.finished" class="progress-card shadow-sm">
           <div class="progress-header mb-3">
             <h6 class="mb-0 font-weight-bold">
-              <i class="i-Loading-3 mr-2 text-primary"></i>
+              <lucide-icon class="mr-2 text-primary" name="loader" />
               Syncing Products (Woo → Stocky)
             </h6>
           </div>
@@ -225,24 +323,24 @@
           </b-progress>
           <div class="progress-details">
             <div class="progress-detail-item mb-2" v-if="progress.current_sku || progress.current_woocommerce_id">
-              <i class="i-Bar-Code mr-2 text-primary"></i>
+              <lucide-icon class="mr-2 text-primary" name="barcode" />
               <span class="text-muted">{{ $t('Product') }}:</span>
               <strong class="ml-1">{{ progress.current_sku || `#${progress.current_woocommerce_id}` }}</strong>
             </div>
             <div class="progress-detail-item mb-2" v-if="progress.stage">
-              <i class="i-Information mr-2 text-info"></i>
+              <lucide-icon class="mr-2 text-info" name="info" />
               <span class="text-muted">Stage:</span>
               <strong class="ml-1">{{ progress.stage }}</strong>
             </div>
             <div class="progress-detail-item mb-2" v-if="stopping">
-              <i class="i-Information mr-2 text-warning"></i>
+              <lucide-icon class="mr-2 text-warning" name="info" />
               <span class="text-warning">Stopping… current item will finish then the sync will stop.</span>
             </div>
             <div class="progress-detail-item" v-if="progress.failed_products > 0">
-              <i class="i-Close-Circle mr-2 text-danger"></i>
+              <lucide-icon class="mr-2 text-danger" name="x-circle" />
               <span class="text-danger">{{ $t('Errors') }}: {{ progress.failed_products }}</span>
               <b-link @click="$emit('view-logs')" class="ml-2">
-                <i class="i-File-Clipboard-Text-Image mr-1"></i>
+                <lucide-icon class="mr-1" name="clipboard-list" />
                 {{ $t('View_Logs') }}
               </b-link>
             </div>
@@ -281,6 +379,30 @@ export default {
       totalProducts: null,
       unsyncedCount: null,
       pullStats: { total_woo: null, imported: null, not_imported: null },
+      pullingOrders: false,
+      autoLinking: false,
+      loadingUnmapped: false,
+      unmappedModal: false,
+      unmappedReport: null,
+      orderFailureFields: [
+        { key: 'woo_product_id', label: 'Woo Product ID' },
+        { key: 'woo_variation_id', label: 'Woo Variation ID' },
+        { key: 'sku', label: 'SKU' },
+        { key: 'count', label: 'Failures' },
+        { key: 'last_order_id', label: 'Last Order' },
+        { key: 'last_seen_at', label: 'Last Seen' },
+      ],
+      unlinkedProductFields: [
+        { key: 'id', label: 'ID' },
+        { key: 'name', label: 'Name' },
+        { key: 'code', label: 'SKU / Code' },
+      ],
+      unlinkedVariantFields: [
+        { key: 'id', label: 'ID' },
+        { key: 'product_id', label: 'Product ID' },
+        { key: 'name', label: 'Variant' },
+        { key: 'code', label: 'SKU / Code' },
+      ],
     };
   },
   computed: {
@@ -680,6 +802,75 @@ export default {
           this.resetting = false;
         });
     },
+    pullOrders() {
+      if (this.pullingOrders) return;
+      this.pullingOrders = true;
+      axios.post('woocommerce/sync/orders')
+        .then(({ data }) => {
+          if (data && data.ok !== false) {
+            const created = data.created != null ? data.created : 0;
+            const skipped = data.skipped != null ? data.skipped : 0;
+            const errors = data.errors != null ? data.errors : 0;
+            const variant = errors > 0 ? 'warning' : 'success';
+            this.toast(variant, `Orders pulled — created: ${created} · skipped: ${skipped} · errors: ${errors}`);
+            this.$emit('refreshed');
+          } else {
+            this.toast('danger', `Order sync failed: ${(data && data.error) || 'Unknown error'}`);
+          }
+        })
+        .catch((err) => {
+          this.toast('danger', `Order sync failed: ${(err && err.message) || 'Network error'}`);
+        })
+        .finally(() => { this.pullingOrders = false; });
+    },
+    autoLinkBySku() {
+      if (this.autoLinking) return;
+      this.autoLinking = true;
+      axios.post('woocommerce/products/auto-link')
+        .then(({ data }) => {
+          if (data && data.ok) {
+            const p = data.products || {};
+            const v = data.variants || {};
+            const variant = (p.linked || 0) + (v.linked || 0) > 0 ? 'success' : 'warning';
+            this.toast(
+              variant,
+              `Linked ${p.linked || 0} products & ${v.linked || 0} variants · ambiguous: ${p.ambiguous || 0} · no match: ${p.no_match || 0}`
+            );
+            // Refresh stats and modal if open
+            this.load();
+            if (this.unmappedModal) this.loadUnmappedReport();
+            this.$emit('refreshed');
+          } else {
+            this.toast('danger', `Auto-link failed: ${(data && data.error) || 'Unknown error'}`);
+          }
+        })
+        .catch((err) => {
+          this.toast('danger', `Auto-link failed: ${(err && err.message) || 'Network error'}`);
+        })
+        .finally(() => { this.autoLinking = false; });
+    },
+    openUnmappedModal() {
+      this.unmappedModal = true;
+      this.loadUnmappedReport();
+    },
+    loadUnmappedReport() {
+      this.loadingUnmapped = true;
+      this.unmappedReport = null;
+      axios.get('woocommerce/products/unmapped-report', { params: { limit: 100 } })
+        .then(({ data }) => {
+          if (data && data.ok) {
+            this.unmappedReport = data;
+          } else {
+            this.toast('danger', `Failed to load report: ${(data && data.error) || 'Unknown error'}`);
+            this.unmappedModal = false;
+          }
+        })
+        .catch((err) => {
+          this.toast('danger', `Failed to load report: ${(err && err.message) || 'Network error'}`);
+          this.unmappedModal = false;
+        })
+        .finally(() => { this.loadingUnmapped = false; });
+    },
   },
   created() {
     // Reset any stale state on component creation
@@ -720,3 +911,221 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.stats-dashboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.stat-card {
+  position: relative;
+  background: white;
+  border-radius: 16px;
+  padding: 1.75rem;
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.stat-card:hover {
+  transform: translateY(-8px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+}
+
+.stat-decoration {
+  position: absolute;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  opacity: 0.08;
+  top: -30px;
+  right: -30px;
+}
+
+.stat-icon-wrapper {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+}
+
+.stat-icon {
+  font-size: 28px;
+  color: white;
+}
+
+.stat-content {
+  flex: 1;
+  z-index: 1;
+}
+
+.stat-value {
+  font-size: 2.25rem;
+  font-weight: 800;
+  line-height: 1;
+  margin-bottom: 0.5rem;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.stat-value-small {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1;
+  margin-bottom: 0.5rem;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.stat-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.stat-card.total-products .stat-icon-wrapper {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.stat-card.total-products .stat-decoration {
+  background: #667eea;
+}
+
+.stat-card.synced-products .stat-icon-wrapper {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+}
+
+.stat-card.synced-products .stat-decoration {
+  background: #10b981;
+}
+
+.stat-card.synced-products .stat-value {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.stat-card.unsynced-products .stat-icon-wrapper {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+}
+
+.stat-card.unsynced-products .stat-decoration {
+  background: #f59e0b;
+}
+
+.stat-card.unsynced-products .stat-value {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+
+.action-card {
+  border-radius: 12px;
+  border: none;
+  padding: 1.5rem;
+  background: #f8f9fa;
+}
+
+.btn-action-primary {
+  border-radius: 8px;
+  padding: 0.75rem 1.5rem;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(23, 162, 184, 0.3);
+  transition: all 0.3s ease;
+}
+
+.btn-action-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(23, 162, 184, 0.4);
+}
+
+.btn-action-warning,
+.btn-action-refresh,
+.btn-action-danger {
+  border-radius: 8px;
+  font-weight: 600;
+  transition: all 0.3s ease;
+}
+
+.btn-action-warning:hover:not(:disabled),
+.btn-action-refresh:hover:not(:disabled),
+.btn-action-danger:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.progress-card {
+  border-radius: 12px;
+  border: none;
+  padding: 1.5rem;
+  background: linear-gradient(135deg, #f8f9ff 0%, #ffffff 100%);
+}
+
+.progress-header {
+  display: flex;
+  align-items: center;
+}
+
+.progress-modern {
+  border-radius: 10px;
+  overflow: hidden;
+  background: #e9ecef;
+}
+
+.progress-modern ::v-deep .progress-bar {
+  background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+  border-radius: 10px;
+}
+
+.progress-text {
+  font-weight: 700;
+  font-size: 14px;
+  color: white;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.progress-details {
+  padding-top: 0.5rem;
+}
+
+.progress-detail-item {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+}
+
+.mini-spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(23, 162, 184, 0.2);
+  border-top-color: #17a2b8;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+</style>
+
+

@@ -19,7 +19,7 @@
         >
           <div slot="table-actions" class="mt-2 mb-3">
             <b-button v-if="currentUserPermissions && currentUserPermissions.includes('commissions_add')" variant="primary" size="sm" @click="openCreateModal()">
-              <i class="i-Add"></i> {{ $t('Add') }}
+              <lucide-icon name="plus" /> {{ $t('Add') }}
             </b-button>
           </div>
           <template slot="table-row" slot-scope="props">
@@ -27,7 +27,7 @@
             <span v-else-if="props.column.field === 'amount'">{{ formatMoney(props.row.amount) }}</span>
             <span v-else-if="props.column.field === 'agent'">{{ props.row.sales_agent ? props.row.sales_agent.name : '—' }}</span>
             <span v-else-if="props.column.field === 'actions'">
-              <b-button variant="link" size="sm" class="p-0" @click="viewReceipt(props.row)"><i class="i-Eye text-info"></i></b-button>
+              <b-button variant="link" size="sm" class="p-0" @click="viewReceipt(props.row)"><lucide-icon class="text-info" name="eye" /></b-button>
             </span>
             <span v-else>{{ props.formattedRow[props.column.field] }}</span>
           </template>
@@ -57,7 +57,7 @@
           />
         </b-form-group>
         <b-form-group v-if="createForm.sales_agent_id" :label="$t('Approved_Commissions') || 'Approved commissions'">
-          <div class="border rounded p-2 commission-receipts-scroll-box">
+          <div class="border rounded p-2" style="max-height: 200px; overflow-y: auto;">
             <label v-for="c in approvedCommissions" :key="c.id" class="checkbox checkbox-outline-primary d-block mb-1">
               <input type="checkbox" :value="c.id" v-model="createForm.commission_ids">
               <span>{{ c.sale ? c.sale.Ref : '' }} — {{ formatMoney(c.commission_amount) }}</span>

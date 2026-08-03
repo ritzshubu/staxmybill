@@ -183,7 +183,8 @@ class WooCommerceProductsPullJob implements ShouldQueue
             // If not done, queue the next batch on the same dedicated queue.
             // Without this, the job can get stuck in stage=queued_next_batch with no queued work.
             if (!$done) {
-                $queue = $this->syncJobId ? ('woocommerce-sync-'.(int) $this->syncJobId) : 'default';
+                // Fixed queue name so a static worker / Supervisor can process the next batch.
+                $queue = 'woocommerce-sync';
                 self::dispatch($this->progressKey, $this->onlyUnsynced, $this->syncJobId)
                     ->onConnection('database')
                     ->onQueue($queue);

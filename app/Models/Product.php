@@ -9,12 +9,15 @@ class Product extends Model
     protected $dates = ['deleted_at'];
 
     protected $fillable = [
-        'code', 'Type_barcode', 'name', 'cost', 'price', 'unit_id', 'unit_sale_id', 'unit_purchase_id',
+        'code', 'gtin', 'Type_barcode', 'name', 'cost', 'price', 'unit_id', 'unit_sale_id', 'unit_purchase_id',
         'stock_alert', 'weight', 'length', 'width', 'height', 'category_id', 'sub_category_id', 'is_variant', 'is_imei',
         'tax_method', 'image', 'brand_id', 'is_active', 'note', 'type',
         'warranty_period', 'warranty_unit', 'warranty_terms', 'wholesale_price', 'min_price',
         'has_guarantee', 'guarantee_period', 'guarantee_unit', 'points', 'discount', 'discount_method',
         'is_featured', 'hide_from_online_store',
+        'is_preorder', 'preorder_available_date', 'preorder_limit', 'preorder_note',
+        'is_batch_tracked', 'shelf_life_days', 'generic_name', 'strength', 'dosage_form',
+        'pack_size', 'manufacturer', 'prescription_required', 'drug_schedule',
     ];
 
     protected $casts = [
@@ -41,14 +44,30 @@ class Product extends Model
         'points' => 'double',
         'has_guarantee' => 'boolean',
         'hide_from_online_store' => 'boolean',
+        'is_preorder' => 'boolean',
+        'preorder_available_date' => 'date',
+        'preorder_limit' => 'integer',
         'discount' => 'double',
         'woocommerce_missing_sku' => 'boolean',
+        'is_batch_tracked' => 'boolean',
+        'prescription_required' => 'boolean',
+        'shelf_life_days' => 'integer',
     ];
 
     public function variants()
     {
         // table is "product_variants", FK is "product_id"
         return $this->hasMany(ProductVariant::class, 'product_id');
+    }
+
+    public function batches()
+    {
+        return $this->hasMany(ProductBatch::class, 'product_id');
+    }
+
+    public function packs()
+    {
+        return $this->hasMany(ProductPack::class, 'product_id');
     }
 
     public function ProductVariant()
@@ -82,6 +101,24 @@ class Product extends Model
     public function subCategory()
     {
         return $this->belongsTo(SubCategory::class, 'sub_category_id');
+    }
+
+    /**
+     * Additional / multiple parent categories (legacy default remains category_id + category()).
+     */
+    public function categories()
+    {
+        return $this->belongsToMany(Category::class, 'category_product')
+            ->withTimestamps();
+    }
+
+    /**
+     * Additional / multiple subcategories (legacy default remains sub_category_id + subCategory()).
+     */
+    public function subcategories()
+    {
+        return $this->belongsToMany(SubCategory::class, 'product_subcategory', 'product_id', 'sub_category_id')
+            ->withTimestamps();
     }
 
     public function unit()
@@ -122,6 +159,63 @@ class Product extends Model
     public function warehouseLocationHints()
     {
         return $this->hasMany(ProductWarehouseLocation::class, 'product_id');
+    }
+
+    public function images()
+    {
+        return $this->hasMany(ProductImage::class)->orderBy('sort_order');
+    }
+
+    /**
+     * Filenames under the tenant-aware products upload dir — prefers product_images when loaded, else legacy comma-separated products.image.
+     */
+    public function productGalleryFilenames(): array
+    {
+        if ($this->relationLoaded('images') && $this->images->isNotEmpty()) {
+            return $this->images
+                ->sortBy('sort_order')
+                ->values()
+                ->pluck('image_path')
+                ->map(fn ($f) => trim((string) $f))
+                ->filter()
+                ->values()
+                ->all();
+        }
+
+        $raw = trim((string) ($this->attributes['image'] ?? ''));
+
+        if ($raw === '') {
+            return [];
+        }
+
+        return collect(explode(',', $raw))
+            ->map(fn ($s) => trim((string) $s))
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Primary filename for thumbnails / legacy consumers (main gallery row when loaded, else first path in legacy column).
+     */
+    public function primaryProductImageFilename(): string
+    {
+        if ($this->relationLoaded('images') && $this->images->isNotEmpty()) {
+            $main = $this->images->firstWhere('is_main', true);
+            if ($main && trim((string) $main->image_path) !== '') {
+                return trim((string) $main->image_path);
+            }
+            $first = $this->images->sortBy('sort_order')->first();
+
+            return $first ? trim((string) $first->image_path) : '';
+        }
+
+        $gallery = $this->productGalleryFilenames();
+        if (! empty($gallery)) {
+            return (string) $gallery[0];
+        }
+
+        return '';
     }
 
     /**
@@ -236,5 +330,61 @@ class Product extends Model
         }
 
         return round($this->computeFinalPrice($taxRate)['final'], 2);
+    }
+
+    /**
+     * API payload: categories from pivot when present, else legacy category_id.
+     *
+     * @return array<int, array{id:int, name:string}>
+     */
+    public function apiCategoriesList(): array
+    {
+        if ($this->relationLoaded('categories') && $this->categories->isNotEmpty()) {
+            return $this->categories
+                ->map(fn ($c) => ['id' => (int) $c->id, 'name' => (string) $c->name])
+                ->values()
+                ->all();
+        }
+
+        if ($this->category_id) {
+            $c = $this->relationLoaded('category') ? $this->category : $this->category()->first();
+            if ($c) {
+                return [['id' => (int) $c->id, 'name' => (string) $c->name]];
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * API payload: subcategories from pivot when present, else legacy sub_category_id.
+     *
+     * @return array<int, array{id:int, name:string, category_id:int}>
+     */
+    public function apiSubcategoriesList(): array
+    {
+        if ($this->relationLoaded('subcategories') && $this->subcategories->isNotEmpty()) {
+            return $this->subcategories
+                ->map(fn ($s) => [
+                    'id' => (int) $s->id,
+                    'name' => (string) $s->name,
+                    'category_id' => (int) $s->category_id,
+                ])
+                ->values()
+                ->all();
+        }
+
+        if ($this->sub_category_id) {
+            $s = $this->relationLoaded('subCategory') ? $this->subCategory : $this->subCategory()->first();
+            if ($s) {
+                return [[
+                    'id' => (int) $s->id,
+                    'name' => (string) $s->name,
+                    'category_id' => (int) $s->category_id,
+                ]];
+            }
+        }
+
+        return [];
     }
 }

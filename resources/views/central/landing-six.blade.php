@@ -31,6 +31,7 @@
     <link href="{{ asset('assets_super/css/manrope.css') }}" rel="stylesheet">
     <link href="{{ asset('assets_super/css/bootstrap-icons.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets_super/css/landing-six-page.css') }}" rel="stylesheet">
+    @include('central.partials.landing-font')
 </head>
 @php
     $l6HeroVisible = $hero && ($hero->is_active ?? true);
@@ -51,7 +52,9 @@
                 @else
                     <span class="h-9 w-9 rounded-xl bg-[#0A2640] text-[#65CE89] flex items-center justify-center font-extrabold text-sm">{{ strtoupper(substr($appName, 0, 1)) }}</span>
                 @endif
-                <span class="font-bold text-lg tracking-tight text-[#0A2640]">{{ $appName }}</span>
+                @if($generalSettings->show_site_name ?? true)
+                    <span class="font-bold text-lg tracking-tight text-[#0A2640]">{{ $appName }}</span>
+                @endif
             </a>
             <nav class="hidden lg:flex items-center gap-10 text-[15px] font-medium text-[#0A2640]/70" aria-label="{{ __('landing.quick_links') }}">
                 @if(!empty($features['is_active']))
@@ -407,7 +410,9 @@
     <footer class="bg-[#0A2640] text-white pt-16 pb-10 px-5">
         <div class="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-10 mb-12">
             <div class="col-span-2 md:col-span-1">
-                <p class="font-bold text-lg mb-4">{{ $appName }}</p>
+                @if($generalSettings->show_site_name ?? true)
+                    <p class="font-bold text-lg mb-4">{{ $appName }}</p>
+                @endif
                 @if($footer && $footer->footer_about)
                     <p class="text-sm text-white/65 leading-relaxed">{{ $footer->footer_about }}</p>
                 @endif
@@ -430,6 +435,7 @@
                     <li><a href="{{ route('central.register') }}" class="hover:text-white">{{ __('landing.sign_up') }}</a></li>
                     @if($footer && ($footer->show_admin_login ?? false))<li><a href="{{ route('central.login') }}" class="hover:text-white">{{ __('landing.admin_login') }}</a></li>@endif
                     <li><a href="{{ route('central.privacy-policy') }}" class="hover:text-white">{{ __('landing.privacy_policy') }}</a></li>
+                    <li><a href="{{ route('central.terms-conditions') }}" class="hover:text-white">{{ __('landing.terms_and_conditions') }}</a></li>
                     <li><a href="#" id="cookiePreferencesLink" class="hover:text-white">{{ __('landing.cookie_preferences_link') }}</a></li>
                 </ul>
             </div>

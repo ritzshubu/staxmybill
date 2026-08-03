@@ -9,7 +9,7 @@
         <!-- Left Side: Client Info -->
         <b-col md="4" class="text-center">
           <b-avatar variant="primary" size="5rem">
-            <i class="i-User"></i>
+            <lucide-icon name="user" />
           </b-avatar>
           <h5 class="mt-3">{{ subscription.client }}</h5>
           <b-badge :variant="getStatusVariant(subscription.status)" class="mt-2">
@@ -21,29 +21,29 @@
         <b-col md="8">
           <b-list-group flush>
             <b-list-group-item class="d-flex align-items-center">
-              <i class="i-Box text-primary mr-2"></i>
-              <strong class="subscription-detail-label">{{$t('ProductName')}}: </strong> {{ subscription.product }}
+              <lucide-icon class="text-primary mr-2" name="package" />
+              <strong style=" padding-right: 10px; ">{{$t('ProductName')}}: </strong> {{ subscription.product }}
             </b-list-group-item>
 
             <b-list-group-item class="d-flex align-items-center">
-              <i class="i-Warehouse text-success mr-2"></i>
-              <strong class="subscription-detail-label">{{$t('warehouse')}}: </strong> {{ subscription.warehouse }}
+              <lucide-icon class="text-success mr-2" name="warehouse" />
+              <strong style=" padding-right: 10px; ">{{$t('warehouse')}}: </strong> {{ subscription.warehouse }}
             </b-list-group-item>
 
             <b-list-group-item class="d-flex align-items-center">
-              <i class="i-Repeat text-warning mr-2"></i>
-              <strong class="subscription-detail-label">{{$t('Billing_Cycle')}}: </strong> {{ subscription.billing_cycle }}
+              <lucide-icon class="text-warning mr-2" name="repeat" />
+              <strong style=" padding-right: 10px; ">{{$t('Billing_Cycle')}}: </strong> {{ subscription.billing_cycle }}
             </b-list-group-item>
 
             <b-list-group-item class="d-flex align-items-center">
-              <i class="i-Money text-danger mr-2"></i>
-              <strong class="subscription-detail-label">{{$t('Price_Per_Cycle')}}: </strong>
+              <lucide-icon class="text-danger mr-2" name="banknote" />
+              <strong style=" padding-right: 10px; ">{{$t('Price_Per_Cycle')}}: </strong>
               <span class="text-success"> {{ subscription.price_per_cycle }}</span>
             </b-list-group-item>
 
             <b-list-group-item class="d-flex align-items-center">
-              <i class="i-Calendar text-info mr-2"></i>
-              <strong class="subscription-detail-label">{{$t('next_billing_date')}}: </strong>
+              <lucide-icon class="text-info mr-2" name="calendar" />
+              <strong style=" padding-right: 10px; ">{{$t('next_billing_date')}}: </strong>
               <b-badge variant="info"> {{ subscription.next_billing_date }}</b-badge>
             </b-list-group-item>
           </b-list-group>
@@ -61,18 +61,18 @@
     <b-card title="Invoices Report" class="mt-4 shadow-sm border-0" v-if="!loading">
       <b-table :items="invoices" :fields="invoiceFields" bordered responsive>
         <template #cell(ref)="data">
-          <i class="i-File-Text text-primary"></i>
+          <lucide-icon class="text-primary" name="file-text" />
           <b-link :href="`/app/sales/detail/${data.item.sale_id}`">
             {{ data.item.ref }}
           </b-link>
         </template>
 
         <template #cell(date)="data">
-          <i class="i-Calendar text-warning"></i> {{ data.item.date }}
+          <lucide-icon class="text-warning" name="calendar" /> {{ data.item.date }}
         </template>
 
         <template #cell(total)="data">
-          <i class="i-Money text-success"></i> ${{ data.item.total }}
+          <lucide-icon class="text-success" name="banknote" /> ${{ data.item.total }}
         </template>
 
         <template #cell(status)="data">
@@ -148,13 +148,8 @@ export default {
 </script>
 
 <style>
-.i-User,
-.i-Box,
-.i-Warehouse,
-.i-Repeat,
-.i-Money,
-.i-Calendar,
-.i-File-Text {
-  font-size: 1.2rem;
+.lucide-icon {
+  width: 1.2rem;
+  height: 1.2rem;
 }
 </style>

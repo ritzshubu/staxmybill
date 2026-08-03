@@ -23,7 +23,7 @@ class WarehouseController extends Controller
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
 
         $warehouses = Warehouse::where('deleted_at', '=', null)
 

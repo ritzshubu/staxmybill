@@ -1,18 +1,18 @@
 <template>
   <div class="main-content import-products">
     <!-- Hero -->
-    <div class="import-hero shadow-sm mb-4">
-      <div class="import-hero-bg"></div>
-      <div class="import-hero-body d-flex align-items-center justify-content-between flex-wrap">
+    <div class="hero shadow-sm mb-4">
+      <div class="hero-bg"></div>
+      <div class="hero-body d-flex align-items-center justify-content-between flex-wrap">
         <div class="d-flex align-items-center">
-          <div class="import-hero-icon mr-3"><i class="i-Upload"></i></div>
+          <div class="hero-icon mr-3"><lucide-icon name="upload" /></div>
           <div>
             <h3 class="mb-1">Opening Stock Import</h3>
             <div class="text-muted small">Add initial quantities from an Excel file.</div>
           </div>
         </div>
         <router-link :to="{ name: 'index_products' }" class="btn btn-outline-secondary btn-sm mt-3 mt-sm-0">
-          <i class="i-Left"></i> Back to list
+          <lucide-icon name="chevron-left" /> Back to list
         </router-link>
       </div>
     </div>
@@ -20,14 +20,14 @@
     <b-card class="shadow-sm">
       <!-- Type selector -->
       <div class="d-flex justify-content-center mb-3">
-        <b-button-group size="sm" class="import-seg">
+        <b-button-group size="sm" class="seg">
           <!-- Single is ALWAYS outline-primary (as requested) -->
           <b-button :variant="importType==='single' ? 'primary' : 'outline-primary'" @click="switchType('single')">
-            <i class="i-Shop mr-1"></i>Single Products
+            <lucide-icon class="mr-1" name="store" />Single Products
           </b-button>
           <!-- Variant toggles to solid when active -->
           <b-button :variant="importType==='variant' ? 'primary' : 'outline-primary'" @click="switchType('variant')">
-            <i class="i-Library mr-1"></i>Variant Products
+            <lucide-icon class="mr-1" name="library" />Variant Products
           </b-button>
         </b-button-group>
       </div>
@@ -51,7 +51,7 @@
 
           <!-- Dropzone -->
           <div
-            class="import-dropzone"
+            class="dropzone"
             :class="{ 'is-dragover': isDragOver, 'has-file': !!file }"
             @dragover.prevent="onDragOver"
             @dragleave.prevent="onDragLeave"
@@ -60,17 +60,17 @@
           >
             <input ref="file" type="file" class="d-none" @change="onFileSelected" :accept="accept" />
             <div class="dz-inner text-center">
-              <div class="import-dz-icon mb-2"><i class="i-Download-Window"></i></div>
+              <div class="dz-icon mb-2"><lucide-icon name="download" /></div>
               <h5 class="mb-2">Click or drop your Excel file here</h5>
               <div class="text-muted small">
                 Allowed formats: XLSX, XLS · Max size: 20MB
               </div>
 
               <!-- Selected file pill -->
-              <div v-if="file" class="import-file-pill mt-3 d-inline-flex align-items-center">
-                <div class="import-file-dot mr-2"></div>
+              <div v-if="file" class="file-pill mt-3 d-inline-flex align-items-center">
+                <div class="file-dot mr-2"></div>
                 <div class="file-meta mr-3">
-                  <div class="import-file-name">{{ fileName }}</div>
+                  <div class="file-name">{{ fileName }}</div>
                   <div class="file-size text-muted small">{{ prettySize }}</div>
                 </div>
                 <b-button size="sm" variant="outline-danger" @click.stop="clearFile">Remove</b-button>
@@ -81,7 +81,7 @@
           <!-- Example format -->
           <b-card class="mt-3">
             <div class="d-flex align-items-center mb-2">
-              <i class="i-Information mr-2 text-primary"></i>
+              <lucide-icon class="mr-2 text-primary" name="info" />
               <h6 class="mb-0">Example format</h6>
             </div>
 
@@ -91,7 +91,7 @@
                 One row per product. Columns in <span class="badge badge-success-soft">green</span> are required.
               </p>
               <div class="table-responsive">
-                <table class="table table-sm table-bordered import-example-table">
+                <table class="table table-sm table-bordered example-table">
                   <thead class="thead-light">
                     <tr>
                       <th class="req">product_code</th>
@@ -110,7 +110,7 @@
                   </tbody>
                 </table>
               </div>
-              <ul class="import-mini-notes mt-2">
+              <ul class="mini-notes mt-2">
                 <li><strong>product_code</strong> :must already exist.</li>
                 <li><strong>qty</strong> : Quantity to added to current stock.</li>
               </ul>
@@ -122,7 +122,7 @@
                 One row per variant. Columns in <span class="badge badge-success-soft">green</span> are required.
               </p>
               <div class="table-responsive">
-                <table class="table table-sm table-bordered import-example-table">
+                <table class="table table-sm table-bordered example-table">
                   <thead class="thead-light">
                     <tr>
                       <th class="req">product_code</th>
@@ -149,7 +149,7 @@
                   </tbody>
                 </table>
               </div>
-              <ul class="import-mini-notes mt-2">
+              <ul class="mini-notes mt-2">
                 <li><strong>product_code</strong> and <strong>variant_code</strong>  : must exist, and must match.</li>
                 <li><strong>qty</strong>  : Quantity to added to the variant’s stock.</li>
               </ul>
@@ -157,7 +157,7 @@
 
             <div class="mt-2">
               <a :href="exampleHref" class="btn btn-outline-info btn-sm" target="_blank" rel="noopener">
-                <i class="i-File-Excel mr-1"></i>Download example
+                <lucide-icon class="mr-1" name="file-spreadsheet" />Download example
               </a>
             </div>
           </b-card>
@@ -165,7 +165,7 @@
           <!-- Errors panel -->
           <b-alert v-if="errorMessages.length" show variant="danger" class="mt-3">
             <div class="d-flex align-items-start">
-              <i class="i-Close-Window mr-2 mt-1"></i>
+              <lucide-icon class="mr-2 mt-1" name="x" />
               <div>
                 <div class="font-weight-bold mb-1">Import failed. Fix the issues below:</div>
                 <ul class="mb-0 pl-3">
@@ -178,7 +178,7 @@
           <!-- Warnings panel -->
           <b-alert v-if="warningMessages.length" show variant="warning" class="mt-3">
             <div class="d-flex align-items-start">
-              <i class="i-Information mr-2 mt-1"></i>
+              <lucide-icon class="mr-2 mt-1" name="info" />
               <div>
                 <div class="font-weight-bold mb-1">Warnings</div>
                 <ul class="mb-0 pl-3">
@@ -206,7 +206,7 @@
               :disabled="!canSubmit || uploading"
               @click="submit"
             >
-              <span v-if="!uploading"><i class="i-Upload mr-1"></i>Import now</span>
+              <span v-if="!uploading"><lucide-icon class="mr-1" name="upload" />Import now</span>
               <span v-else class="d-inline-flex align-items-center">
                 <span class="spinner sm spinner-white mr-2"></span>Processing…
               </span>
@@ -219,7 +219,7 @@
               :disabled="(!file && !warehouse_id) || uploading"
               @click="resetAll"
             >
-              <i class="i-Power-2 mr-1"></i>Reset
+              <lucide-icon class="mr-1" name="power" />Reset
             </b-button>
           </div>
         </b-col>
@@ -231,11 +231,11 @@
 
             <!-- Singles -->
             <div v-if="importType==='single'">
-              <div class="import-chip-grid">
-                <span class="import-chip chip-req">product_code</span>
-                <span class="import-chip chip-req">qty</span>
+              <div class="chip-grid">
+                <span class="chip chip-req">product_code</span>
+                <span class="chip chip-req">qty</span>
               </div>
-              <ul class="import-mini-notes mt-3">
+              <ul class="mini-notes mt-3">
                 <li><strong>product_code</strong> — Must exist in Products.</li>
                 <li><strong>qty</strong> — Positive number.</li>
               </ul>
@@ -243,12 +243,12 @@
 
             <!-- Variants -->
             <div v-else>
-              <div class="import-chip-grid">
-                <span class="import-chip chip-req">product_code</span>
-                <span class="import-chip chip-req">variant_code</span>
-                <span class="import-chip chip-req">qty</span>
+              <div class="chip-grid">
+                <span class="chip chip-req">product_code</span>
+                <span class="chip chip-req">variant_code</span>
+                <span class="chip chip-req">qty</span>
               </div>
-              <ul class="import-mini-notes mt-3">
+              <ul class="mini-notes mt-3">
                 <li><strong>product_code</strong> — Must exist in Products.</li>
                 <li><strong>variant_code</strong> — Must exist in Product Variants and belong to the product.</li>
                 <li><strong>qty</strong> — Positive number.</li>
@@ -258,7 +258,7 @@
 
           <b-alert show variant="light" class="border">
             <div class="d-flex">
-              <div class="import-tip-badge mr-2"><i class="i-Information"></i></div>
+              <div class="tip-badge mr-2"><lucide-icon name="info" /></div>
               <div>
                 <strong>Heads up</strong>
                 <div class="small text-muted">Large files may take longer to process.</div>
@@ -541,3 +541,159 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+/* Hero */
+.hero{position:relative;border-radius:12px;overflow:hidden}
+.hero-bg{position:absolute;inset:0;background:linear-gradient(135deg,#e6f0ff 0%,#f7fbff 60%,#ffffff 100%);opacity:.9}
+.hero-body{position:relative;padding:1.1rem 1.1rem}
+.hero-icon{width:44px;height:44px;border-radius:12px;background:#2667ff10;color:#2667ff;display:inline-grid;place-items:center;font-size:20px}
+
+/* Segmented control */
+.seg .btn{min-width:160px}
+
+/* Dropzone */
+.dropzone{border:2px dashed #cfd8e3;border-radius:14px;padding:28px 18px;cursor:pointer;transition:all .15s ease;background:#fbfdff}
+.dropzone:hover{border-color:#9cb4ff;background:#f7fbff;box-shadow:0 1px 6px rgba(38,103,255,.08)}
+.dropzone.is-dragover{border-color:#2667ff;background:#f1f6ff}
+.dropzone.has-file{border-color:#cfd8e3}
+.dz-icon{font-size:28px;color:#2667ff}
+
+/* File pill */
+.file-pill{border:1px solid #e6ebf2;border-radius:999px;padding:8px 12px;background:#fff}
+.file-dot{width:10px;height:10px;background:#2667ff;border-radius:999px}
+.file-name{font-weight:600}
+
+/* Example badges */
+.badge-success-soft{background:#eaf7ef;color:#0a7a2d;border:1px solid #cdebd7;font-weight:600}
+
+/* Example table */
+.example-table th.req{background:#eaf7ef;border-color:#cdebd7}
+.example-table thead th{font-weight:600}
+
+/* Chips grid */
+.chip-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-gap:8px}
+@media (min-width:992px){.chip-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.chip{display:inline-block;padding:6px 10px;border-radius:999px;font-size:.85rem;font-weight:600;border:1px solid transparent;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.chip-req{color:#0a7a2d;background:#eaf7ef;border-color:#cdebd7}
+.chip-opt{color:#475569;background:#f5f7fb;border-color:#e6e9f2}
+
+/* Notes */
+.mini-notes{padding-left:18px;margin:0}
+.mini-notes li{margin-bottom:6px}
+
+/* Tip badge */
+.tip-badge{width:28px;height:28px;border-radius:8px;background:#f1f5ff;color:#2667ff;display:inline-grid;place-items:center;font-size:14px}
+</style>
+
+<!-- Non-scoped dark-mode overrides. The scoped block above gets a
+     [data-v-xxxx] attribute on every selector and beats the global
+     dark-theme rules in _dark.scss. Re-declare this page's surfaces
+     (without `scoped`) so .dark-theme on <body> can reach them. -->
+<style>
+.dark-theme .import-products .hero-bg {
+  background: linear-gradient(135deg, #1a1a1a 0%, #232323 60%, #292929 100%);
+  opacity: 1;
+}
+.dark-theme .import-products .hero-icon {
+  background: rgba(38, 103, 255, 0.18);
+  color: #93c5fd;
+}
+
+/* Dropzone */
+.dark-theme .import-products .dropzone {
+  background: #1f1f1f;
+  border-color: #2f2f2f;
+  color: #d8d8d8;
+}
+.dark-theme .import-products .dropzone:hover {
+  background: rgba(38, 103, 255, 0.08);
+  border-color: #93c5fd;
+  box-shadow: 0 1px 6px rgba(38, 103, 255, 0.18);
+}
+.dark-theme .import-products .dropzone.is-dragover {
+  background: rgba(38, 103, 255, 0.14);
+  border-color: #93c5fd;
+}
+.dark-theme .import-products .dropzone.has-file {
+  border-color: #2f2f2f;
+}
+.dark-theme .import-products .dz-icon {
+  color: #93c5fd;
+}
+
+/* File pill */
+.dark-theme .import-products .file-pill {
+  background: #292929;
+  border-color: #2f2f2f;
+  color: #d8d8d8;
+}
+.dark-theme .import-products .file-name {
+  color: #d8d8d8;
+}
+
+/* Example table — keep the green "required" cells (saturated text on
+   pastel reads on both modes), only patch the surrounding chrome. */
+.dark-theme .import-products .example-table {
+  color: #d8d8d8;
+}
+.dark-theme .import-products .example-table thead.thead-light th {
+  background: #292929;
+  color: #d8d8d8;
+  border-color: #2a2a2a;
+}
+.dark-theme .import-products .example-table th,
+.dark-theme .import-products .example-table td {
+  border-color: #2a2a2a;
+}
+.dark-theme .import-products .example-table th.req {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+.dark-theme .import-products .badge-success-soft {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+/* Chip grid (column guide) — chip-opt was light-gray-on-light-gray
+   which becomes invisible on dark; brighten both border and text. */
+.dark-theme .import-products .chip-opt {
+  background: #292929;
+  color: rgba(216, 216, 216, 0.85);
+  border-color: #2f2f2f;
+}
+.dark-theme .import-products .chip-req {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+/* "Heads up" alert (b-alert variant="light" with .border) */
+.dark-theme .import-products .alert-light {
+  background: #232323 !important;
+  border-color: #2f2f2f !important;
+  color: #d8d8d8 !important;
+}
+.dark-theme .import-products .tip-badge {
+  background: rgba(38, 103, 255, 0.18);
+  color: #93c5fd;
+}
+
+/* Bulleted notes / strong tags so the keywords stay readable. */
+.dark-theme .import-products .mini-notes,
+.dark-theme .import-products .mini-notes li,
+.dark-theme .import-products .mini-notes strong {
+  color: #d8d8d8;
+}
+
+/* Required-field asterisk and warehouse picker label sit on dark cards
+   here; the scoped .font-weight-600 label has no color, so it falls back
+   to whatever the surrounding card grants. The card body itself comes
+   from the global .dark-theme .card rule, which is fine — but the
+   v-select invalid state needs the danger color to read on dark. */
+.dark-theme .import-products .invalid-feedback {
+  color: #f87171 !important;
+}
+</style>

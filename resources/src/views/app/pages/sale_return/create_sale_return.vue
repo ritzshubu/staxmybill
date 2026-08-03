@@ -88,15 +88,27 @@
                         <tr v-if="details.length <=0">
                           <td colspan="9">{{$t('NodataAvailable')}}</td>
                         </tr>
-                        <tr v-for="detail  in details">
+                        <template v-for="detail in details">
+                        <tr :key="'d-'+detail.detail_id">
                           <td>{{detail.detail_id}}</td>
                           <td>
                             <span>{{detail.code}}</span>
                             <br>
                             <span class="badge badge-success">{{detail.name}}</span>
-                            
+                            <div v-if="detail.pack_name && Number(detail.pack_multiplier) > 1" class="mt-1">
+                              <span class="badge badge-info">{{ $t('Pack') }}: {{ detail.pack_name }} (×{{ detail.pack_multiplier }})</span>
+                            </div>
+                            <div v-if="detail.is_batch_tracked" class="mt-1">
+                              <span
+                                class="badge"
+                                style="background:#eef2ff; color:#4f46e5; font-weight:600; letter-spacing:0.3px;"
+                                :title="$t('Auto_Batch_Mirror_Hint') || 'Original sale batches will be auto-credited proportionally when this return is received.'"
+                              >
+                                <lucide-icon name="package" style="margin-right:3px;" />{{ $t('Batches') || 'Batches' }} · Auto
+                              </span>
+                            </div>
                           </td>
-                          <td>{{currentUser.currency}} {{formatNumber(detail.Net_price, 3)}}</td>
+                          <td>{{currentUser.currency}} {{formatNumber(detail.Net_price, priceDecimals)}}</td>
                           <td>
                             <span
                               class="badge badge-outline-warning"
@@ -126,13 +138,29 @@
                               </b-input-group>
                             </div>
                           </td>
-                          <td>{{currentUser.currency}} {{formatNumber(detail.DiscountNet * detail.quantity, 2)}}</td>
-                          <td>{{currentUser.currency}} {{formatNumber(detail.taxe * detail.quantity, 2)}}</td>
-                          <td>{{currentUser.currency}} {{detail.subtotal.toFixed(2)}}</td>
+                          <td>{{currentUser.currency}} {{formatNumber(detail.DiscountNet * detail.quantity, priceDecimals)}}</td>
+                          <td>{{currentUser.currency}} {{formatNumber(detail.taxe * detail.quantity, priceDecimals)}}</td>
+                          <td>{{currentUser.currency}} {{detail.subtotal.toFixed(priceDecimals)}}</td>
                            <!-- <td>
-                            <i @click="delete_Product_Detail(detail.detail_id)" class="i-Close-Window text-25 text-danger"></i>
+                            <lucide-icon class="text-25 text-danger" name="x" @click="delete_Product_Detail(detail.detail_id)" />
                           </td> -->
                         </tr>
+
+                        <!-- Serial / IMEI selection (only serials sold on this sale) -->
+                        <tr v-if="detail.is_imei" :key="'s-'+detail.detail_id" style="background: transparent;">
+                          <td colspan="8" style="padding: 0 8px 16px 8px; border: none;">
+                            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #0ea5e9; border-radius: 10px; padding: 14px 18px;">
+                              <serial-numbers-field
+                                mode="select"
+                                v-model="detail.serial_numbers"
+                                :required-count="detail.quantity"
+                                fetch-url="serial_numbers/for_sale"
+                                :fetch-params="{ sale_id: sale_return.sale_id, product_id: detail.product_id, product_variant_id: detail.product_variant_id || null }"
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                        </template>
                       </tbody>
                     </table>
                   </div>
@@ -144,16 +172,16 @@
                       <tr>
                         <td class="bold">{{$t('OrderTax')}}</td>
                         <td>
-                          <span>{{currentUser.currency}} {{sale_return.TaxNet.toFixed(2)}} ({{formatNumber(sale_return.tax_rate ,2)}} %)</span>
+                          <span>{{currentUser.currency}} {{sale_return.TaxNet.toFixed(priceDecimals)}} ({{formatNumber(sale_return.tax_rate ,2)}} %)</span>
                         </td>
                       </tr>
                       <tr>
                         <td class="bold">{{$t('Discount')}}</td>
-                        <td>{{currentUser.currency}} {{sale_return.discount.toFixed(2)}}</td>
+                        <td>{{currentUser.currency}} {{sale_return.discount.toFixed(priceDecimals)}}</td>
                       </tr>
                       <tr>
                         <td class="bold">{{$t('Shipping')}}</td>
-                        <td>{{currentUser.currency}} {{sale_return.shipping.toFixed(2)}}</td>
+                        <td>{{currentUser.currency}} {{sale_return.shipping.toFixed(priceDecimals)}}</td>
                       </tr>
                       <tr>
                         <td>
@@ -162,7 +190,7 @@
                         <td>
                           <span
                             class="font-weight-bold"
-                          >{{currentUser.currency}} {{GrandTotal.toFixed(2)}}</span>
+                          >{{currentUser.currency}} {{GrandTotal.toFixed(priceDecimals)}}</span>
                         </td>
                       </tr>
                     </tbody>
@@ -253,7 +281,7 @@
                 </b-col>
                 <b-col md="12">
                   <b-form-group>
-                    <b-button variant="primary" @click="Submit_sale_return" :disabled="SubmitProcessing"><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+                    <b-button variant="primary" @click="Submit_sale_return" :disabled="SubmitProcessing"><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
                      <div v-once class="typo__p" v-if="SubmitProcessing">
                       <div class="spinner sm spinner-primary mt-3"></div>
                     </div>
@@ -271,6 +299,7 @@
 
 <script>
 import { mapActions, mapGetters } from "vuex";
+import { getPriceDecimals } from "../../../../utils/priceFormat";
 import NProgress from "nprogress";
 
 export default {
@@ -303,14 +332,33 @@ export default {
   },
 
   computed: {
-    ...mapGetters(["currentUser"])
+    ...mapGetters(["currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    }
   },
 
   methods: {
 
 
+    //--- Serial / IMEI: a serialized line must have exactly quantity-many serials.
+    serialCountMismatch(detail) {
+      if (!detail || !detail.is_imei) return false;
+      const count = Array.isArray(detail.serial_numbers) ? detail.serial_numbers.length : 0;
+      return count !== Math.round(Number(detail.quantity) || 0);
+    },
+
     //--- Submit Validate Create Sale Return
     Submit_sale_return() {
+      // Serial validation only matters when the return is received back into stock.
+      if (this.sale_return.statut === 'received') {
+        const bad = this.details.find(d => this.serialCountMismatch(d));
+        if (bad) {
+          this.makeToast("danger", `${this.$t('Serials_Count_Mismatch')} (${bad.name})`, this.$t("Failed"));
+          return;
+        }
+      }
       this.$refs.create_sale_return.validate().then(success => {
         if (!success) {
           this.makeToast(
@@ -459,7 +507,7 @@ export default {
           this.sale_return.shipping
       );
 
-      var grand_total =  this.GrandTotal.toFixed(2);
+      var grand_total =  this.GrandTotal.toFixed(this.priceDecimals);
       this.GrandTotal = parseFloat(grand_total);
     },
 
@@ -591,7 +639,15 @@ export default {
       axios
          .get(`returns/sale/create_sell_return/${id}`)
         .then(response => {
-          this.details = response.data.details;
+          this.details = (response.data.details || []).map(d => {
+            if (!Array.isArray(d.serial_numbers)) d.serial_numbers = [];
+            // Multi-Pack Selling: carry the original sale's pack snapshot so the
+            // return restocks the same base-unit quantity (defaults for legacy rows).
+            if (d.product_pack_id === undefined) d.product_pack_id = null;
+            if (d.pack_multiplier === undefined || d.pack_multiplier === null) d.pack_multiplier = 1;
+            if (d.pack_name === undefined) d.pack_name = null;
+            return d;
+          });
           this.sale_return = response.data.sale_return;
           this.sale_return.date = new Date().toISOString().slice(0, 10);
           this.Calcul_Total();

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\OauthAccessToken;
 use App\Models\OauthRefreshToken;
 use App\Models\Permission;
+use App\Models\User;
 use App\Models\UserLoginSession;
 use Carbon\Carbon;
 use Firebase\JWT\JWT;
@@ -28,25 +29,50 @@ class SecuritySettingsController extends Controller
         $currentSessionKey = $this->resolveCurrentSessionKey($request, (int) $user->id, $user->token());
 
         $tokens = OauthAccessToken::query()
-            ->where('user_id', $user->id)
             ->where('revoked', '=', 0)
             ->where(function ($q) {
                 $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
             })
             ->orderByDesc('created_at')
-            ->get(['id', 'created_at', 'expires_at']);
+            ->get(['id', 'user_id', 'created_at', 'expires_at']);
 
         $tokenSessionMap = UserLoginSession::query()
             ->whereIn('access_token_id', $tokens->pluck('id')->all())
             ->get()
             ->keyBy('access_token_id');
 
-        $tokenSessions = $tokens->map(function ($token) use ($tokenSessionMap, $currentSessionKey) {
+        $userIds = $tokens->pluck('user_id')
+            ->merge(UserLoginSession::query()
+                ->whereNull('revoked_at')
+                ->where('access_token_id', 'like', 'cookie:%')
+                ->pluck('user_id'))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $userMap = User::query()
+            ->whereIn('id', $userIds)
+            ->get(['id', 'firstname', 'lastname', 'username'])
+            ->keyBy('id');
+
+        $resolveUserName = function ($userId) use ($userMap) {
+            $u = $userMap->get((int) $userId);
+            if (! $u) {
+                return null;
+            }
+            $full = trim(((string) $u->firstname).' '.((string) $u->lastname));
+            return $full !== '' ? $full : (string) $u->username;
+        };
+
+        $tokenSessions = $tokens->map(function ($token) use ($tokenSessionMap, $currentSessionKey, $resolveUserName) {
             $s = $tokenSessionMap->get($token->id);
             $ua = $s ? (string) ($s->user_agent ?? '') : '';
 
             return [
                 'token_id' => (string) $token->id,
+                'user_id' => (int) $token->user_id,
+                'user_name' => $resolveUserName($token->user_id),
                 'device' => $this->formatDeviceFromUserAgent($ua),
                 'ip_address' => $s ? ($s->ip_address ?? null) : null,
                 'login_at' => $token->created_at,
@@ -58,15 +84,16 @@ class SecuritySettingsController extends Controller
 
         // Cookie-auth sessions (Passport TransientToken): stored with key "cookie:<sha256(csrf)>"
         $cookieSessions = UserLoginSession::query()
-            ->where('user_id', $user->id)
             ->whereNull('revoked_at')
             ->where('access_token_id', 'like', 'cookie:%')
             ->orderByDesc('last_activity_at')
-            ->get(['access_token_id', 'ip_address', 'user_agent', 'logged_in_at', 'last_activity_at'])
-            ->map(function ($s) use ($currentSessionKey) {
+            ->get(['user_id', 'access_token_id', 'ip_address', 'user_agent', 'logged_in_at', 'last_activity_at'])
+            ->map(function ($s) use ($currentSessionKey, $resolveUserName) {
                 $ua = (string) ($s->user_agent ?? '');
                 return [
                     'token_id' => (string) $s->access_token_id,
+                    'user_id' => (int) $s->user_id,
+                    'user_name' => $resolveUserName($s->user_id),
                     'device' => $this->formatDeviceFromUserAgent($ua),
                     'ip_address' => $s->ip_address ?? null,
                     'login_at' => $s->logged_in_at,
@@ -99,24 +126,22 @@ class SecuritySettingsController extends Controller
 
         // Cookie-auth session: just mark it revoked; EnforceApiTokenTimeout will block it.
         if (str_starts_with($tokenId, 'cookie:')) {
-            $updated = UserLoginSession::query()
-                ->where('user_id', $user->id)
+            $session = UserLoginSession::query()
                 ->where('access_token_id', $tokenId)
-                ->update([
-                    'revoked_at' => now(),
-                    'updated_at' => now(),
-                ]);
+                ->first();
 
-            if (! $updated) {
+            if (! $session) {
                 return response()->json(['message' => 'Session not found.'], 404);
             }
+
+            $session->revoked_at = now();
+            $session->save();
 
             return response()->json(['success' => true]);
         }
 
         $token = OauthAccessToken::query()
             ->where('id', $tokenId)
-            ->where('user_id', $user->id)
             ->first();
 
         if (! $token) {
@@ -134,7 +159,7 @@ class SecuritySettingsController extends Controller
         UserLoginSession::query()->updateOrCreate(
             ['access_token_id' => $tokenId],
             [
-                'user_id' => (int) $user->id,
+                'user_id' => (int) $token->user_id,
                 'revoked_at' => now(),
             ]
         );

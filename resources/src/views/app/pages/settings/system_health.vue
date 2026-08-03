@@ -9,11 +9,11 @@
         <h4 class="mb-0">{{ $t('System_Health') }}</h4>
         <div class="d-flex flex-wrap gap-2">
           <b-button variant="outline-primary" @click="refresh" :disabled="refreshing">
-            <i class="i-Refresh"></i>
+            <lucide-icon name="refresh-cw" />
             {{ refreshing ? $t('Refreshing') + '...' : $t('Refresh') }}
           </b-button>
           <b-button variant="primary" @click="downloadPdf" :disabled="pdfLoading">
-            <i class="i-Download"></i>
+            <lucide-icon name="download" />
             {{ pdfLoading ? $t('Loading') + '...' : $t('Download_Report_PDF') }}
           </b-button>
         </div>
@@ -23,7 +23,7 @@
         <b-col md="6" lg="4" class="mb-3">
           <b-card class="metric-card h-100">
             <div class="metric-icon-wrap text-primary">
-              <i class="i-Code-Window"></i>
+              <lucide-icon name="code" />
             </div>
             <h6 class="text-muted text-uppercase mb-2">{{ $t('PHP_Version') }}</h6>
             <p class="metric-value mb-0">{{ metrics.php_version || '—' }}</p>
@@ -32,7 +32,7 @@
         <b-col md="6" lg="4" class="mb-3">
           <b-card class="metric-card h-100">
             <div class="metric-icon-wrap text-danger">
-              <i class="i-Server"></i>
+              <lucide-icon name="server" />
             </div>
             <h6 class="text-muted text-uppercase mb-2">{{ $t('Laravel_Version') }}</h6>
             <p class="metric-value mb-0">{{ metrics.laravel_version || '—' }}</p>
@@ -41,7 +41,7 @@
         <b-col md="6" lg="4" class="mb-3">
           <b-card class="metric-card h-100">
             <div class="metric-icon-wrap text-success">
-              <i class="i-Monitoring"></i>
+              <lucide-icon name="activity" />
             </div>
             <h6 class="text-muted text-uppercase mb-2">{{ $t('Environment') }}</h6>
             <p class="metric-value mb-0">
@@ -52,7 +52,7 @@
         <b-col md="6" lg="4" class="mb-3">
           <b-card class="metric-card h-100">
             <div class="metric-icon-wrap text-info">
-              <i class="i-Data-Center"></i>
+              <lucide-icon name="server" />
             </div>
             <h6 class="text-muted text-uppercase mb-2">{{ $t('Database_Size') }}</h6>
             <p class="metric-value mb-0">{{ (metrics.database && metrics.database.size_human) || (metrics.database && metrics.database.error) || '—' }}</p>
@@ -61,7 +61,7 @@
         <b-col md="6" lg="4" class="mb-3">
           <b-card class="metric-card h-100">
             <div class="metric-icon-wrap text-secondary">
-              <i class="i-Data-Storage"></i>
+              <lucide-icon name="database" />
             </div>
             <h6 class="text-muted text-uppercase mb-2">{{ $t('Storage_Usage') }}</h6>
             <p class="metric-value mb-0">{{ (metrics.storage && metrics.storage.size_human) || '—' }}</p>
@@ -70,7 +70,7 @@
         <b-col md="6" lg="4" class="mb-3">
           <b-card class="metric-card h-100">
             <div class="metric-icon-wrap text-warning">
-              <i class="i-Data-Stream"></i>
+              <lucide-icon name="activity" />
             </div>
             <h6 class="text-muted text-uppercase mb-2">{{ $t('Queue_Status') }}</h6>
             <p class="metric-value mb-0">
@@ -87,7 +87,7 @@
         <b-col md="6" lg="4" class="mb-3">
           <b-card class="metric-card h-100">
             <div class="metric-icon-wrap text-success">
-              <i class="i-Data-Backup"></i>
+              <lucide-icon name="database-backup" />
             </div>
             <h6 class="text-muted text-uppercase mb-2">{{ $t('Last_Backup_Date') }}</h6>
             <p class="metric-value mb-0">
@@ -180,3 +180,32 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.system-health-card {
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.metric-card {
+  border-radius: 8px;
+  border: 1px solid #e9ecef;
+  transition: box-shadow 0.2s ease;
+}
+.metric-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+.metric-icon-wrap {
+  margin-bottom: 12px;
+  font-size: 2rem;
+  line-height: 1;
+}
+.metric-icon-wrap i {
+  font-size: 2rem;
+}
+.metric-value {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #1f2937;
+}
+.gap-2 { gap: 0.5rem; }
+</style>

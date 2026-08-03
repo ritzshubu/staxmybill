@@ -10,7 +10,7 @@
       <div class="stats-dashboard">
         <div class="stat-card completed">
           <div class="stat-icon-wrapper">
-            <i class="i-Yes stat-icon"></i>
+            <lucide-icon class="stat-icon" name="check" />
           </div>
           <div class="stat-content">
             <div class="stat-value">{{count_completed}}</div>
@@ -21,7 +21,7 @@
 
         <div class="stat-card not-started">
           <div class="stat-icon-wrapper">
-            <i class="i-Pause stat-icon"></i>
+            <lucide-icon class="stat-icon" name="pause" />
           </div>
           <div class="stat-content">
             <div class="stat-value">{{count_not_started}}</div>
@@ -32,7 +32,7 @@
 
         <div class="stat-card in-progress">
           <div class="stat-icon-wrapper">
-            <i class="i-Loading-3 stat-icon"></i>
+            <lucide-icon class="stat-icon" name="loader" />
           </div>
           <div class="stat-content">
             <div class="stat-value">{{count_in_progress}}</div>
@@ -43,7 +43,7 @@
 
         <div class="stat-card cancelled">
           <div class="stat-icon-wrapper">
-            <i class="i-Close stat-icon"></i>
+            <lucide-icon class="stat-icon" name="x" />
           </div>
           <div class="stat-content">
             <div class="stat-value">{{count_cancelled}}</div>
@@ -61,14 +61,14 @@
               @click="viewMode = 'list'"
               :class="['view-btn', { active: viewMode === 'list' }]"
             >
-              <i class="i-List"></i>
+              <lucide-icon name="list" />
               <span>{{ $t('List') || 'List' }}</span>
             </button>
             <button 
               @click="viewMode = 'kanban'"
               :class="['view-btn', { active: viewMode === 'kanban' }]"
             >
-              <i class="i-Columns"></i>
+              <lucide-icon name="columns-3" />
               <span>{{ $t('Kanban') || 'Kanban' }}</span>
             </button>
             <div class="active-indicator" :style="{ transform: viewMode === 'kanban' ? 'translateX(100%)' : 'translateX(0)' }"></div>
@@ -77,11 +77,11 @@
 
         <div class="control-right">
           <button class="action-btn filter-btn" v-b-toggle.sidebar-right>
-            <i class="i-Filter-2"></i>
+            <lucide-icon name="filter" />
             <span>{{ $t("Filter") }}</span>
           </button>
           <button @click="Task_PDF()" class="action-btn pdf-btn">
-            <i class="i-File-Copy"></i>
+            <lucide-icon name="copy" />
             <span>PDF</span>
           </button>
           <vue-excel-xlsx
@@ -92,11 +92,11 @@
             :file-type="'xlsx'"
             :sheet-name="'Tasks'"
           >
-            <i class="i-File-Excel"></i>
+            <lucide-icon name="file-spreadsheet" />
             <span>EXCEL</span>
           </vue-excel-xlsx>
           <router-link to="/app/tasks/store" class="action-btn add-btn">
-            <i class="i-Add"></i>
+            <lucide-icon name="plus" />
             <span>{{$t('Add')}}</span>
           </router-link>
         </div>
@@ -137,7 +137,7 @@
                       :to="'/app/tasks/edit/'+props.row.id"
                       class="action-icon edit"
                     >
-                      <i class="i-Edit"></i>
+                      <lucide-icon name="pencil" />
                     </router-link>
 
                     <a
@@ -146,7 +146,7 @@
                       v-b-tooltip.hover
                       @click="Remove_Task(props.row.id)"
                     >
-                      <i class="i-Close-Window"></i>
+                      <lucide-icon name="x" />
                     </a>
                   </div>
                 </span>
@@ -190,7 +190,7 @@
               <div class="column-header">
                 <div class="header-left">
                   <div class="header-icon">
-                    <i class="i-Pause"></i>
+                    <lucide-icon name="pause" />
                   </div>
                   <h3 class="header-title">{{$t('Not_Started')}}</h3>
                 </div>
@@ -212,7 +212,7 @@
                           v-b-tooltip.hover
                           title="Edit"
                         >
-                          <i class="i-Edit"></i>
+                          <lucide-icon name="pencil" />
                         </router-link>
                         <a
                           @click="Remove_Task(task.id)"
@@ -220,33 +220,33 @@
                           v-b-tooltip.hover
                           title="Delete"
                         >
-                          <i class="i-Close-Window"></i>
+                          <lucide-icon name="x" />
                         </a>
                       </div>
                     </div>
                     <div class="card-body">
                       <div class="info-row">
                         <span class="info-label">
-                          <i class="i-Folder"></i>
+                          <lucide-icon name="folder" />
                           {{$t('Project')}}
                         </span>
                         <span class="info-value">{{task.project_title}}</span>
                       </div>
                       <div class="info-row">
                         <span class="info-label">
-                          <i class="i-Building"></i>
+                          <lucide-icon name="building" />
                           {{$t('Company')}}
                         </span>
                         <span class="info-value">{{task.company_name}}</span>
                       </div>
                       <div class="date-range">
                         <div class="date-item start">
-                          <i class="i-Calendar-4"></i>
+                          <lucide-icon name="calendar-days" />
                           <span>{{task.start_date}}</span>
                         </div>
                         <div class="date-separator">→</div>
                         <div class="date-item end">
-                          <i class="i-Clock"></i>
+                          <lucide-icon name="clock" />
                           <span>{{task.end_date}}</span>
                         </div>
                       </div>
@@ -257,7 +257,7 @@
                   </div>
                 </transition-group>
                 <div v-if="getTasksByStatus('not_started').length === 0" class="empty-column">
-                  <i class="i-Empty-Box"></i>
+                  <lucide-icon name="package-open" />
                   <p>No tasks yet</p>
                 </div>
               </div>
@@ -268,7 +268,7 @@
               <div class="column-header">
                 <div class="header-left">
                   <div class="header-icon">
-                    <i class="i-Loading-3"></i>
+                    <lucide-icon name="loader" />
                   </div>
                   <h3 class="header-title">{{$t('In_Progress')}}</h3>
                 </div>
@@ -290,7 +290,7 @@
                           v-b-tooltip.hover
                           title="Edit"
                         >
-                          <i class="i-Edit"></i>
+                          <lucide-icon name="pencil" />
                         </router-link>
                         <a
                           @click="Remove_Task(task.id)"
@@ -298,33 +298,33 @@
                           v-b-tooltip.hover
                           title="Delete"
                         >
-                          <i class="i-Close-Window"></i>
+                          <lucide-icon name="x" />
                         </a>
                       </div>
                     </div>
                     <div class="card-body">
                       <div class="info-row">
                         <span class="info-label">
-                          <i class="i-Folder"></i>
+                          <lucide-icon name="folder" />
                           {{$t('Project')}}
                         </span>
                         <span class="info-value">{{task.project_title}}</span>
                       </div>
                       <div class="info-row">
                         <span class="info-label">
-                          <i class="i-Building"></i>
+                          <lucide-icon name="building" />
                           {{$t('Company')}}
                         </span>
                         <span class="info-value">{{task.company_name}}</span>
                       </div>
                       <div class="date-range">
                         <div class="date-item start">
-                          <i class="i-Calendar-4"></i>
+                          <lucide-icon name="calendar-days" />
                           <span>{{task.start_date}}</span>
                         </div>
                         <div class="date-separator">→</div>
                         <div class="date-item end">
-                          <i class="i-Clock"></i>
+                          <lucide-icon name="clock" />
                           <span>{{task.end_date}}</span>
                         </div>
                       </div>
@@ -335,7 +335,7 @@
                   </div>
                 </transition-group>
                 <div v-if="getTasksByStatus('progress').length === 0" class="empty-column">
-                  <i class="i-Empty-Box"></i>
+                  <lucide-icon name="package-open" />
                   <p>No tasks yet</p>
                 </div>
               </div>
@@ -346,7 +346,7 @@
               <div class="column-header">
                 <div class="header-left">
                   <div class="header-icon">
-                    <i class="i-Pause"></i>
+                    <lucide-icon name="pause" />
                   </div>
                   <h3 class="header-title">{{$t('On_Hold')}}</h3>
                 </div>
@@ -368,7 +368,7 @@
                           v-b-tooltip.hover
                           title="Edit"
                         >
-                          <i class="i-Edit"></i>
+                          <lucide-icon name="pencil" />
                         </router-link>
                         <a
                           @click="Remove_Task(task.id)"
@@ -376,33 +376,33 @@
                           v-b-tooltip.hover
                           title="Delete"
                         >
-                          <i class="i-Close-Window"></i>
+                          <lucide-icon name="x" />
                         </a>
                       </div>
                     </div>
                     <div class="card-body">
                       <div class="info-row">
                         <span class="info-label">
-                          <i class="i-Folder"></i>
+                          <lucide-icon name="folder" />
                           {{$t('Project')}}
                         </span>
                         <span class="info-value">{{task.project_title}}</span>
                       </div>
                       <div class="info-row">
                         <span class="info-label">
-                          <i class="i-Building"></i>
+                          <lucide-icon name="building" />
                           {{$t('Company')}}
                         </span>
                         <span class="info-value">{{task.company_name}}</span>
                       </div>
                       <div class="date-range">
                         <div class="date-item start">
-                          <i class="i-Calendar-4"></i>
+                          <lucide-icon name="calendar-days" />
                           <span>{{task.start_date}}</span>
                         </div>
                         <div class="date-separator">→</div>
                         <div class="date-item end">
-                          <i class="i-Clock"></i>
+                          <lucide-icon name="clock" />
                           <span>{{task.end_date}}</span>
                         </div>
                       </div>
@@ -413,7 +413,7 @@
                   </div>
                 </transition-group>
                 <div v-if="getTasksByStatus('hold').length === 0" class="empty-column">
-                  <i class="i-Empty-Box"></i>
+                  <lucide-icon name="package-open" />
                   <p>No tasks yet</p>
                 </div>
               </div>
@@ -424,7 +424,7 @@
               <div class="column-header">
                 <div class="header-left">
                   <div class="header-icon">
-                    <i class="i-Yes"></i>
+                    <lucide-icon name="check" />
                   </div>
                   <h3 class="header-title">{{$t('complete')}}</h3>
                 </div>
@@ -446,7 +446,7 @@
                           v-b-tooltip.hover
                           title="Edit"
                         >
-                          <i class="i-Edit"></i>
+                          <lucide-icon name="pencil" />
                         </router-link>
                         <a
                           @click="Remove_Task(task.id)"
@@ -454,33 +454,33 @@
                           v-b-tooltip.hover
                           title="Delete"
                         >
-                          <i class="i-Close-Window"></i>
+                          <lucide-icon name="x" />
                         </a>
                       </div>
                     </div>
                     <div class="card-body">
                       <div class="info-row">
                         <span class="info-label">
-                          <i class="i-Folder"></i>
+                          <lucide-icon name="folder" />
                           {{$t('Project')}}
                         </span>
                         <span class="info-value">{{task.project_title}}</span>
                       </div>
                       <div class="info-row">
                         <span class="info-label">
-                          <i class="i-Building"></i>
+                          <lucide-icon name="building" />
                           {{$t('Company')}}
                         </span>
                         <span class="info-value">{{task.company_name}}</span>
                       </div>
                       <div class="date-range">
                         <div class="date-item start">
-                          <i class="i-Calendar-4"></i>
+                          <lucide-icon name="calendar-days" />
                           <span>{{task.start_date}}</span>
                         </div>
                         <div class="date-separator">→</div>
                         <div class="date-item end">
-                          <i class="i-Clock"></i>
+                          <lucide-icon name="clock" />
                           <span>{{task.end_date}}</span>
                         </div>
                       </div>
@@ -491,7 +491,7 @@
                   </div>
                 </transition-group>
                 <div v-if="getTasksByStatus('completed').length === 0" class="empty-column">
-                  <i class="i-Empty-Box"></i>
+                  <lucide-icon name="package-open" />
                   <p>No tasks yet</p>
                 </div>
               </div>
@@ -502,7 +502,7 @@
               <div class="column-header">
                 <div class="header-left">
                   <div class="header-icon">
-                    <i class="i-Close"></i>
+                    <lucide-icon name="x" />
                   </div>
                   <h3 class="header-title">{{$t('Cancelled')}}</h3>
                 </div>
@@ -524,7 +524,7 @@
                           v-b-tooltip.hover
                           title="Edit"
                         >
-                          <i class="i-Edit"></i>
+                          <lucide-icon name="pencil" />
                         </router-link>
                         <a
                           @click="Remove_Task(task.id)"
@@ -532,33 +532,33 @@
                           v-b-tooltip.hover
                           title="Delete"
                         >
-                          <i class="i-Close-Window"></i>
+                          <lucide-icon name="x" />
                         </a>
                       </div>
                     </div>
                     <div class="card-body">
                       <div class="info-row">
                         <span class="info-label">
-                          <i class="i-Folder"></i>
+                          <lucide-icon name="folder" />
                           {{$t('Project')}}
                         </span>
                         <span class="info-value">{{task.project_title}}</span>
                       </div>
                       <div class="info-row">
                         <span class="info-label">
-                          <i class="i-Building"></i>
+                          <lucide-icon name="building" />
                           {{$t('Company')}}
                         </span>
                         <span class="info-value">{{task.company_name}}</span>
                       </div>
                       <div class="date-range">
                         <div class="date-item start">
-                          <i class="i-Calendar-4"></i>
+                          <lucide-icon name="calendar-days" />
                           <span>{{task.start_date}}</span>
                         </div>
                         <div class="date-separator">→</div>
                         <div class="date-item end">
-                          <i class="i-Clock"></i>
+                          <lucide-icon name="clock" />
                           <span>{{task.end_date}}</span>
                         </div>
                       </div>
@@ -569,7 +569,7 @@
                   </div>
                 </transition-group>
                 <div v-if="getTasksByStatus('cancelled').length === 0" class="empty-column">
-                  <i class="i-Empty-Box"></i>
+                  <lucide-icon name="package-open" />
                   <p>No tasks yet</p>
                 </div>
               </div>
@@ -651,13 +651,13 @@
               block
               class="modern-btn"
             >
-              <i class="i-Filter-2"></i>
+              <lucide-icon name="filter" />
               {{ $t("Filter") }}
             </b-button>
           </b-col>
           <b-col md="6" sm="12">
             <b-button @click="Reset_Filter()" variant="danger" size="md" block class="modern-btn">
-              <i class="i-Power-2"></i>
+              <lucide-icon name="power" />
               {{ $t("Reset") }}
             </b-button>
           </b-col>
@@ -752,8 +752,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];
@@ -1015,4 +1015,969 @@ export default {
 };
 </script>
 
+<style scoped lang="scss">
+// ============================================
+// MODERN TASKS PAGE - PREMIUM DESIGN
+// ============================================
 
+.tasks-page-modern {
+  padding: 1.5rem;
+  background: linear-gradient(135deg, #f5f7fa 0%, #e8ecf1 100%);
+  min-height: 100vh;
+}
+
+.page-wrapper {
+  max-width: 1920px;
+  margin: 0 auto;
+}
+
+// ============================================
+// ENHANCED STATS DASHBOARD
+// ============================================
+.stats-dashboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.stat-card {
+  position: relative;
+  background: white;
+  border-radius: 16px;
+  padding: 1.75rem;
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+
+  &:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+  }
+
+  .stat-decoration {
+    position: absolute;
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    opacity: 0.08;
+    top: -30px;
+    right: -30px;
+  }
+
+  .stat-icon-wrapper {
+    width: 64px;
+    height: 64px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    z-index: 1;
+
+    .stat-icon {
+      font-size: 28px;
+      color: white;
+    }
+  }
+
+  .stat-content {
+    flex: 1;
+    z-index: 1;
+  }
+
+  .stat-value {
+    font-size: 2.25rem;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 0.5rem;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .stat-label {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  &.completed {
+    .stat-icon-wrapper {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    }
+    .stat-decoration {
+      background: #10b981;
+    }
+  }
+
+  &.not-started {
+    .stat-icon-wrapper {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    }
+    .stat-decoration {
+      background: #f59e0b;
+    }
+  }
+
+  &.in-progress {
+    .stat-icon-wrapper {
+      background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    }
+    .stat-decoration {
+      background: #3b82f6;
+    }
+  }
+
+  &.cancelled {
+    .stat-icon-wrapper {
+      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+    }
+    .stat-decoration {
+      background: #ef4444;
+    }
+  }
+}
+
+// ============================================
+// MODERN CONTROL BAR
+// ============================================
+.control-bar {
+  background: white;
+  border-radius: 16px;
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.control-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.view-switcher {
+  position: relative;
+  background: #f1f5f9;
+  border-radius: 12px;
+  padding: 0.35rem;
+  display: flex;
+  gap: 0.35rem;
+
+  .view-btn {
+    position: relative;
+    z-index: 2;
+    background: transparent;
+    border: none;
+    padding: 0.625rem 1.25rem;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: #64748b;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+
+    i {
+      font-size: 1.1rem;
+    }
+
+    &.active {
+      color: #667eea;
+    }
+
+    &:hover {
+      color: #667eea;
+    }
+  }
+
+  .active-indicator {
+    position: absolute;
+    top: 0.35rem;
+    left: 0.35rem;
+    width: calc(50% - 0.35rem);
+    height: calc(100% - 0.7rem);
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(102, 126, 234, 0.15);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 1;
+  }
+}
+
+.control-right {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.action-btn {
+  background: white;
+  border: 2px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.625rem 1.25rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-decoration: none;
+
+  i {
+    font-size: 1rem;
+  }
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  }
+
+  &.filter-btn:hover {
+    border-color: #3b82f6;
+    color: #3b82f6;
+    background: #eff6ff;
+  }
+
+  &.pdf-btn:hover {
+    border-color: #10b981;
+    color: #10b981;
+    background: #d1fae5;
+  }
+
+  &.excel-btn:hover {
+    border-color: #ef4444;
+    color: #ef4444;
+    background: #fee2e2;
+  }
+
+  &.add-btn {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: none;
+
+    &:hover {
+      box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4);
+    }
+  }
+}
+
+// Remove focus outlines on click for buttons within this page
+.tasks-page-modern {
+  .action-btn,
+  .view-btn,
+  .modern-btn,
+  .action-icon,
+  .card-action,
+  button,
+  a.action-btn {
+    &:focus,
+    &:focus-visible,
+    &:active:focus {
+      outline: none !important;
+      box-shadow: none !important;
+    }
+  }
+}
+
+// ============================================
+// LIST VIEW CONTAINER
+// ============================================
+.list-view-container {
+  animation: fadeSlideIn 0.5s ease;
+}
+
+.table-card {
+  background: white;
+  border-radius: 16px;
+  padding: 1.5rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+}
+
+.modern-table {
+  ::v-deep {
+    .vgt-table {
+      border: none;
+      
+      thead {
+        background: #f8fafc;
+        
+        th {
+          border: none;
+          padding: 1rem;
+          font-weight: 700;
+          color: #334155;
+          text-transform: uppercase;
+          font-size: 0.75rem;
+          letter-spacing: 0.05em;
+        }
+      }
+      
+      tbody {
+        tr {
+          border-bottom: 1px solid #f1f5f9;
+          transition: all 0.2s ease;
+          
+          &:hover {
+            background: #f8fafc;
+          }
+          
+          td {
+            padding: 1rem;
+            color: #475569;
+            font-size: 0.9rem;
+          }
+        }
+      }
+    }
+  }
+}
+
+.action-buttons-cell {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.action-icon {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  text-decoration: none;
+
+  &.edit {
+    color: #10b981;
+    background: #d1fae5;
+
+    &:hover {
+      background: #10b981;
+      color: white;
+      transform: scale(1.1);
+    }
+  }
+
+  &.delete {
+    color: #ef4444;
+    background: #fee2e2;
+
+    &:hover {
+      background: #ef4444;
+      color: white;
+      transform: scale(1.1);
+    }
+  }
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+
+  &.completed {
+    background: #d1fae5;
+    color: #065f46;
+  }
+
+  &.not-started {
+    background: #fed7aa;
+    color: #92400e;
+  }
+
+  &.in-progress {
+    background: #dbeafe;
+    color: #1e40af;
+  }
+
+  &.cancelled {
+    background: #fee2e2;
+    color: #991b1b;
+  }
+
+  &.on-hold {
+    background: #e5e7eb;
+    color: #374151;
+  }
+}
+
+// ============================================
+// KANBAN CONTAINER
+// ============================================
+.kanban-container {
+  animation: fadeSlideIn 0.5s ease;
+}
+
+.kanban-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.kanban-column {
+  background: white;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  transition: all 0.3s ease;
+
+  &:hover {
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  }
+}
+
+.column-header {
+  padding: 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 2px solid #f1f5f9;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.header-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  
+  i {
+    font-size: 1.4rem;
+    color: white;
+  }
+}
+
+.not-started-col .header-icon {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+}
+
+.in-progress-col .header-icon {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+}
+
+.on-hold-col .header-icon {
+  background: linear-gradient(135deg, #6b7280 0%, #4b5563 100%);
+}
+
+.completed-col .header-icon {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+}
+
+.cancelled-col .header-icon {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+}
+
+.header-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.header-count {
+  width: 32px;
+  height: 32px;
+  background: #f1f5f9;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: #475569;
+  font-size: 0.875rem;
+}
+
+.column-body {
+  padding: 1rem;
+  max-height: calc(100vh - 340px);
+  overflow-y: auto;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 3px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 3px;
+
+    &:hover {
+      background: #94a3b8;
+    }
+  }
+}
+
+.cards-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.task-card {
+  background: #fafbfc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  transition: all 0.3s ease;
+
+  &:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    border-color: #cbd5e1;
+  }
+}
+
+.card-top {
+  padding: 1.25rem;
+  background: white;
+  border-bottom: 1px solid #f1f5f9;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.card-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #1e293b;
+  line-height: 1.4;
+  flex: 1;
+  overflow-wrap: break-word;
+}
+
+.card-menu {
+  display: flex;
+  gap: 0.5rem;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+
+  .task-card:hover & {
+    opacity: 1;
+  }
+}
+
+.card-action {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-decoration: none;
+
+  i {
+    font-size: 0.9rem;
+  }
+
+  &.edit {
+    color: #10b981;
+    background: #d1fae5;
+
+    &:hover {
+      background: #10b981;
+      color: white;
+    }
+  }
+
+  &.delete {
+    color: #ef4444;
+    background: #fee2e2;
+
+    &:hover {
+      background: #ef4444;
+      color: white;
+    }
+  }
+}
+
+.card-body {
+  padding: 1.25rem;
+}
+
+.info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 1rem;
+  gap: 0.75rem;
+
+  &:last-of-type {
+    margin-bottom: 0;
+  }
+}
+
+.info-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  i {
+    font-size: 0.9rem;
+    opacity: 0.7;
+  }
+}
+
+.info-value {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #1e293b;
+  text-align: right;
+  overflow-wrap: break-word;
+  max-width: 55%;
+}
+
+.date-range {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+.date-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  color: #64748b;
+  font-weight: 500;
+
+  i {
+    font-size: 0.85rem;
+    opacity: 0.7;
+  }
+
+  &.start {
+    flex: 1;
+  }
+
+  &.end {
+    flex: 1;
+  }
+}
+
+.date-separator {
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.card-footer {
+  padding: 1rem 1.25rem;
+  background: white;
+  border-top: 1px solid #f1f5f9;
+}
+
+.status-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+
+  &.completed {
+    background: #d1fae5;
+    color: #065f46;
+  }
+
+  &.not-started {
+    background: #fed7aa;
+    color: #92400e;
+  }
+
+  &.in-progress {
+    background: #dbeafe;
+    color: #1e40af;
+  }
+
+  &.cancelled {
+    background: #fee2e2;
+    color: #991b1b;
+  }
+
+  &.on-hold {
+    background: #e5e7eb;
+    color: #374151;
+  }
+}
+
+.empty-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 1rem;
+  color: #94a3b8;
+
+  i {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    opacity: 0.3;
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+}
+
+// ============================================
+// MODERN SIDEBAR
+// ============================================
+.modern-sidebar {
+  ::v-deep {
+    .b-sidebar-header {
+      padding: 1.5rem;
+      border-bottom: 2px solid #f1f5f9;
+
+      .close {
+        font-size: 1.5rem;
+        opacity: 0.5;
+        transition: opacity 0.3s ease;
+
+        &:hover {
+          opacity: 1;
+        }
+      }
+    }
+
+    // Remove Bootstrap focus ring for buttons inside the sidebar
+    .btn:focus,
+    .btn:active:focus,
+    .btn.focus {
+      outline: none !important;
+      box-shadow: none !important;
+    }
+  }
+}
+
+.sidebar-content {
+  padding: 1.5rem;
+}
+
+.modern-form-group {
+  margin-bottom: 1.5rem;
+
+  ::v-deep {
+    label {
+      font-weight: 600;
+      color: #334155;
+      font-size: 0.875rem;
+      margin-bottom: 0.5rem;
+    }
+  }
+}
+
+.modern-input {
+  border-radius: 10px;
+  border: 2px solid #e2e8f0;
+  padding: 0.75rem 1rem;
+  transition: all 0.3s ease;
+
+  &:focus {
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  }
+}
+
+.modern-select {
+  ::v-deep {
+    .vs__dropdown-toggle {
+      border-radius: 10px;
+      border: 2px solid #e2e8f0;
+      padding: 0.5rem 1rem;
+    }
+
+    .vs__search {
+      padding: 0.25rem 0;
+    }
+
+    &.vs--open .vs__dropdown-toggle {
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+  }
+}
+
+.modern-btn {
+  border-radius: 10px;
+  font-weight: 600;
+  padding: 0.75rem 1.5rem;
+  transition: all 0.3s ease;
+  border: none;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  }
+
+  i {
+    margin-right: 0.5rem;
+  }
+}
+
+// ============================================
+// ANIMATIONS
+// ============================================
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-slide-enter-active,
+.fade-slide-leave-active {
+  transition: all 0.4s ease;
+}
+
+.fade-slide-enter,
+.fade-slide-leave-to {
+  opacity: 0;
+  transform: translateY(20px);
+}
+
+.card-list-enter-active,
+.card-list-leave-active {
+  transition: all 0.4s ease;
+}
+
+.card-list-enter,
+.card-list-leave-to {
+  opacity: 0;
+  transform: translateX(-20px);
+}
+
+.card-list-move {
+  transition: transform 0.4s ease;
+}
+
+// ============================================
+// RESPONSIVE DESIGN
+// ============================================
+@media (max-width: 1400px) {
+  .kanban-board {
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  }
+}
+
+@media (max-width: 991px) {
+  .stats-dashboard {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .control-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .control-left,
+  .control-right {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .kanban-board {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .tasks-page-modern {
+    padding: 1rem;
+  }
+
+  .stats-dashboard {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .stat-card {
+    padding: 1.25rem;
+
+    .stat-value {
+      font-size: 1.75rem;
+    }
+  }
+
+  .view-switcher {
+    width: 100%;
+
+    .view-btn {
+      flex: 1;
+      justify-content: center;
+    }
+  }
+
+  .control-right {
+    width: 100%;
+    flex-direction: column;
+
+    .action-btn {
+      width: 100%;
+      justify-content: center;
+    }
+  }
+
+  .card-menu {
+    opacity: 1;
+  }
+
+  .info-value {
+    max-width: 60%;
+  }
+}
+</style>

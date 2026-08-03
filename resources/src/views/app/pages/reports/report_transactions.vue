@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page report-transactions-page">
+  <div class="main-content">
     <breadcumb :page="$t('Report_Transactions')" :folder="$t('Reports')"/>
 
     <div v-if="isLoading" class="loading_page spinner spinner-primary mr-3"></div>
@@ -12,7 +12,7 @@
            @update="Submit_filter_dateRange"
           :locale-data="locale" > 
 
-          <template v-slot:input="picker">
+          <template v-slot:input="picker" style="min-width: 350px;">
               {{ fmt(picker.startDate) }} - {{ fmt(picker.endDate) }}
           </template>        
         </date-range-picker>
@@ -65,14 +65,14 @@
         </template>
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button variant="outline-info ripple m-1" size="sm" v-b-toggle.sidebar-right>
-            <i class="i-Filter-2"></i>
+            <lucide-icon name="filter" />
             {{ $t("Filter") }}
           </b-button>
           <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-            <i class="i-Printer"></i> {{ $t("print") }}
+            <lucide-icon name="printer" /> {{ $t("print") }}
           </b-button>
           <b-button @click="Payment_PDF()" size="sm" variant="outline-success ripple m-1">
-            <i class="i-File-Copy"></i> PDF
+            <lucide-icon name="copy" /> PDF
           </b-button>
           <vue-excel-xlsx
               class="btn btn-sm btn-outline-danger ripple m-1"
@@ -82,7 +82,7 @@
               :file-type="'xlsx'"
               :sheet-name="'payments'"
               >
-              <i class="i-File-Excel"></i> EXCEL
+              <lucide-icon name="file-spreadsheet" /> EXCEL
           </vue-excel-xlsx>
         </div>
       </vue-good-table>
@@ -92,21 +92,29 @@
           <!-- PDF Button -->
           <div class="mb-3 text-right">
             <b-button @click="Payment_Summary_PDF()" size="sm" variant="outline-primary ripple">
-              <i class="i-File-Copy"></i> Summary PDF
+              <lucide-icon name="copy" /> Summary PDF
             </b-button>
           </div>
 
         <b-table striped hover small :items="payment_summary" :fields="[
           { key: 'payment_method', label: 'Payment Method' },
           { key: 'sale_total', label: 'Total Sales' },
+          { key: 'sale_return_total', label: 'Sale Refunds' },
           { key: 'purchase_total', label: 'Total Purchases' },
+          { key: 'purchase_return_total', label: 'Purchase Refunds' },
           { key: 'expense_total', label: 'Total Expenses' }
         ]" responsive>
           <template #cell(sale_total)="data">
             {{ formatPriceWithSymbol(currentUser && currentUser.currency, data.item.sale_total, 2) }}
           </template>
+          <template #cell(sale_return_total)="data">
+            {{ formatPriceWithSymbol(currentUser && currentUser.currency, data.item.sale_return_total || 0, 2) }}
+          </template>
           <template #cell(purchase_total)="data">
             {{ formatPriceWithSymbol(currentUser && currentUser.currency, data.item.purchase_total, 2) }}
+          </template>
+          <template #cell(purchase_return_total)="data">
+            {{ formatPriceWithSymbol(currentUser && currentUser.currency, data.item.purchase_return_total || 0, 2) }}
           </template>
           <template #cell(expense_total)="data">
             {{ formatPriceWithSymbol(currentUser && currentUser.currency, data.item.expense_total, 2) }}
@@ -192,13 +200,13 @@
               size="sm"
               block
             >
-              <i class="i-Filter-2"></i>
+              <lucide-icon name="filter" />
               {{ $t("Filter") }}
             </b-button>
           </b-col>
           <b-col md="6" sm="12">
             <b-button @click="Reset_Filter()" variant="danger ripple m-1" size="sm" block>
-              <i class="i-Power-2"></i>
+              <lucide-icon name="power" />
               {{ $t("Reset") }}
             </b-button>
           </b-col>
@@ -221,7 +229,8 @@ import Util from '../../../../utils'
 import { mapGetters } from "vuex";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
@@ -288,6 +297,10 @@ export default {
 
   computed: {
     ...mapGetters(["currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     columns() {
       return [
         {
@@ -433,7 +446,7 @@ export default {
           return n2.toLocaleString(undefined, { maximumFractionDigits: dec || 2 });
         }
         
-        const decimals = Number.isInteger(dec) ? dec : (dec ? parseInt(dec) : 2);
+        const decimals = this.priceDecimals;
         // Always check store directly to ensure we get the latest value
         const key = getPriceFormatSetting({ store: this.$store });
         if (key) {
@@ -633,7 +646,7 @@ export default {
         client_name: '',
         payment_method: '',
         account_name: '',
-        montant: `${totalGrandTotal.toFixed(2)}`,
+        montant: `${totalGrandTotal.toFixed(this.priceDecimals)}`,
         user_name: ''
       }];
 
@@ -684,9 +697,9 @@ export default {
 
       const summaryBody = this.payment_summary.map(item => ({
         payment_method: item.payment_method,
-        sale_total: item.sale_total.toFixed(2),
-        purchase_total: item.purchase_total.toFixed(2),
-        expense_total: item.expense_total.toFixed(2)
+        sale_total: item.sale_total.toFixed(this.priceDecimals),
+        purchase_total: item.purchase_total.toFixed(this.priceDecimals),
+        expense_total: item.expense_total.toFixed(this.priceDecimals)
       }));
 
       autoTable(pdf, {
@@ -812,3 +825,114 @@ export default {
   }
 };
 </script>
+
+<style>
+@media print {
+  /* Hide everything by default */
+  body * {
+    visibility: hidden !important;
+  }
+
+  /* Show only main-content and all its children */
+  .main-content,
+  .main-content * {
+    visibility: visible !important;
+  }
+
+  /* Keep main-content with original positioning and styling */
+  .main-content {
+    position: static !important;
+    width: 100% !important;
+  }
+
+  /* Hide only UI elements that shouldn't be printed - keep original design for everything else */
+  .main-content .breadcumb,
+  .main-content .loading_page,
+  .main-content .spinner,
+  .main-content button,
+  .main-content .sidebar,
+  .main-content #sidebar-right,
+  .main-content .vgt-global-search,
+  .main-content .vgt-pagination,
+  .main-content .vgt-table-actions,
+  .main-content .date-range-picker,
+  .main-content .daterangepicker,
+  .main-content .text-center {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* Preserve original design for wrapper and cards */
+  .main-content .wrapper,
+  .main-content .b-card,
+  .main-content .card {
+    /* Keep original styling - don't override */
+    display: block !important;
+    visibility: visible !important;
+  }
+
+  /* Preserve vue-good-table original design */
+  .main-content .vue-good-table,
+  .main-content .vgt-table,
+  .main-content .vgt-table-wrapper {
+    display: block !important;
+    visibility: visible !important;
+    /* Keep original overflow behavior */
+  }
+
+  /* Preserve table original design */
+  .main-content table,
+  .main-content .vgt-table table,
+  .main-content .table {
+    display: table !important;
+    visibility: visible !important;
+    /* Keep original table styling */
+  }
+
+  /* Ensure table header is visible with original styling */
+  .main-content thead,
+  .main-content .vgt-table thead,
+  .main-content .vgt-header-row {
+    display: table-header-group !important;
+    visibility: visible !important;
+  }
+
+  /* Ensure table body and rows are visible with original styling */
+  .main-content tbody,
+  .main-content .vgt-table tbody,
+  .main-content .vgt-body {
+    display: table-row-group !important;
+    visibility: visible !important;
+  }
+
+  .main-content tbody tr,
+  .main-content .vgt-table tbody tr,
+  .main-content .vgt-row,
+  .main-content .table tbody tr {
+    display: table-row !important;
+    visibility: visible !important;
+  }
+
+  /* Keep original table cells styling - don't override */
+  .main-content th,
+  .main-content td,
+  .main-content .vgt-table th,
+  .main-content .vgt-table td,
+  .main-content .table th,
+  .main-content .table td {
+    display: table-cell !important;
+    visibility: visible !important;
+    /* Keep original padding, font-size, colors etc. */
+  }
+
+  /* Page setup - reasonable margins */
+  body {
+    margin: 0 !important;
+  }
+
+  @page {
+    size: A4 landscape;
+    margin: 1cm;
+  }
+}
+</style>

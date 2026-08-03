@@ -30,7 +30,7 @@ class UserController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $helpers = new helpers;
         // Filter fields With Params to retrieve
         $columns = [0 => 'username', 1 => 'statut', 2 => 'phone', 3 => 'email'];
@@ -101,11 +101,16 @@ class UserController extends BaseController
             'developed_by' => $settings->developed_by ?? '',
             'app_name' => $settings->app_name ?? config('app.name'),
             'page_title_suffix' => $settings->page_title_suffix ?? '',
+            'customize_button_visible' => (bool) ($settings->customize_button_visible ?? true),
+            'hide_site_name' => (bool) ($settings->hide_site_name ?? false),
             'company' => $settings->CompanyName ?? '',
             'date_format' => $settings->date_format ?? 'YYYY-MM-DD',
             'price_format' => $settings->price_format ?? null,
+            // Monetary precision (3 when 3-decimal pricing is enabled, else 2) — read by the SPA at boot
+            'price_decimals' => (bool) ($settings->enable_3_decimal_pricing ?? false) ? 3 : 2,
             'dark_mode' => (bool) ($settings->dark_mode ?? false),
-            'timezone' => $this->getEnvValue('APP_TIMEZONE', 'UTC'),
+            'enable_kitchen_display' => (bool) ($settings->enable_kitchen_display ?? false),
+            'timezone' => $settings->timezone ?? 'UTC',
         ];
 
         $permissions = $user->roles()->first()?->permissions->pluck('name') ?? [];
@@ -160,7 +165,7 @@ class UserController extends BaseController
 
                 $image_resize = Image::make($image->getRealPath());
                 $image_resize->resize(128, 128);
-                $image_resize->save(upload_public_path('avatar/'.$filename));
+                $image_resize->save(public_path('/images/avatar/'.$filename));
 
             } else {
                 $filename = 'no_avatar.png';
@@ -264,12 +269,12 @@ class UserController extends BaseController
             if ($request->avatar != $currentAvatar) {
 
                 $image = $request->file('avatar');
-                $path = upload_public_path('avatar');
+                $path = public_path().'/images/avatar';
                 $filename = rand(11111111, 99999999).$image->getClientOriginalName();
 
                 $image_resize = Image::make($image->getRealPath());
                 $image_resize->resize(128, 128);
-                $image_resize->save(upload_public_path('avatar/'.$filename));
+                $image_resize->save(public_path('/images/avatar/'.$filename));
 
                 $userPhoto = $path.'/'.$currentAvatar;
                 if (file_exists($userPhoto)) {
@@ -344,12 +349,12 @@ class UserController extends BaseController
         if ($request->avatar != $currentAvatar) {
 
             $image = $request->file('avatar');
-            $path = upload_public_path('avatar');
+            $path = public_path().'/images/avatar';
             $filename = rand(11111111, 99999999).$image->getClientOriginalName();
 
             $image_resize = Image::make($image->getRealPath());
             $image_resize->resize(128, 128);
-            $image_resize->save(upload_public_path('avatar/'.$filename));
+            $image_resize->save(public_path('/images/avatar/'.$filename));
 
             $userPhoto = $path.'/'.$currentAvatar;
 
@@ -454,6 +459,22 @@ class UserController extends BaseController
         return response()->json(['success' => true]);
     }
 
+    /**
+     * Lightweight users list for select dropdowns (e.g. linking a sales agent to a user).
+     * Only requires authentication — no `view User` permission check, since the call
+     * site only needs id + display name to render a picker.
+     */
+    public function listForSelect(Request $request)
+    {
+        $users = User::where('deleted_at', null)
+            ->where('statut', 1)
+            ->orderBy('firstname')
+            ->orderBy('lastname')
+            ->get(['id', 'firstname', 'lastname', 'username', 'email']);
+
+        return response()->json(['users' => $users]);
+    }
+
     public function GetPermissions()
     {
         $roles = Auth::user()->roles()->with('permissions')->first();
@@ -480,36 +501,4 @@ class UserController extends BaseController
         return response()->json(['success' => true, 'user' => $data]);
     }
 
-    // -------------- Get Environment Value Directly from .env File ---------------\\
-
-    private function getEnvValue($key, $default = null)
-    {
-        $envFile = app()->environmentFilePath();
-        if (!file_exists($envFile)) {
-            return $default;
-        }
-        
-        $content = file_get_contents($envFile);
-        $lines = preg_split('/\r\n|\r|\n/', $content);
-        
-        foreach ($lines as $line) {
-            // Skip comments and empty lines
-            if (empty(trim($line)) || strpos(trim($line), '#') === 0) {
-                continue;
-            }
-            
-            // Check if line contains the key
-            if (strpos($line, $key . '=') === 0) {
-                $parts = explode('=', $line, 2);
-                if (count($parts) === 2) {
-                    $value = trim($parts[1]);
-                    // Remove quotes if present
-                    $value = trim($value, '"\'');
-                    return $value;
-                }
-            }
-        }
-        
-        return $default;
-    }
 }

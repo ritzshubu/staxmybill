@@ -39,11 +39,11 @@
         </div>
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button variant="outline-info ripple m-1" size="sm" v-b-toggle.sidebar-right>
-            <i class="i-Filter-2"></i>
+            <lucide-icon name="filter" />
             {{ $t("Filter") }}
           </b-button>
           <b-button @click="Employee_PDF()" size="sm" variant="outline-success ripple m-1">
-            <i class="i-File-Copy"></i> PDF
+            <lucide-icon name="copy" /> PDF
           </b-button>
           <vue-excel-xlsx
               class="btn btn-sm btn-outline-danger ripple m-1"
@@ -53,7 +53,7 @@
               :file-type="'xlsx'"
               :sheet-name="'employees'"
               >
-              <i class="i-File-Excel"></i> EXCEL
+              <lucide-icon name="file-spreadsheet" /> EXCEL
           </vue-excel-xlsx>
           <router-link
             class="btn-sm btn btn-primary ripple btn-icon m-1"
@@ -61,7 +61,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('add_employee')"
           >
             <span class="ul-btn__icon">
-              <i class="i-Add"></i>
+              <lucide-icon name="plus" />
             </span>
             <span class="ul-btn__text ml-1">{{$t('Add')}}</span>
           </router-link>
@@ -74,7 +74,7 @@
             <router-link 
             v-if="currentUserPermissions && currentUserPermissions.includes('view_employee')"
             title="detail" :to="'/app/hrm/employees/detail/'+props.row.id">
-              <i class="i-Eye text-25 text-info"></i>
+              <lucide-icon class="text-25 text-info" name="eye" />
             </router-link>
             <router-link
               v-if="currentUserPermissions && currentUserPermissions.includes('edit_employee')"
@@ -82,7 +82,7 @@
               v-b-tooltip.hover
               :to="'/app/hrm/employees/edit/'+props.row.id"
             >
-              <i class="i-Edit text-25 text-success"></i>
+              <lucide-icon class="text-25 text-success" name="pencil" />
             </router-link>
             <a
               title="Delete"
@@ -90,7 +90,7 @@
               v-if="currentUserPermissions && currentUserPermissions.includes('delete_employee')"
               @click="Remove_Employee(props.row.id)"
             >
-              <i class="i-Close-Window text-25 text-danger"></i>
+              <lucide-icon class="text-25 text-danger" name="x" />
             </a>
           </span>
         </template>
@@ -152,13 +152,13 @@
               size="sm"
               block
             >
-              <i class="i-Filter-2"></i>
+              <lucide-icon name="filter" />
               {{ $t("Filter") }}
             </b-button>
           </b-col>
           <b-col md="6" sm="12">
             <b-button @click="Reset_Filter()" variant="danger m-1" size="sm" block>
-              <i class="i-Power-2"></i>
+              <lucide-icon name="power" />
               {{ $t("Reset") }}
             </b-button>
           </b-col>
@@ -251,8 +251,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];

@@ -13,3 +13,10 @@
         }
     }
 }
+
+// Dashboard mobile: fixed bottom tab bar sits above the footer in the layout stack
+@media (max-width: 767px) {
+    body.dashboard-mobile-tabbar .footer_wrap {
+        padding-bottom: calc(5.35rem + env(safe-area-inset-bottom, 0px));
+    }
+}

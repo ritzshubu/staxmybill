@@ -19,6 +19,7 @@ class CentralLanguagesSeeder extends Seeder
             ['name' => 'Turkish',    'locale' => 'tr', 'flag' => 'tr.svg', 'is_default' => false, 'is_rtl' => false, 'sort_order' => 7],
             ['name' => 'German',     'locale' => 'de', 'flag' => 'de.svg', 'is_default' => false, 'is_rtl' => false, 'sort_order' => 8],
             ['name' => 'Portuguese', 'locale' => 'pt', 'flag' => 'pt.svg', 'is_default' => false, 'is_rtl' => false, 'sort_order' => 9],
+            ['name' => 'Urdu',       'locale' => 'ur', 'flag' => 'pk.svg', 'is_default' => false, 'is_rtl' => true,  'sort_order' => 10],
         ];
 
         foreach ($languages as $lang) {

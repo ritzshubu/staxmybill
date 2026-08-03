@@ -57,10 +57,10 @@
                   <div class="d-grid gap-2">
                     <b-button :disabled="saving" type="submit" variant="btn btn-primary btn-block">
                       <span v-if="saving" class="spinner-border spinner-border-sm mr-2"></span>
-                      <i class="i-Yes"></i> {{ $t('Save') }}
+                      <lucide-icon name="check" /> {{ $t('Save') }}
                     </b-button>
                     <b-button :disabled="saving" variant="btn btn-outline-secondary btn-block" @click="saveAndClose">
-                      <i class="i-Yes"></i> {{ $t('Save_and_Close') }}
+                      <lucide-icon name="check" /> {{ $t('Save_and_Close') }}
                     </b-button>
                     <router-link :to="{ name:'StoreCollections' }" class="btn btn-outline-dark btn-block">
                       {{ $t('Cancel') }}
@@ -106,7 +106,7 @@
                           <b-input-group-append>
                             <b-button :disabled="searching" variant="outline-secondary" @click="searchProducts">
                               <span v-if="searching" class="spinner-border spinner-border-sm mr-1"></span>
-                              <i v-else class="i-Search-People"></i>
+                              <lucide-icon name="search" v-else />
                             </b-button>
                           </b-input-group-append>
                         </b-input-group>
@@ -150,7 +150,7 @@
                         </div>
 
                         <!-- Empty state -->
-                        <div v-if="!productQuery && !results.length && !searching" class="store-empty-state mt-3">
+                        <div v-if="!productQuery && !results.length && !searching" class="empty-state mt-3">
                           <div class="emoji">🔎</div>
                           <div class="title">{{ $t('Start_typing_to_search') }}</div>
                           <div class="subtitle">{{ $t('Search_by_name_SKU_or_ID') }}</div>
@@ -162,7 +162,7 @@
                   <!-- Selected column -->
                   <div class="col-lg-6 mt-3 mt-lg-0">
                     <div class="border rounded p-3">
-                      <div v-if="!selected.length" class="store-empty-state">
+                      <div v-if="!selected.length" class="empty-state">
                         <div class="emoji">🧺</div>
                         <div class="title">{{ $t('No_products_in_collection_yet') }}</div>
                         <div class="subtitle">{{ $t('Use_search_to_add_products') }}</div>
@@ -172,9 +172,9 @@
                         <table class="table table-sm align-middle">
                           <thead>
                             <tr>
-                              <th class="store-th-num">#</th>
+                              <th style="width:60px">#</th>
                               <th>{{ $t('Product') }}</th>
-                              <th class="text-right store-th-actions">{{ $t('Actions') }}</th>
+                              <th class="text-right" style="width:220px">{{ $t('Actions') }}</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -394,3 +394,54 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.text-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+
+.card-soft { border: 1px solid #edf2f7; border-radius: 12px; }
+.finder { background: #fbfbfd; }
+.results-list { max-height: 420px; overflow: auto; }
+
+/* Result row */
+.result-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .5rem 0;
+  border-bottom: 1px dashed #e5e7eb;
+}
+.result-row:last-child { border-bottom: 0; }
+.result-row .thumb {
+  width: 40px; height: 40px; border-radius: 6px; overflow: hidden;
+  background: #f3f4f6; margin-right: .5rem; border: 1px solid #eef2f7;
+}
+.result-row .thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Selected table thumb */
+.table .thumb {
+  width: 36px; height: 36px; border-radius: 6px; overflow: hidden;
+  background: #f3f4f6; border: 1px solid #eef2f7;
+}
+.table .thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Empty state */
+
+.empty-state {
+  border: 2px dashed #e2e8f0;
+  border-radius: 1rem;
+  padding: 2rem;
+  text-align: center;
+  background: #fafafa;
+}
+.empty-state .emoji { font-size: 1.8rem; }
+.empty-state .title { font-weight: 700; margin-top: .25rem; }
+.empty-state .subtitle { color: #6b7280; }
+
+/* Sticky side */
+.side { top: 88px; }
+.btn-block { width: 100%; }
+
+/* Helpers */
+.fw-600 { font-weight: 600; }
+</style>

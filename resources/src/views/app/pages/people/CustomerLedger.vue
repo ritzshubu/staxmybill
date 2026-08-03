@@ -1,9 +1,9 @@
 <template>
-  <div class="main-content customer-ledger-page">
+  <div class="main-content">
     <breadcumb :page="$t('Customer_Ledger')" :folder="$t('Customers')" />
 
     <!-- Full Page Loading Overlay -->
-    <div v-if="pageLoading" class="people-full-page-loading">
+    <div v-if="pageLoading" class="full-page-loading">
       <div class="loading-content">
         <div class="spinner spinner-primary"></div>
         <div class="loading-text mt-3">{{ $t('Loading') }}...</div>
@@ -25,14 +25,14 @@
         </div>
         <div class="text-right">
           <div class="text-white small mb-1">
-            <i class="i-Mail mr-1"></i>{{ client.email || '-' }} &nbsp;|&nbsp;
-            <i class="i-Telephone mr-1"></i>{{ client.phone || '-' }}
+            <lucide-icon class="mr-1" name="mail" />{{ client.email || '-' }} &nbsp;|&nbsp;
+            <lucide-icon class="mr-1" name="phone" />{{ client.phone || '-' }}
           </div>
           <b-button size="sm" variant="light" class="mr-2" @click="$router.push({ name: 'Customers' })">
-            <i class="i-Left mr-1"></i> {{ $t('Back') }}
+            <lucide-icon class="mr-1" name="chevron-left" /> {{ $t('Back') }}
           </b-button>
           <b-button size="sm" variant="primary" class="mr-2" :disabled="exportingPdf" @click="exportPdf">
-            <i class="i-File-Download mr-1"></i>
+            <lucide-icon class="mr-1" name="file-down" />
             <span v-if="!exportingPdf">{{ $t('Download_PDF') }}</span>
             <span v-else>{{ $t('Generating') }}</span>
           </b-button>
@@ -530,3 +530,52 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.soft-shadow { box-shadow: 0 6px 18px rgba(0,0,0,0.06); }
+.header-hero { background: linear-gradient(135deg, #6b8dfc 0%, #88aafc 100%); color: #fff; }
+.avatar-circle { width:56px; height:56px; border-radius:50%; background:rgba(255,255,255,0.2); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:20px; color:#fff; backdrop-filter: saturate(120%); }
+.kpi-card { background:#ffffff; border-radius:14px; padding:14px 16px; border:1px solid #eef2f7; box-shadow: 0 4px 16px rgba(17,24,39,0.06); }
+.kpi-label { font-size:12px; color:#6b7280; }
+.kpi-value { font-size:18px; font-weight:700; color:#111827; letter-spacing: 0.2px; }
+.toolbar { display:flex; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap: 8px; }
+.toolbar .form-control { min-width: 260px; }
+.pager { display:flex; justify-content:space-between; align-items:center; margin-top:10px; }
+
+/* Modern table appearance */
+::v-deep .table-modern thead th { background: #f8fafc; color:#374151; font-weight:600; border-bottom: 1px solid #e5e7eb; }
+::v-deep .table-modern tbody tr:hover { background: #f9fbff; }
+::v-deep .table-modern td, ::v-deep .table-modern th { vertical-align: middle; }
+::v-deep .badge { font-weight: 600; letter-spacing: .2px; }
+
+/* Full Page Loading Overlay */
+.full-page-loading {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.95);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(2px);
+}
+
+.loading-content {
+  text-align: center;
+}
+
+.loading-text {
+  color: #6b7280;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.full-page-loading .spinner {
+  width: 50px;
+  height: 50px;
+  border-width: 4px;
+}
+</style>

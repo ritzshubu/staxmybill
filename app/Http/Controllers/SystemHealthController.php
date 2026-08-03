@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use ArPHP\I18N\Arabic;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -35,11 +36,20 @@ class SystemHealthController extends Controller
         $setting = \App\Models\Setting::first();
         $companyName = $setting ? ($setting->CompanyName ?? config('app.name')) : config('app.name');
 
-        $pdf = \PDF::loadView('pdf.system_health_pdf', [
+        $html = view('pdf.system_health_pdf', [
             'metrics' => $metrics,
             'companyName' => $companyName,
             'generated_at' => now()->format('Y-m-d H:i:s'),
-        ]);
+        ])->render();
+
+        $arabic = new Arabic;
+        $p = $arabic->arIdentify($html);
+        for ($i = count($p) - 1; $i >= 0; $i -= 2) {
+            $utf8ar = $arabic->utf8Glyphs(substr($html, $p[$i - 1], $p[$i] - $p[$i - 1]));
+            $html = substr_replace($html, $utf8ar, $p[$i - 1], $p[$i] - $p[$i - 1]);
+        }
+
+        $pdf = \PDF::loadHTML($html, 'UTF-8');
 
         return $pdf->download('system-health-report.pdf');
     }

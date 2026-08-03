@@ -1,6 +1,6 @@
 <template>
   <!-- NEW FEATURE - SAFE ADDITION -->
-  <div class="main-content accounting-page">
+  <div class="main-content">
     <div class="d-flex align-items-center justify-content-between mb-3">
       <div>
         <h4 class="mb-1">{{ $t('Profit_Loss_Title') }}</h4>
@@ -59,7 +59,7 @@
               <option value="expense">{{ $t('Expense') }}</option>
             </select>
             <b-button @click="Get_PL(1)" class="btn-rounded" variant="btn btn-outline-primary btn-icon m-1">
-              <i class="i-Reload"></i>
+              <lucide-icon name="refresh-cw" />
               {{ $t('Apply') }}
             </b-button>
           </div>
@@ -85,7 +85,8 @@
 import NProgress from "nprogress";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../../utils/priceFormat";
 
 export default {
@@ -110,6 +111,10 @@ export default {
     };
   },
   computed: {
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     columns() {
       return [
         { label: this.$t('Code'), field: 'code', tdClass: 'text-left', thClass: 'text-left' },
@@ -165,14 +170,19 @@ export default {
           this.price_format_key = key;
         }
         const effectiveKey = key || null;
-        return formatPriceDisplayHelper(n, 2, effectiveKey);
+        return formatPriceDisplayHelper(n, this.priceDecimals, effectiveKey);
       } catch (e) {
         const n = parseFloat(v || 0);
-        return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return n.toLocaleString(undefined, { minimumFractionDigits: this.priceDecimals, maximumFractionDigits: this.priceDecimals });
       }
     }
   }
 };
 </script>
+
+<style scoped>
+.kpi { border-left: 4px solid #663399; }
+</style>
+
 
 

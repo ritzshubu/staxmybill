@@ -16,7 +16,7 @@ class CommissionRuleController extends BaseController
         $pageStart = \Request::get('page', 1);
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField ?? 'priority';
-        $dir = $request->SortType ?? 'desc';
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
 
         $query = CommissionRule::with(['commissionProgram:id,name', 'salesAgent:id,name,code'])
             ->where('deleted_at', null);

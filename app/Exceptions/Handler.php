@@ -23,6 +23,10 @@ class Handler extends ExceptionHandler
         \Illuminate\Database\Eloquent\ModelNotFoundException::class,
         \Illuminate\Session\TokenMismatchException::class,
         \Illuminate\Validation\ValidationException::class,
+        // Unknown hosts (server IP, bot Host headers, unregistered domains) are
+        // expected traffic on a SaaS and already handled in render() with a
+        // redirect to the central app — don't spam laravel.log / system_logs.
+        \Stancl\Tenancy\Exceptions\TenantCouldNotBeIdentifiedException::class,
     ];
 
     /**
@@ -103,8 +107,8 @@ class Handler extends ExceptionHandler
 
     public function render($request, Throwable $exception)
     {
-        // Unrecognised domain (e.g. server IP) — redirect to the central app URL
-        if ($exception instanceof \Stancl\Tenancy\Exceptions\TenantCouldNotBeIdentifiedOnDomainException) {
+        // Unrecognised domain/subdomain (e.g. server IP) — redirect to the central app URL
+        if ($exception instanceof \Stancl\Tenancy\Exceptions\TenantCouldNotBeIdentifiedException) {
             $centralUrl = config('app.url', '/');
 
             if ($request->expectsJson()) {
@@ -112,6 +116,12 @@ class Handler extends ExceptionHandler
                     'message' => 'This domain is not configured. Please use the main application URL.',
                     'redirect' => $centralUrl,
                 ], 404);
+            }
+
+            // Redirecting to ourselves would loop (possible with a misconfigured
+            // CENTRAL_DOMAINS override) — serve a plain 404 instead.
+            if ($request->getHost() === parse_url($centralUrl, PHP_URL_HOST)) {
+                return response('Not Found', 404);
             }
 
             return redirect($centralUrl);

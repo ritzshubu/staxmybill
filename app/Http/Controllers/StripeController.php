@@ -10,11 +10,6 @@ use Stripe\PaymentMethod;
 
 class StripeController extends Controller
 {
-    public function __construct()
-    {
-        Stripe\Stripe::setApiKey(config('app.STRIPE_SECRET'));
-    }
-
     /**
      * Saved-card retrieval is no longer supported for payments.
      * This endpoint is retained for backward compatibility but always returns an empty list.

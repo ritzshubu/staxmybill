@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page detail-customer-report">
+  <div class="main-content">
     <breadcumb :page="$t('CustomersReport')" :folder="$t('Reports')"/>
     <div v-if="isLoading" class="loading_page spinner spinner-primary mr-3"></div>
 
@@ -8,7 +8,7 @@
 
       <b-col lg="3" md="6" sm="12">
         <b-card class="card-icon-bg card-icon-bg-primary mb-30 text-center">
-          <i class="i-Full-Cart"></i>
+          <lucide-icon name="shopping-cart" />
           <div class="content">
             <p class="text-muted mt-2 mb-0">{{$t('Sales')}}</p>
             <p class="text-primary text-24 line-height-1 mb-2">{{client.total_sales}}</p>
@@ -17,7 +17,7 @@
       </b-col>
       <b-col lg="3" md="6" sm="12">
         <b-card class="card-icon-bg card-icon-bg-primary mb-30 text-center">
-          <i class="i-Financial"></i>
+          <lucide-icon name="trending-up" />
           <div class="content">
             <p class="text-muted mt-2 mb-0">{{$t('TotalAmount')}}</p>
             <p
@@ -28,18 +28,18 @@
       </b-col>
       <b-col lg="3" md="6" sm="12">
         <b-card class="card-icon-bg card-icon-bg-primary mb-30 text-center">
-          <i class="i-Money-2"></i>
+          <lucide-icon name="banknote" />
           <div class="content">
             <p class="text-muted mt-2 mb-0">{{$t('TotalPaid')}}</p>
             <p
               class="text-primary text-24 line-height-1 mb-2"
-            >{{currentUser.currency}} {{formatNumber((client.total_paid),2)}}</p>
+            >{{currentUser.currency}} {{formatNumber((client.total_paid),priceDecimals)}}</p>
           </div>
         </b-card>
       </b-col>
       <b-col lg="3" md="6" sm="12">
         <b-card class="card-icon-bg card-icon-bg-primary mb-30 text-center">
-          <i class="i-Money-Bag"></i>
+          <lucide-icon name="wallet" />
           <div class="content">
             <p class="text-muted mt-2 mb-0">{{$t('Due')}}</p>
             <p
@@ -79,10 +79,10 @@
               >
               <div slot="table-actions" class="mt-2 mb-3">
                 <b-button @click="printTableOnly('sales')" size="sm" variant="outline-secondary ripple m-1">
-                  <i class="i-Printer"></i> {{ $t("print") }}
+                  <lucide-icon name="printer" /> {{ $t("print") }}
                 </b-button>
                 <b-button @click="Sales_PDF()" size="sm" variant="outline-success ripple m-1">
-                  <i class="i-File-Copy"></i> PDF
+                  <lucide-icon name="copy" /> PDF
                 </b-button>
               </div>
                 <template slot="table-row" slot-scope="props">
@@ -166,10 +166,10 @@
               >
               <div slot="table-actions" class="mt-2 mb-3">
                 <b-button @click="printTableOnly('quotations')" size="sm" variant="outline-secondary ripple m-1">
-                  <i class="i-Printer"></i> {{ $t("print") }}
+                  <lucide-icon name="printer" /> {{ $t("print") }}
                 </b-button>
                 <b-button @click="Quotation_PDF()" size="sm" variant="outline-success ripple m-1">
-                  <i class="i-File-Copy"></i> PDF
+                  <lucide-icon name="copy" /> PDF
                 </b-button>
               </div>
                 <template slot="table-row" slot-scope="props">
@@ -215,10 +215,10 @@
               >
               <div slot="table-actions" class="mt-2 mb-3">
                 <b-button @click="printTableOnly('returns')" size="sm" variant="outline-secondary ripple m-1">
-                  <i class="i-Printer"></i> {{ $t("print") }}
+                  <lucide-icon name="printer" /> {{ $t("print") }}
                 </b-button>
                 <b-button @click="Sale_Return_PDF()" size="sm" variant="outline-success ripple m-1">
-                  <i class="i-File-Copy"></i> PDF
+                  <lucide-icon name="copy" /> PDF
                 </b-button>
               </div>
                 <template slot="table-row" slot-scope="props">
@@ -283,10 +283,10 @@
               >
                <div slot="table-actions" class="mt-2 mb-3">
                 <b-button @click="printTableOnly('payments')" size="sm" variant="outline-secondary ripple m-1">
-                  <i class="i-Printer"></i> {{ $t("print") }}
+                  <lucide-icon name="printer" /> {{ $t("print") }}
                 </b-button>
                 <b-button @click="Payments_PDF()" size="sm" variant="outline-success ripple m-1">
-                  <i class="i-File-Copy"></i> PDF
+                  <lucide-icon name="copy" /> PDF
                 </b-button>
               </div>
               </vue-good-table>
@@ -305,7 +305,8 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
@@ -349,6 +350,10 @@ export default {
 
   computed: {
     ...mapGetters(["currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     columns_quotations() {
       return [
         {
@@ -766,7 +771,7 @@ export default {
     // to the existing formatNumber helper to preserve current behavior.
     formatPriceDisplay(number, dec) {
       try {
-        const decimals = Number.isInteger(dec) ? dec : 0;
+        const decimals = this.priceDecimals;
         const key = this.price_format_key || getPriceFormatSetting({ store: this.$store });
         if (key) {
           this.price_format_key = key;
@@ -809,11 +814,11 @@ export default {
       }
       
       // Build table header with all columns
-      let tableHTML = '<table class="report-html-export-table">';
+      let tableHTML = '<table style="width: 100%; border-collapse: collapse; font-size: 10px;">';
       tableHTML += '<thead><tr>';
       
       columns.forEach(col => {
-        tableHTML += `<th class="report-html-export-th">${col.label}</th>`;
+        tableHTML += `<th style="border: 1px solid #ddd; padding: 6px 8px; background-color: #f5f5f5; font-weight: bold; text-align: left;">${col.label}</th>`;
       });
       tableHTML += '</tr></thead><tbody>';
       
@@ -857,7 +862,7 @@ export default {
             cellValue = row[col.field] || '';
           }
           
-          tableHTML += `<td class="report-html-export-td">${cellValue}</td>`;
+          tableHTML += `<td style="border: 1px solid #ddd; padding: 6px 8px; text-align: left;">${cellValue}</td>`;
         });
         tableHTML += '</tr>';
       });
@@ -1100,3 +1105,40 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.card-icon-bg .card-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2rem 1rem;
+}
+
+.card-icon-bg [class^="i-"] {
+  font-size: 4rem;
+  color: rgba(0, 52, 115, 0.28);
+  margin-bottom: 1rem;
+}
+
+.card-icon-bg .content {
+  width: 100%;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.card-icon-bg .content p {
+  margin-bottom: 0.5rem;
+  text-align: center;
+  width: 100%;
+}
+
+.card-icon-bg .content .text-24 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+</style>

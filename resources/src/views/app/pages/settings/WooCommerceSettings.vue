@@ -9,16 +9,16 @@
           <div class="d-flex align-items-center justify-content-between">
             <div class="d-flex align-items-center">
               <div class="woocommerce-icon-wrapper mr-3">
-                <i class="i-Shopping-Cart woocommerce-icon"></i>
+                <lucide-icon class="woocommerce-icon" name="shopping-cart" />
               </div>
               <div>
                 <h4 class="mb-1 font-weight-bold text-white">{{ $t('WooCommerce_Settings') }}</h4>
-                <p class="mb-0 small text-white wc-header-subtitle">Manage your WooCommerce integration and synchronization</p>
+                <p class="mb-0 small text-white" style="opacity: 0.9;">Manage your WooCommerce integration and synchronization</p>
               </div>
             </div>
             <div>
               <b-badge :variant="connectionBadgeVariant" class="connection-badge px-3 py-2">
-                <i :class="connectionIcon" class="mr-2"></i>
+                <lucide-icon :name="connectionIcon" class="mr-2" />
                 {{ connectionBadgeText }}
               </b-badge>
             </div>
@@ -28,7 +28,7 @@
           <div v-if="tabLoading" class="loading_page spinner spinner-primary mr-3"></div>
           <b-tab lazy>
             <template #title>
-              <i class="i-Gear mr-2"></i>
+              <lucide-icon class="mr-2" name="settings" />
               {{ $t('Settings') }}
             </template>
             <div v-show="!tabLoading" class="px-4 py-3">
@@ -37,7 +37,7 @@
           </b-tab>
           <b-tab lazy>
             <template #title>
-              <i class="i-Bar-Code mr-2"></i>
+              <lucide-icon class="mr-2" name="barcode" />
               {{ $t('Products') }}
             </template>
             <div v-show="!tabLoading" class="px-4 py-3">
@@ -46,7 +46,7 @@
           </b-tab>
           <b-tab lazy>
             <template #title>
-              <i class="i-Box mr-2"></i>
+              <lucide-icon class="mr-2" name="package" />
               {{ $t('Stock') }}
             </template>
             <div v-show="!tabLoading" class="px-4 py-3">
@@ -55,7 +55,7 @@
           </b-tab>
           <b-tab lazy>
             <template #title>
-              <i class="i-Folder mr-2"></i>
+              <lucide-icon class="mr-2" name="folder" />
               {{ $t('Categories') }}
             </template>
             <div v-show="!tabLoading" class="px-4 py-3">
@@ -64,7 +64,7 @@
           </b-tab>
           <b-tab lazy>
             <template #title>
-              <i class="i-Tag mr-2"></i>
+              <lucide-icon class="mr-2" name="tag" />
               {{ $t('Brands') }}
             </template>
             <div v-show="!tabLoading" class="px-4 py-3">
@@ -73,7 +73,7 @@
           </b-tab>
           <b-tab lazy>
             <template #title>
-              <i class="i-User mr-2"></i>
+              <lucide-icon class="mr-2" name="user" />
               {{ $t('Customers') }}
             </template>
             <div v-show="!tabLoading" class="px-4 py-3">
@@ -82,7 +82,7 @@
           </b-tab>
           <b-tab lazy>
             <template #title>
-              <i class="i-Shopping-Bag mr-2"></i>
+              <lucide-icon class="mr-2" name="shopping-bag" />
               {{ $t('Orders') }}
             </template>
             <div v-show="!tabLoading" class="px-4 py-3">
@@ -91,11 +91,20 @@
           </b-tab>
           <b-tab lazy>
             <template #title>
-              <i class="i-File-Clipboard-Text-Image mr-2"></i>
+              <lucide-icon class="mr-2" name="clipboard-list" />
               {{ $t('View_Logs') }}
             </template>
             <div v-show="!tabLoading" class="px-4 py-3">
               <LogsTab @ready="onTabReady" />
+            </div>
+          </b-tab>
+          <b-tab lazy>
+            <template #title>
+              <lucide-icon class="mr-2" name="help-circle" />
+              Guide
+            </template>
+            <div v-show="!tabLoading" class="px-4 py-3">
+              <GuideTab @ready="onTabReady" />
             </div>
           </b-tab>
         </b-tabs>
@@ -145,6 +154,7 @@ export default {
     CustomersTab: () => import(/* webpackChunkName: "woo-customers-tab" */ './woocommerce/CustomersTab.vue'),
     OrdersTab: () => import(/* webpackChunkName: "woo-orders-tab" */ './woocommerce/OrdersTab.vue'),
     LogsTab: () => import(/* webpackChunkName: "woo-logs-tab" */ './woocommerce/LogsTab.vue'),
+    GuideTab: () => import(/* webpackChunkName: "woo-guide-tab" */ './woocommerce/GuideTab.vue'),
   },
   data() {
     return {
@@ -168,9 +178,9 @@ export default {
       return this.$t('Unknown');
     },
     connectionIcon() {
-      if (this.connectionOk === true) return 'i-Check-Circle';
-      if (this.connectionOk === false) return 'i-Close-Circle';
-      return 'i-Question-Circle';
+      if (this.connectionOk === true) return 'check-circle';
+      if (this.connectionOk === false) return 'x-circle';
+      return 'help-circle';
     },
   },
   methods: {
@@ -229,3 +239,118 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.woocommerce-settings-card {
+  border-radius: 12px;
+  overflow: hidden;
+  border: none;
+}
+
+.woocommerce-header {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white !important;
+  border-radius: 0;
+}
+
+.woocommerce-header h4,
+.woocommerce-header p,
+.woocommerce-header .text-white {
+  color: white !important;
+}
+
+.woocommerce-icon-wrapper {
+  width: 56px;
+  height: 56px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(10px);
+}
+
+.woocommerce-icon {
+  font-size: 28px;
+  color: white;
+}
+
+.connection-badge {
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.woocommerce-tabs ::v-deep .nav-tabs {
+  border-bottom: 2px solid #f0f0f0;
+  padding: 0 1rem;
+}
+
+.woocommerce-tabs ::v-deep .nav-tabs .nav-link {
+  border: none;
+  border-bottom: 3px solid transparent;
+  color: #6c757d;
+  font-weight: 500;
+  padding: 1rem 1.5rem;
+  transition: all 0.3s ease;
+  margin-right: 0.5rem;
+}
+
+.woocommerce-tabs ::v-deep .nav-tabs .nav-link:hover {
+  color: #667eea;
+  background: rgba(102, 126, 234, 0.05);
+  border-bottom-color: rgba(102, 126, 234, 0.3);
+}
+
+.woocommerce-tabs ::v-deep .nav-tabs .nav-link.active {
+  color: #667eea;
+  background: transparent;
+  border-bottom-color: #667eea;
+  font-weight: 600;
+}
+
+.woocommerce-tabs-content {
+  min-height: 400px;
+}
+
+.badge-pulse {
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+.log-detail-content {
+  padding: 0.5rem 0;
+}
+
+.log-detail-item label {
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+}
+
+.log-context {
+  background: #f8f9fa;
+  border: 1px solid #e9ecef;
+  border-radius: 8px;
+  padding: 1rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 400px;
+  overflow: auto;
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 0;
+}
+</style>
+
+

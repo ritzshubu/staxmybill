@@ -7,7 +7,7 @@
       <b-row>
         <b-col md="12" class="mb-3">
           <h6 class="text-primary">
-            <i class="i-Data-Settings mr-2"></i>
+            <lucide-icon class="mr-2" name="database-zap" />
             {{ $t('CustomFields') }}
           </h6>
           <hr />

@@ -16,7 +16,7 @@
     <!-- Success -->
     <div v-else-if="payment && payment.status === 'paid'" class="result-page text-center">
       <div class="result-icon result-success">
-        <i class="i-Yes"></i>
+        <lucide-icon name="check" />
       </div>
       <h2 class="result-title">{{ $t('Payment_Successful') || 'Payment Successful!' }}</h2>
       <p class="text-muted result-desc">
@@ -28,11 +28,11 @@
           <div class="detail-row"><span class="text-muted">{{ $t('Invoice') || 'Invoice' }}</span><span class="fw-bold">{{ payment.invoice_number }}</span></div>
           <div class="detail-row"><span class="text-muted">{{ $t('Plan') || 'Plan' }}</span><span class="fw-bold">{{ payment.plan_name }}</span></div>
           <div class="detail-row"><span class="text-muted">{{ $t('Billing_Cycle') || 'Billing' }}</span><span class="fw-bold">{{ capitalize(payment.billing_cycle) }}</span></div>
-          <div class="detail-row"><span class="text-muted">{{ $t('Amount') || 'Amount' }}</span><span class="fw-bold">${{ payment.amount.toFixed(2) }} {{ payment.currency }}</span></div>
+          <div class="detail-row"><span class="text-muted">{{ $t('Amount') || 'Amount' }}</span><span class="fw-bold">{{ currencySymbol }}{{ payment.amount.toFixed(2) }} {{ payment.currency }}</span></div>
           <div class="detail-row"><span class="text-muted">{{ $t('Gateway') || 'Gateway' }}</span><span class="fw-bold">{{ payment.gateway_label }}</span></div>
           <div class="detail-row">
             <span class="text-muted">{{ $t('Status') || 'Status' }}</span>
-            <span class="badge-billing badge-paid"><i class="i-Yes mr-1"></i>{{ $t('Paid') || 'Paid' }}</span>
+            <span class="badge-billing badge-paid"><lucide-icon name="check" class="mr-1" />{{ $t('Paid') || 'Paid' }}</span>
           </div>
           <div v-if="subscription && subscription.ends_at" class="detail-row">
             <span class="text-muted">{{ $t('Valid_Until') || 'Valid Until' }}</span>
@@ -43,10 +43,10 @@
 
       <div class="d-flex gap-3 justify-content-center">
         <router-link to="/app/dashboard" class="btn btn-primary">
-          <i class="i-Arrow-Right mr-1"></i> {{ $t('Go_to_Dashboard') || 'Go to Dashboard' }}
+          <lucide-icon name="arrow-right" class="mr-1" /> {{ $t('Go_to_Dashboard') || 'Go to Dashboard' }}
         </router-link>
         <router-link to="/app/billing/history" class="btn btn-outline-secondary">
-          <i class="i-Clock mr-1"></i> {{ $t('Billing_History') || 'Billing History' }}
+          <lucide-icon name="clock" class="mr-1" /> {{ $t('Billing_History') || 'Billing History' }}
         </router-link>
       </div>
     </div>
@@ -61,21 +61,21 @@
         {{ $t('Payment_being_verified') || 'Your payment is being verified. This page will update automatically.' }}
       </p>
       <router-link to="/app/billing/current-plan" class="btn btn-outline-secondary mt-3">
-        <i class="i-Arrow-Left mr-1"></i> {{ $t('Back_to_plan') || 'Back to Current Plan' }}
+        <lucide-icon name="arrow-left" class="mr-1" /> {{ $t('Back_to_plan') || 'Back to Current Plan' }}
       </router-link>
     </div>
 
     <!-- Fallback: no payment data -->
     <div v-else class="result-page text-center">
       <div class="result-icon result-success">
-        <i class="i-Yes"></i>
+        <lucide-icon name="check" />
       </div>
       <h2 class="result-title">{{ $t('Thank_You') || 'Thank You!' }}</h2>
       <p class="text-muted result-desc">
         {{ $t('Payment_submitted') || 'Your payment has been submitted.' }}
       </p>
       <router-link to="/app/billing/current-plan" class="btn btn-primary">
-        <i class="i-Arrow-Right mr-1"></i> {{ $t('View_Plan') || 'View Current Plan' }}
+        <lucide-icon name="arrow-right" class="mr-1" /> {{ $t('View_Plan') || 'View Current Plan' }}
       </router-link>
     </div>
   </div>
@@ -94,6 +94,7 @@ export default {
       subscription: null,
       pollTimer: null,
       pollCount: 0,
+      currencySymbol: "$",
     };
   },
   created() {
@@ -143,6 +144,7 @@ export default {
       try {
         const { data } = await axios.get(`/api/billing/payment/${id}`);
         this.payment = data.payment;
+        this.currencySymbol = data.currency_symbol || "$";
         this.subscription = data.subscription;
       } catch (e) { /* silent */ }
     },

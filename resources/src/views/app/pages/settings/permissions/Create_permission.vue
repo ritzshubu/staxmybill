@@ -69,7 +69,7 @@
                                   v-model="permissions"
                                   value="dashboard"
                                 >
-                                <span>{{$t('dashboard')}} <i v-b-tooltip.hover.bottom title="if unchecked only welcome message will be displayed in dashboard" class="text-info text-15 font-weight-bold i-Speach-BubbleAsking"></i></span>
+                                <span>{{$t('dashboard')}} <lucide-icon class="text-info text-15 font-weight-bold" name="help-circle" v-b-tooltip.hover.bottom title="if unchecked only welcome message will be displayed in dashboard" /></span>
                                 <span class="checkmark"></span>
                               </label>
                             </b-col>
@@ -424,6 +424,106 @@
                   </b-card>
                 </b-col>
 
+                <!--  Pharmacy / Batch Tracking -->
+                <b-col md="4">
+                  <b-card no-body class="ul-card__border-radius">
+                    <b-card-header header-tag="header" class="p-1" role="tab">
+                      <b-button
+                        class="card-title mb-0"
+                        block
+                        href="#"
+                        v-b-toggle.panel-Pharmacy
+                        variant="transparent"
+                      >{{$t('Pharmacy_Settings') || 'Pharmacy'}}</b-button>
+                    </b-card-header>
+                    <b-collapse
+                      id="panel-Pharmacy"
+                      :visible="true"
+                      accordion="my-accordion-pharmacy"
+                      role="tabpanel"
+                    >
+                      <b-card-body>
+                        <b-card-text>
+                          <b-row>
+                            <!-- batch_view -->
+                            <b-col md="6">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input
+                                  type="checkbox"
+                                  v-model="permissions"
+                                  value="batch_view"
+                                >
+                                <span>{{$t('batch_view') || 'View Batches'}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                            <!-- batch_manage -->
+                            <b-col md="6">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input
+                                  type="checkbox"
+                                  v-model="permissions"
+                                  value="batch_manage"
+                                >
+                                <span>{{$t('batch_manage') || 'Manage Batches'}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                            <!-- batch_writeoff -->
+                            <b-col md="6">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input
+                                  type="checkbox"
+                                  v-model="permissions"
+                                  value="batch_writeoff"
+                                >
+                                <span>{{$t('batch_writeoff') || 'Write-Off Batches'}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                            <!-- batch_force_override -->
+                            <b-col md="6">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input
+                                  type="checkbox"
+                                  v-model="permissions"
+                                  value="batch_force_override"
+                                >
+                                <span>{{$t('batch_force_override') || 'Override Expiry Block'}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                            <!-- expiry_report -->
+                            <b-col md="6">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input
+                                  type="checkbox"
+                                  v-model="permissions"
+                                  value="expiry_report"
+                                >
+                                <span>{{$t('expiry_report') || 'Expiry Report'}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                            <!-- Batch_Register_Report -->
+                            <b-col md="6">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input
+                                  type="checkbox"
+                                  v-model="permissions"
+                                  value="Batch_Register_Report"
+                                >
+                                <span>{{$t('Batch_Register_Report') || 'Batch Register Report'}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                          </b-row>
+                        </b-card-text>
+                      </b-card-body>
+                    </b-collapse>
+                  </b-card>
+                </b-col>
+
                 <!--  Adjustment -->
                 <b-col md="4">
                   <b-card no-body class="ul-card__border-radius">
@@ -545,7 +645,7 @@
             </b-col>
 
                 <!--  Transfer -->
-                <b-col md="4" v-if="planFeature('transfers')">
+                <b-col md="4">
                   <b-card no-body class="ul-card__border-radius">
                     <b-card-header header-tag="header" class="p-1" role="tab">
                       <b-button
@@ -625,7 +725,7 @@
                 </b-col>
 
                 <!--  Accounting -->
-                <b-col md="4" v-if="planFeature('accounting')">
+                <b-col md="4">
                   <b-card no-body class="ul-card__border-radius">
                     <b-card-header header-tag="header" class="p-1" role="tab">
                       <b-button
@@ -754,6 +854,20 @@
                                   value="account"
                                 >
                                 <span>{{$t('List_accounts')}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+
+                            <!--Promotions -->
+                            <b-col md="6">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input
+                                  type="checkbox"
+                                  checked
+                                  v-model="permissions"
+                                  value="promotion"
+                                >
+                                <span>{{ $t('Promotions') || 'Promotions' }}</span>
                                 <span class="checkmark"></span>
                               </label>
                             </b-col>
@@ -932,7 +1046,7 @@
                 </b-col>
 
                 <!-- Service & Maintenance -->
-                <b-col md="4" v-if="planFeature('service_maintenance')">
+                <b-col md="4">
                   <b-card no-body class="ul-card__border-radius">
                     <b-card-header header-tag="header" class="p-1" role="tab">
                       <b-button
@@ -1045,7 +1159,7 @@
                               </label>
                             </b-col>
                             <!--Sales POS -->
-                            <b-col md="12" v-if="planFeature('pos')">
+                            <b-col md="12">
                               <label class="checkbox checkbox-outline-primary">
                                 <input
                                   type="checkbox"
@@ -1058,7 +1172,7 @@
                               </label>
                             </b-col>
                             <!-- real_time_sales_counter -->
-                            <b-col md="12" v-if="planFeature('pos')">
+                            <b-col md="12">
                               <label class="checkbox checkbox-outline-primary">
                                 <input
                                   type="checkbox"
@@ -1070,8 +1184,34 @@
                               </label>
                             </b-col>
 
+                            <!-- kitchen_display_view -->
+                            <b-col md="12">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input
+                                  type="checkbox"
+                                  v-model="permissions"
+                                  value="kitchen_display_view"
+                                >
+                                <span>{{ $t('KitchenDisplay') || 'Kitchen Display' }}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+
+                            <!-- kitchen_display_manage -->
+                            <b-col md="12">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input
+                                  type="checkbox"
+                                  v-model="permissions"
+                                  value="kitchen_display_manage"
+                                >
+                                <span>{{ $t('KitchenDisplay') || 'Kitchen Display' }} - {{ $t('Manage') || 'Manage' }}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+
                             <!--customer_display_screen_setup -->
-                            <b-col md="12" v-if="planFeature('pos')">
+                            <b-col md="12">
                               <label class="checkbox checkbox-outline-primary">
                                 <input
                                   type="checkbox"
@@ -1234,6 +1374,78 @@
                                   value="knowledge_base_view"
                                 >
                                 <span>{{ $t('View') }} / {{ $t('Manage') || 'Manage' }}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                          </b-row>
+                        </b-card-text>
+                      </b-card-body>
+                    </b-collapse>
+                  </b-card>
+                </b-col>
+
+                <!-- Webhooks -->
+                <b-col md="4">
+                  <b-card no-body class="ul-card__border-radius">
+                    <b-card-header header-tag="header" class="p-1" role="tab">
+                      <b-button
+                        class="card-title mb-0"
+                        block
+                        href="#"
+                        v-b-toggle.panel-Webhooks
+                        variant="transparent"
+                      >{{ $t('Webhooks') || 'Webhooks' }}</b-button>
+                    </b-card-header>
+                    <b-collapse
+                      id="panel-Webhooks"
+                      :visible="true"
+                      accordion="my-accordion-webhooks"
+                      role="tabpanel"
+                    >
+                      <b-card-body>
+                        <b-card-text>
+                          <b-row>
+                            <b-col md="6">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input
+                                  type="checkbox"
+                                  v-model="permissions"
+                                  value="webhooks_view"
+                                >
+                                <span>{{ $t('View') }}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                            <b-col md="6">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input
+                                  type="checkbox"
+                                  v-model="permissions"
+                                  value="webhooks_add"
+                                >
+                                <span>{{ $t('Add') }}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                            <b-col md="6">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input
+                                  type="checkbox"
+                                  v-model="permissions"
+                                  value="webhooks_edit"
+                                >
+                                <span>{{ $t('Edit') }}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                            <b-col md="6">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input
+                                  type="checkbox"
+                                  v-model="permissions"
+                                  value="webhooks_delete"
+                                >
+                                <span>{{ $t('Del') }}</span>
                                 <span class="checkmark"></span>
                               </label>
                             </b-col>
@@ -2265,7 +2477,7 @@
                             </b-col>
 
                             <!--report_attendance_summary-->
-                            <b-col md="12" v-if="planFeature('hrm')">
+                            <b-col md="12">
                               <label class="checkbox checkbox-outline-primary">
                                 <input
                                   type="checkbox"
@@ -2321,7 +2533,7 @@
                             </b-col>
 
                              <!--AI_Reports-->
-                             <b-col md="12" v-if="planFeature('ai_reports')">
+                             <b-col md="12">
                               <label class="checkbox checkbox-outline-primary">
                                 <input
                                   type="checkbox"
@@ -2335,7 +2547,7 @@
                             </b-col>
 
                               <!--expenses_report-->
-                              <b-col md="12" v-if="planFeature('accounting')">
+                              <b-col md="12">
                               <label class="checkbox checkbox-outline-primary">
                                 <input
                                   type="checkbox"
@@ -2349,7 +2561,7 @@
                             </b-col>
 
                               <!--deposits_report-->
-                              <b-col md="12" v-if="planFeature('accounting')">
+                              <b-col md="12">
                               <label class="checkbox checkbox-outline-primary">
                                 <input
                                   type="checkbox"
@@ -2417,7 +2629,7 @@
                             </b-col>
 
                             <!-- service_jobs_report -->
-                            <b-col md="12" v-if="planFeature('service_maintenance')">
+                            <b-col md="12">
                               <label class="checkbox checkbox-outline-primary">
                                 <input
                                   type="checkbox"
@@ -2431,7 +2643,7 @@
                             </b-col>
 
                             <!-- checklist_completion_report -->
-                            <b-col md="12" v-if="planFeature('service_maintenance')">
+                            <b-col md="12">
                               <label class="checkbox checkbox-outline-primary">
                                 <input
                                   type="checkbox"
@@ -2445,7 +2657,7 @@
                             </b-col>
 
                             <!-- customer_maintenance_history_report -->
-                            <b-col md="12" v-if="planFeature('service_maintenance')">
+                            <b-col md="12">
                               <label class="checkbox checkbox-outline-primary">
                                 <input
                                   type="checkbox"
@@ -2597,7 +2809,7 @@
                             </b-col>
 
                               <!-- cash_register_report -->
-                              <b-col md="12" v-if="planFeature('pos')">
+                              <b-col md="12">
                               <label class="checkbox checkbox-outline-primary">
                                 <input
                                   type="checkbox"
@@ -2668,7 +2880,7 @@
                             </b-col>
 
                               <!-- Stock_Transfer_Report -->
-                            <b-col md="12" v-if="planFeature('transfers')">
+                            <b-col md="12">
                               <label class="checkbox checkbox-outline-primary">
                                 <input
                                   type="checkbox"
@@ -2887,7 +3099,7 @@
                 </b-col>
 
                  <!-- hrm -->
-                <b-col md="4" v-if="planFeature('hrm')">
+                <b-col md="4">
                   <b-card no-body class="ul-card__border-radius">
                     <b-card-header header-tag="header" class="p-1" role="tab">
                       <b-button
@@ -3114,6 +3326,20 @@
                               </label>
                             </b-col>
 
+                             <!--support -->
+                             <b-col md="6">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input
+                                  type="checkbox"
+                                  checked
+                                  v-model="permissions"
+                                  value="support"
+                                >
+                                <span>{{ $t('support_center') }}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+
                              <!--bookings -->
                              <b-col md="6">
                               <label class="checkbox checkbox-outline-primary">
@@ -3128,6 +3354,196 @@
                               </label>
                             </b-col>
                           
+                          </b-row>
+                        </b-card-text>
+                      </b-card-body>
+                    </b-collapse>
+                  </b-card>
+                </b-col>
+
+                <!-- Recruit -->
+                <b-col md="4">
+                  <b-card no-body class="ul-card__border-radius">
+                    <b-card-header header-tag="header" class="p-1" role="tab">
+                      <b-button
+                        class="card-title mb-0"
+                        block
+                        href="#"
+                        v-b-toggle.panel-recruit
+                        variant="transparent"
+                      >{{$t('Recruit')}}</b-button>
+                    </b-card-header>
+                    <b-collapse
+                      id="panel-recruit"
+                      :visible="true"
+                      accordion="my-accordion-recruit"
+                      role="tabpanel"
+                    >
+                      <b-card-body>
+                        <b-card-text>
+                          <b-row>
+                            <!-- recruit_job -->
+                            <b-col md="12">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input type="checkbox" v-model="permissions" value="recruit_job">
+                                <span>{{$t('Jobs')}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                            <!-- recruit_category -->
+                            <b-col md="12">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input type="checkbox" v-model="permissions" value="recruit_category">
+                                <span>{{$t('Job_Categories')}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                            <!-- recruit_candidate -->
+                            <b-col md="12">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input type="checkbox" v-model="permissions" value="recruit_candidate">
+                                <span>{{$t('Candidates')}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                            <!-- recruit_application -->
+                            <b-col md="12">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input type="checkbox" v-model="permissions" value="recruit_application">
+                                <span>{{$t('Applications')}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                            <!-- recruit_interview -->
+                            <b-col md="12">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input type="checkbox" v-model="permissions" value="recruit_interview">
+                                <span>{{$t('Interviews')}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                          </b-row>
+                        </b-card-text>
+                      </b-card-body>
+                    </b-collapse>
+                  </b-card>
+                </b-col>
+
+                <!-- Meeting Management -->
+                <b-col md="6">
+                  <b-card no-body class="ul-card__border-radius">
+                    <b-card-header header-tag="header" class="p-1" role="tab">
+                      <b-button
+                        class="card-title mb-0"
+                        block
+                        href="#"
+                        v-b-toggle.panel-meeting
+                        variant="transparent"
+                      >{{$t('Meeting_Management')}}</b-button>
+                    </b-card-header>
+                    <b-collapse
+                      id="panel-meeting"
+                      :visible="true"
+                      accordion="my-accordion-meeting"
+                      role="tabpanel"
+                    >
+                      <b-card-body>
+                        <b-card-text>
+                          <b-row>
+                            <!-- meeting -->
+                            <b-col md="12">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input type="checkbox" v-model="permissions" value="meeting">
+                                <span>{{$t('Meetings')}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                            <!-- meeting_attendance -->
+                            <b-col md="12">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input type="checkbox" v-model="permissions" value="meeting_attendance">
+                                <span>{{$t('Manage_Attendance')}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                            <!-- meeting_report -->
+                            <b-col md="12">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input type="checkbox" v-model="permissions" value="meeting_report">
+                                <span>{{$t('Reports')}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                          </b-row>
+                        </b-card-text>
+                      </b-card-body>
+                    </b-collapse>
+                  </b-card>
+                </b-col>
+
+                <!-- Marketing Management -->
+                <b-col md="6">
+                  <b-card no-body class="ul-card__border-radius">
+                    <b-card-header header-tag="header" class="p-1" role="tab">
+                      <b-button
+                        class="card-title mb-0"
+                        block
+                        href="#"
+                        v-b-toggle.panel-marketing
+                        variant="transparent"
+                      >{{$t('Marketing_Management')}}</b-button>
+                    </b-card-header>
+                    <b-collapse
+                      id="panel-marketing"
+                      :visible="true"
+                      accordion="my-accordion-marketing"
+                      role="tabpanel"
+                    >
+                      <b-card-body>
+                        <b-card-text>
+                          <b-row>
+                            <b-col md="12">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input type="checkbox" v-model="permissions" value="marketing_dashboard">
+                                <span>{{$t('Marketing_Dashboard')}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                            <b-col md="12">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input type="checkbox" v-model="permissions" value="marketing_campaigns">
+                                <span>{{$t('Campaigns')}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                            <b-col md="12">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input type="checkbox" v-model="permissions" value="marketing_segments">
+                                <span>{{$t('Customer_Segments')}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                            <b-col md="12">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input type="checkbox" v-model="permissions" value="marketing_templates">
+                                <span>{{$t('Marketing_Templates')}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                            <b-col md="12">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input type="checkbox" v-model="permissions" value="marketing_reports">
+                                <span>{{$t('Marketing_Reports')}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+                            <b-col md="12">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input type="checkbox" v-model="permissions" value="marketing_settings">
+                                <span>{{$t('Marketing_Settings')}}</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
                           </b-row>
                         </b-card-text>
                       </b-card-body>
@@ -3170,20 +3586,6 @@
                               </label>
                             </b-col>
 
-                            <!--update_settings -->
-                            <b-col md="6">
-                              <label class="checkbox checkbox-outline-primary">
-                                <input
-                                  type="checkbox"
-                                  checked
-                                  v-model="permissions"
-                                  value="update_settings"
-                                >
-                                <span>{{$t('update_settings')}}</span>
-                                <span class="checkmark"></span>
-                              </label>
-                            </b-col>
-
                             <!-- Login Device Management -->
                             <b-col md="6">
                               <label class="checkbox checkbox-outline-primary">
@@ -3199,7 +3601,7 @@
                             </b-col>
 
                              <!--woocommerce_settings  -->
-                             <b-col md="6" v-if="planFeature('woocommerce')">
+                             <b-col md="6">
                               <label class="checkbox checkbox-outline-primary">
                                 <input
                                   type="checkbox"
@@ -3240,6 +3642,34 @@
                               </label>
                             </b-col>
 
+                              <!--shopify_settings  -->
+                              <b-col md="6">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input
+                                  type="checkbox"
+                                  checked
+                                  v-model="permissions"
+                                  value="shopify_settings"
+                                >
+                                <span>Shopify settings</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+
+                              <!--zatca_settings  -->
+                              <b-col md="6">
+                              <label class="checkbox checkbox-outline-primary">
+                                <input
+                                  type="checkbox"
+                                  checked
+                                  v-model="permissions"
+                                  value="zatca_settings"
+                                >
+                                <span>ZATCA E-Invoicing settings</span>
+                                <span class="checkmark"></span>
+                              </label>
+                            </b-col>
+
                             <!--sms_settings  -->
                             <b-col md="6">
                               <label class="checkbox checkbox-outline-primary">
@@ -3269,7 +3699,7 @@
                             </b-col>
 
                             <!--pos_settings  -->
-                            <b-col md="6" v-if="planFeature('pos')">
+                            <b-col md="6">
                               <label class="checkbox checkbox-outline-primary">
                                 <input
                                   type="checkbox"
@@ -3310,19 +3740,7 @@
                               </label>
                             </b-col>
 
-                              <!--module_settings  -->
-                              <b-col md="6">
-                              <label class="checkbox checkbox-outline-primary">
-                                <input
-                                  type="checkbox"
-                                  checked
-                                  v-model="permissions"
-                                  value="module_settings"
-                                >
-                                <span>{{$t('module_settings')}}</span>
-                                <span class="checkmark"></span>
-                              </label>
-                            </b-col>
+                          
 
                             <!--Currency  -->
                             <b-col md="6">
@@ -3422,7 +3840,7 @@
                 </b-col>
 
                   <!-- Store -->
-                <b-col md="4" v-if="planFeature('online_orders')">
+                <b-col md="4">
                   <b-card no-body class="ul-card__border-radius">
                     <b-card-header header-tag="header" class="p-1" role="tab">
                       <b-button
@@ -3502,7 +3920,7 @@
               <!-- End row -->
               
                <b-col md="12">
-                <b-button variant="primary" type="submit"  :disabled="SubmitProcessing"><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+                <b-button variant="primary" type="submit"  :disabled="SubmitProcessing"><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
                   <div v-once class="typo__p" v-if="SubmitProcessing">
                     <div class="spinner sm spinner-primary mt-3"></div>
                   </div>
@@ -3535,19 +3953,7 @@ export default {
     };
   },
 
-  computed: {
-    planFeatures() {
-      const ps = window.__planSummary;
-      return (ps && ps.has_plan && ps.features) ? ps.features : {};
-    },
-  },
-
   methods: {
-    planFeature(key) {
-      const f = this.planFeatures[key];
-      return f ? f.enabled : true;
-    },
-
     //------------- Submit Validation Create Permissions
     Submit_Permission() {
       this.$refs.Create_Permission.validate().then(success => {

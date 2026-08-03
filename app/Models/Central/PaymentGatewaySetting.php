@@ -72,6 +72,15 @@ class PaymentGatewaySetting extends Model
                 'encryption_key' => ['label' => 'Encryption Key', 'secret' => true,  'placeholder' => 'FLWENCR_TEST-...'],
             ],
         ],
+        'mollie' => [
+            'label'       => 'Mollie',
+            'icon'        => 'bi-credit-card',
+            'color'       => '#0B7BFF',
+            'description' => 'Accept cards, iDEAL, Bancontact, PayPal, and more via Mollie.',
+            'fields'      => [
+                'api_key' => ['label' => 'API Key', 'secret' => true, 'placeholder' => 'test_... or live_...'],
+            ],
+        ],
     ];
 
     /**

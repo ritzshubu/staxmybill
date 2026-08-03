@@ -81,6 +81,25 @@ class SystemLog extends Model
         return $this->belongsTo(CentralUser::class, 'resolved_by');
     }
 
+    /**
+     * Message prefixes that are expected noise (bot traffic hitting the raw
+     * server IP / unknown Host headers) and must never surface in the
+     * Logs & Health UI. Existing rows matching these are hidden by
+     * scopeVisible(); new ones are rejected in fromThrowable().
+     */
+    public const HIDDEN_MESSAGE_PREFIXES = [
+        'Tenant could not be identified',
+    ];
+
+    public function scopeVisible(Builder $q): Builder
+    {
+        foreach (self::HIDDEN_MESSAGE_PREFIXES as $prefix) {
+            $q->where('message', 'not like', $prefix.'%');
+        }
+
+        return $q;
+    }
+
     public function scopeUnresolved(Builder $q): Builder
     {
         return $q->where('status', self::STATUS_UNRESOLVED);
@@ -129,6 +148,12 @@ class SystemLog extends Model
      */
     public static function fromThrowable(Throwable $e, array $extra = []): ?self
     {
+        // Unknown-host noise (bots hitting the server IP) — never worth a log row,
+        // regardless of which code path reports it.
+        if ($e instanceof \Stancl\Tenancy\Exceptions\TenantCouldNotBeIdentifiedException) {
+            return null;
+        }
+
         $defaults = [
             'type'            => self::TYPE_EXCEPTION,
             'severity'        => self::SEVERITY_CRITICAL,

@@ -46,7 +46,7 @@
                                 <option value="">{{ __('super.payments.auto_detect_plan') }}</option>
                                 @foreach($plans as $plan)
                                     <option value="{{ $plan->id }}" {{ old('plan_id') == $plan->id ? 'selected' : '' }}>
-                                        {{ $plan->name }} (${{ number_format($plan->price, 2) }})
+                                        {{ $plan->name }} ({{ $currencySymbol }}{{ number_format($plan->price, 2) }})
                                     </option>
                                 @endforeach
                             </select>

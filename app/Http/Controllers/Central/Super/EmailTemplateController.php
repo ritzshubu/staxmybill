@@ -197,8 +197,8 @@ class EmailTemplateController extends Controller
             '{{app_url}}'          => config('app.url', 'http://localhost'),
             '{{resubscribe_url}}'  => config('app.url', 'http://localhost') . '/register',
             '{{subdomain}}'        => 'demo-company',
-            '{{tenant_url}}'       => 'https://demo-company.' . parse_url(config('app.url', 'http://localhost'), PHP_URL_HOST),
-            '{{login_url}}'        => 'https://demo-company.' . parse_url(config('app.url', 'http://localhost'), PHP_URL_HOST) . '/login',
+            '{{tenant_url}}'       => 'https://demo-company.' . preg_replace('/^www\./i', '', parse_url(config('app.url', 'http://localhost'), PHP_URL_HOST)),
+            '{{login_url}}'        => 'https://demo-company.' . preg_replace('/^www\./i', '', parse_url(config('app.url', 'http://localhost'), PHP_URL_HOST)) . '/login',
             '{{registered_at}}'    => now()->format('M d, Y H:i'),
             '{{rejection_reason}}' => 'Your application did not meet the requirements at this time.',
         ];

@@ -17,6 +17,8 @@ class Kernel extends ConsoleKernel
         'App\Console\Commands\DatabaseBackUp',
         'App\Console\Commands\WooCommerceSync',
         'App\\Console\\Commands\\WooCommercePushProducts',
+        'App\Console\Commands\SendMeetingReminders',
+        'App\Console\Commands\ProcessScheduledCampaigns',
     ];
 
     /**
@@ -35,15 +37,24 @@ class Kernel extends ConsoleKernel
 
         $schedule->command('assets:check-validation-due')->daily();
 
+        $schedule->command('meetings:send-reminders')->everyMinute()->withoutOverlapping();
+
+        $schedule->command('marketing:process-scheduled')->everyMinute()->withoutOverlapping();
+
         /**
          * Shared hosting friendly queue processing:
-         * Run a single queue job each minute (database driver).
+         * Each minute, drain pending jobs (including WooCommerce sync batches) until the
+         * queues are empty or ~50s elapse, then exit so the next minute can resume.
          *
          * IMPORTANT: You must have a cron that runs `php artisan schedule:run` every minute.
-         * This prevents Woo sync batches from getting stuck at "queued_next_batch" when no
-         * long-running queue worker (Supervisor/systemd) is available.
+         * The WooCommerce queues are listed explicitly because Woo sync batches re-dispatch
+         * onto fixed queues (woocommerce-sync / woocommerce-stock); without them the sync
+         * gets stuck at "queued_next_batch" when no Supervisor/systemd worker is running.
+         *
+         * For higher throughput, run a persistent worker via Supervisor instead (see
+         * deploy/supervisor/stocky-queue-worker.conf). Both can coexist safely.
          */
-        $schedule->command('queue:work database --once --queue=default --sleep=1 --tries=1 --timeout='.((int) env('QUEUE_WORKER_TIMEOUT', 1200)))
+        $schedule->command('queue:work database --stop-when-empty --max-time=50 --queue=woocommerce-sync,woocommerce-stock,default --sleep=1 --tries=1 --timeout='.((int) env('QUEUE_WORKER_TIMEOUT', 1200)))
             ->everyMinute()
             ->withoutOverlapping()
             ->evenInMaintenanceMode();

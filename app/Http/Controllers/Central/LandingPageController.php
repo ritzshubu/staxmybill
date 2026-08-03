@@ -62,6 +62,9 @@ class LandingPageController extends Controller
         $cms = app(LandingCmsService::class);
 
         $hero            = $cms->getSection('hero');
+        if ($hero && ! $hero->is_active) {
+            $hero = null;
+        }
         $featuresSection = $cms->getFeaturesSection();
         $featureItems    = $cms->getFeatureItems();
         $pricingSection  = $cms->getSection('pricing');
@@ -71,6 +74,9 @@ class LandingPageController extends Controller
         $howItWorksSection = $cms->getHowItWorksSection();
         $howItWorksSteps   = $cms->getHowItWorksSteps();
         $cta             = $cms->getSection('cta');
+        if ($cta && ! $cta->is_active) {
+            $cta = null;
+        }
         $footer          = $cms->getSection('footer');
         $seo             = $cms->getSection('seo');
 
@@ -83,7 +89,7 @@ class LandingPageController extends Controller
         ];
 
         $pricing = [
-            'is_active' => $pricingSection->load_plans_from_database ?? true,
+            'is_active' => $pricingSection->is_active ?? true,
             'settings'  => $pricingSection,
             'plans'     => $plans,
         ];
@@ -121,5 +127,19 @@ class LandingPageController extends Controller
         }
 
         return view('central.privacy-policy', compact('privacy', 'footer', 'seo'));
+    }
+
+    public function termsConditions(): View
+    {
+        $cms = app(LandingCmsService::class);
+        $terms  = $cms->getSection('terms_conditions');
+        $footer = $cms->getSection('footer');
+        $seo    = $cms->getSection('seo');
+
+        if (! $terms || ! $terms->is_active) {
+            abort(404);
+        }
+
+        return view('central.terms-conditions', compact('terms', 'footer', 'seo'));
     }
 }

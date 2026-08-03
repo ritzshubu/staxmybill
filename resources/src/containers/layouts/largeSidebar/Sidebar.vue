@@ -20,8 +20,38 @@
             data-item="dashboard"
           >
             <router-link tag="a" class="nav-item-hold" to="/app/dashboard">
-              <i class="nav-icon i-Bar-Chart"></i>
+              <lucide-icon class="nav-icon" name="bar-chart" />
               <span class="nav-text">{{ $t("dashboard") }}</span>
+            </router-link>
+          </li>
+
+          <!-- Billing / Subscription -->
+          <li
+            v-show="currentUserPermissions && currentUserPermissions.includes('billing_view')"
+            @mouseenter="toggleSubMenu"
+            :class="{ active: selectedParentMenu == 'billing' }"
+            class="nav-item"
+            data-item="billing"
+            :data-submenu="true"
+          >
+            <a class="nav-item-hold" href="#">
+              <lucide-icon class="nav-icon" name="credit-card" />
+              <span class="nav-text">{{ $t('Billing') || 'Billing' }}</span>
+            </a>
+            <div class="triangle"></div>
+          </li>
+
+          <!-- Support -->
+          <li
+            v-show="currentUserPermissions && currentUserPermissions.includes('support')"
+            @mouseenter="toggleSubMenu"
+            :class="{ active: selectedParentMenu == 'support' }"
+            class="nav-item"
+            data-item="support"
+          >
+            <router-link tag="a" class="nav-item-hold" to="/app/support/tickets">
+              <lucide-icon class="nav-icon" name="life-buoy" />
+              <span class="nav-text">{{ $t("support_center") }}</span>
             </router-link>
           </li>
 
@@ -42,7 +72,7 @@
             :data-submenu="true"
           >
             <a class="nav-item-hold" href="#">
-              <i class="nav-icon i-Shopping-Bag"></i>
+              <lucide-icon class="nav-icon" name="shopping-bag" />
               <span class="nav-text">{{$t('Store')}}</span>
             </a>
             <div class="triangle"></div>
@@ -61,7 +91,7 @@
             :data-submenu="true"
           >
             <a class="nav-item-hold" href="#">
-              <i class="nav-icon i-Business-Mens"></i>
+              <lucide-icon class="nav-icon" name="users" />
               <span class="nav-text">{{$t('People')}}</span>
             </a>
             <div class="triangle"></div>
@@ -77,7 +107,7 @@
             :data-submenu="true"
           >
             <a class="nav-item-hold" href="#">
-              <i class="nav-icon i-Administrator"></i>
+              <lucide-icon class="nav-icon" name="shield-check" />
               <span class="nav-text">{{$t('User_Management')}}</span>
             </a>
             <div class="triangle"></div>
@@ -103,7 +133,7 @@
             :data-submenu="true"
           >
             <a class="nav-item-hold" href="#">
-              <i class="nav-icon i-Library-2"></i>
+              <lucide-icon class="nav-icon" name="library-big" />
               <span class="nav-text">{{$t('Products')}}</span>
             </a>
             <div class="triangle"></div>
@@ -119,7 +149,7 @@
             :data-submenu="true"
           >
             <a class="nav-item-hold" href="#">
-              <i class="nav-icon i-Edit-Map"></i>
+              <lucide-icon class="nav-icon" name="map-pin" />
               <span class="nav-text">{{$t('StockAdjustement')}}</span>
             </a>
             <div class="triangle"></div>
@@ -135,7 +165,7 @@
             :data-submenu="true"
           >
             <a class="nav-item-hold" href="#">
-              <i class="nav-icon i-Receipt"></i>
+              <lucide-icon class="nav-icon" name="receipt" />
               <span class="nav-text">{{$t('Purchases')}}</span>
             </a>
             <div class="triangle"></div>
@@ -154,9 +184,21 @@
             :data-submenu="true"
           >
             <a class="nav-item-hold" href="#">
-              <i class="nav-icon i-Full-Cart"></i>
+              <lucide-icon class="nav-icon" name="shopping-cart" />
               <span class="nav-text">{{$t('Sales')}}</span>
             </a>
+            <div class="triangle"></div>
+          </li>
+
+          <li
+            v-show="planFeature('promotions') && currentUserPermissions && currentUserPermissions.includes('promotion')"
+            class="nav-item"
+            :class="{ active: $route.path === '/app/promotions' }"
+          >
+            <router-link tag="a" class="nav-item-hold" to="/app/promotions">
+              <lucide-icon class="nav-icon" name="tag" />
+              <span class="nav-text">{{ $t('Promotions') || 'Promotions' }}</span>
+            </router-link>
             <div class="triangle"></div>
           </li>
 
@@ -169,13 +211,13 @@
           >
 
            <router-link tag="a" class="nav-item-hold" to="/app/sale_return/list">
-              <i class="nav-icon i-Right"></i>
+              <lucide-icon class="nav-icon" name="chevron-right" />
               <span class="nav-text">{{ $t("SalesReturn") }}</span>
             </router-link>
           </li>
 
           <li
-            v-show="currentUserPermissions && (currentUserPermissions.includes('Quotations_view')
+            v-show="planFeature('quotations') && currentUserPermissions && (currentUserPermissions.includes('Quotations_view')
                       || currentUserPermissions.includes('Quotations_add'))"
             @mouseenter="toggleSubMenu"
             class="nav-item"
@@ -184,7 +226,7 @@
             :data-submenu="true"
           >
             <a class="nav-item-hold" href="#">
-              <i class="nav-icon i-Checkout-Basket"></i>
+              <lucide-icon class="nav-icon" name="shopping-basket" />
               <span class="nav-text">{{$t('Quotations')}}</span>
             </a>
             <div class="triangle"></div>
@@ -198,7 +240,7 @@
             data-item="purchase_return"
           >
           <router-link tag="a" class="nav-item-hold" to="/app/purchase_return/list">
-              <i class="nav-icon i-Left"></i>
+              <lucide-icon class="nav-icon" name="chevron-left" />
               <span class="nav-text">{{ $t("PurchasesReturn") }}</span>
             </router-link>
           </li>
@@ -213,7 +255,7 @@
             :data-submenu="true"
           >
             <a class="nav-item-hold" href="#">
-              <i class="nav-icon i-Back"></i>
+              <lucide-icon class="nav-icon" name="arrow-left" />
               <span class="nav-text">{{$t('StockTransfers')}}</span>
             </a>
             <div class="triangle"></div>
@@ -229,7 +271,7 @@
             :data-submenu="true"
           >
             <a class="nav-item-hold" href="#">
-              <i class="nav-icon i-Remove-Bag"></i>
+              <lucide-icon class="nav-icon" name="shopping-bag" />
               <span class="nav-text">{{ $t('Damages') }}</span>
             </a>
             <div class="triangle"></div>
@@ -246,7 +288,7 @@
                      || currentUserPermissions.includes('holiday')
                      || currentUserPermissions.includes('payroll')
                      )"
-
+                     
             @mouseenter="toggleSubMenu"
             :class="{ active: selectedParentMenu == 'hrm' }"
             class="nav-item"
@@ -254,8 +296,64 @@
             :data-submenu="true"
           >
             <a class="nav-item-hold" href="#">
-              <i class="nav-icon i-Library"></i>
+              <lucide-icon class="nav-icon" name="library" />
               <span class="nav-text">{{$t('hrm')}}</span>
+            </a>
+            <div class="triangle"></div>
+          </li>
+          <li
+            v-show="planFeature('recruitment') && currentUserPermissions && (currentUserPermissions.includes('recruit_job')
+                     || currentUserPermissions.includes('recruit_category')
+                     || currentUserPermissions.includes('recruit_candidate')
+                     || currentUserPermissions.includes('recruit_application')
+                     || currentUserPermissions.includes('recruit_interview')
+                     )"
+            @mouseenter="toggleSubMenu"
+            :class="{ active: selectedParentMenu == 'recruit' }"
+            class="nav-item"
+            data-item="recruit"
+            :data-submenu="true"
+          >
+            <a class="nav-item-hold" href="#">
+              <lucide-icon class="nav-icon" name="users" />
+              <span class="nav-text">{{$t('Recruit')}}</span>
+            </a>
+            <div class="triangle"></div>
+          </li>
+          <li
+            v-show="planFeature('meetings') && currentUserPermissions && (currentUserPermissions.includes('meeting')
+                     || currentUserPermissions.includes('meeting_attendance')
+                     || currentUserPermissions.includes('meeting_report')
+                     )"
+            @mouseenter="toggleSubMenu"
+            :class="{ active: selectedParentMenu == 'meeting' }"
+            class="nav-item"
+            data-item="meeting"
+            :data-submenu="true"
+          >
+            <a class="nav-item-hold" href="#">
+              <lucide-icon class="nav-icon" name="calendar-days" />
+              <span class="nav-text">{{$t('Meetings')}}</span>
+            </a>
+            <div class="triangle"></div>
+          </li>
+          <li
+            v-show="planFeature('marketing') && currentUserPermissions && (currentUserPermissions.includes('marketing_dashboard')
+                     || currentUserPermissions.includes('marketing_campaigns')
+                     || currentUserPermissions.includes('marketing_segments')
+                     || currentUserPermissions.includes('marketing_templates')
+                     || currentUserPermissions.includes('marketing_reports')
+                     || currentUserPermissions.includes('marketing_settings')
+                     )"
+            @mouseenter="toggleSubMenu"
+            :class="{ active: selectedParentMenu == 'marketing' }"
+            class="nav-item"
+            data-item="marketing"
+            :data-submenu="true"
+          >
+            <a class="nav-item-hold" href="#">
+              <lucide-icon class="nav-icon" name="megaphone" />
+              <span class="nav-text">{{$t('Marketing')}}</span>
             </a>
             <div class="triangle"></div>
           </li>
@@ -281,7 +379,7 @@
             :data-submenu="true"
           >
             <a class="nav-item-hold" href="#">
-              <i class="nav-icon i-Wallet"></i>
+              <lucide-icon class="nav-icon" name="wallet" />
               <span class="nav-text">{{$t('Accounting')}}</span>
             </a>
             <div class="triangle"></div>
@@ -298,7 +396,7 @@
           >
 
            <router-link tag="a" class="nav-item-hold" to="/app/subscription_product/list">
-              <i class="nav-icon i-Dollar"></i>
+              <lucide-icon class="nav-icon" name="dollar-sign" />
               <span class="nav-text">{{$t('Subscription_Product')}}</span>
             </router-link>
           </li>
@@ -313,14 +411,14 @@
             :data-submenu="true"
           >
             <a class="nav-item-hold" href="#">
-              <i class="nav-icon i-Repair"></i>
+              <lucide-icon class="nav-icon" name="wrench" />
               <span class="nav-text">{{$t('Service_Maintenance')}}</span>
             </a>
             <div class="triangle"></div>
           </li>
 
           <li
-            v-show="currentUserPermissions && currentUserPermissions.includes('assets')"
+            v-show="planFeature('assets') && currentUserPermissions && currentUserPermissions.includes('assets')"
             @mouseenter="toggleSubMenu"
             :class="{ active: selectedParentMenu == 'assets' }"
             class="nav-item"
@@ -328,54 +426,54 @@
             :data-submenu="true"
           >
             <a class="nav-item-hold" href="#">
-              <i class="nav-icon i-Gear"></i>
+              <lucide-icon class="nav-icon" name="settings" />
               <span class="nav-text">{{$t('Assets')}}</span>
             </a>
             <div class="triangle"></div>
           </li>
 
           <li
-            v-show="currentUserPermissions && currentUserPermissions.includes('projects')"
+            v-show="planFeature('projects') && currentUserPermissions && currentUserPermissions.includes('projects')"
             @mouseenter="toggleSubMenu"
             :class="{ active: selectedParentMenu == 'projects' }"
             class="nav-item"
             data-item="projects"
           >
             <router-link tag="a" class="nav-item-hold" to="/app/projects">
-              <i class="nav-icon i-Dropbox"></i>
+              <lucide-icon class="nav-icon" name="archive" />
               <span class="nav-text">{{$t('Projects')}}</span>
             </router-link>
           </li>
 
           <li
-            v-show="currentUserPermissions && currentUserPermissions.includes('contracts')"
+            v-show="planFeature('contracts') && currentUserPermissions && currentUserPermissions.includes('contracts')"
             @mouseenter="toggleSubMenu"
             :class="{ active: selectedParentMenu == 'contracts' }"
             class="nav-item"
             data-item="contracts"
           >
             <router-link tag="a" class="nav-item-hold" to="/app/contracts">
-              <i class="nav-icon i-File-Clipboard"></i>
+              <lucide-icon class="nav-icon" name="clipboard-list" />
               <span class="nav-text">{{$t('Contracts') || 'Contracts'}}</span>
             </router-link>
           </li>
 
           <li
-            v-show="currentUserPermissions && currentUserPermissions.includes('tasks')"
+            v-show="planFeature('projects') && currentUserPermissions && currentUserPermissions.includes('tasks')"
             @mouseenter="toggleSubMenu"
             :class="{ active: selectedParentMenu == 'tasks' }"
             class="nav-item"
             data-item="tasks"
           >
             <router-link tag="a" class="nav-item-hold" to="/app/tasks">
-              <i class="nav-icon i-Check"></i>
+              <lucide-icon class="nav-icon" name="check" />
               <span class="nav-text">{{$t('Tasks')}}</span>
             </router-link>
           </li>
 
           <!-- Bookings (with submenu: Booking List, Google Calendar) -->
           <li
-            v-show="currentUserPermissions && currentUserPermissions.includes('bookings')"
+            v-show="planFeature('bookings') && currentUserPermissions && currentUserPermissions.includes('bookings')"
             @mouseenter="toggleSubMenu"
             :class="{ active: selectedParentMenu == 'bookings' }"
             class="nav-item"
@@ -383,7 +481,7 @@
             :data-submenu="true"
           >
             <a class="nav-item-hold" href="#">
-              <i class="nav-icon i-Calendar-4"></i>
+              <lucide-icon class="nav-icon" name="calendar-days" />
               <span class="nav-text">{{ $t('Bookings') }}</span>
             </a>
             <div class="triangle"></div>
@@ -391,7 +489,7 @@
 
           <!-- Commissions -->
           <li
-            v-show="currentUserPermissions && currentUserPermissions.includes('commissions_view')"
+            v-show="planFeature('commissions') && currentUserPermissions && currentUserPermissions.includes('commissions_view')"
             @mouseenter="toggleSubMenu"
             :class="{ active: selectedParentMenu == 'commissions' }"
             class="nav-item"
@@ -399,7 +497,7 @@
             :data-submenu="true"
           >
             <a class="nav-item-hold" href="#">
-              <i class="nav-icon i-Money-Bag"></i>
+              <lucide-icon class="nav-icon" name="wallet" />
               <span class="nav-text">{{ $t('Commissions') }}</span>
             </a>
             <div class="triangle"></div>
@@ -413,21 +511,34 @@
             data-item="woocommerce_settings"
           >
             <router-link tag="a" class="nav-item-hold" to="/app/woocommerce">
-              <i class="nav-icon i-Shopping-Cart"></i>
+              <lucide-icon class="nav-icon" name="shopping-cart" />
               <span class="nav-text">{{$t('WooCommerce_Settings')}}</span>
+            </router-link>
+          </li>
+
+          <!-- shopify_settings -->
+          <li
+            v-show="planFeature('shopify') && currentUserPermissions && currentUserPermissions.includes('shopify_settings')"
+            :class="{ active: selectedParentMenu == 'shopify_settings' }"
+            class="nav-item"
+            data-item="shopify_settings"
+          >
+            <router-link tag="a" class="nav-item-hold" to="/app/shopify">
+              <lucide-icon class="nav-icon" name="store" />
+              <span class="nav-text">{{$t('Shopify_Settings')}}</span>
             </router-link>
           </li>
 
           <!-- Knowledge Base -->
           <li
-            v-show="currentUserPermissions && currentUserPermissions.includes('knowledge_base_view')"
+            v-show="planFeature('knowledge_base') && currentUserPermissions && currentUserPermissions.includes('knowledge_base_view')"
             @mouseenter="toggleSubMenu"
             :class="{ active: selectedParentMenu == 'knowledge-base' }"
             class="nav-item"
             data-item="knowledge-base"
           >
             <router-link tag="a" class="nav-item-hold" to="/app/knowledge-base">
-              <i class="nav-icon i-Book"></i>
+              <lucide-icon class="nav-icon" name="book" />
               <span class="nav-text">{{ $t('Knowledge_Base') || 'Knowledge Base' }}</span>
             </router-link>
           </li>
@@ -436,11 +547,11 @@
             v-show="currentUserPermissions && (currentUserPermissions.includes('setting_system')
                         || currentUserPermissions.includes('sms_settings')
                         || currentUserPermissions.includes('quickbooks_settings')
+                        || currentUserPermissions.includes('zatca_settings')
                         || currentUserPermissions.includes('notification_template')
                         || currentUserPermissions.includes('pos_settings')
                         || currentUserPermissions.includes('appearance_settings')
                         || currentUserPermissions.includes('translations_settings')
-                        || currentUserPermissions.includes('module_settings')
                         || currentUserPermissions.includes('payment_gateway')
                         || currentUserPermissions.includes('mail_settings')
                         || currentUserPermissions.includes('warehouse')
@@ -449,7 +560,8 @@
                         || currentUserPermissions.includes('payment_methods')
                         || currentUserPermissions.includes('currency')
                         || currentUserPermissions.includes('login_device_management')
-                        || currentUserPermissions.includes('system_health_view'))"
+                        || currentUserPermissions.includes('system_health_view')
+                        || currentUserPermissions.includes('webhooks_view'))"
             @mouseenter="toggleSubMenu"
             :class="{ active: selectedParentMenu == 'settings' }"
             class="nav-item"
@@ -457,24 +569,8 @@
             :data-submenu="true"
           >
             <a class="nav-item-hold" href="#">
-              <i class="nav-icon i-Data-Settings"></i>
+              <lucide-icon class="nav-icon" name="database-zap" />
               <span class="nav-text">{{$t('Settings')}}</span>
-            </a>
-            <div class="triangle"></div>
-          </li>
-
-          <!-- Billing / Subscription -->
-          <li
-            v-show="currentUserPermissions && currentUserPermissions.includes('billing_view')"
-            @mouseenter="toggleSubMenu"
-            :class="{ active: selectedParentMenu == 'billing' }"
-            class="nav-item"
-            data-item="billing"
-            :data-submenu="true"
-          >
-            <a class="nav-item-hold" href="#">
-              <i class="nav-icon i-Credit-Card"></i>
-              <span class="nav-text">{{ $t('Billing') || 'Billing' }}</span>
             </a>
             <div class="triangle"></div>
           </li>
@@ -487,7 +583,7 @@
             data-item="ai_reports"
           >
             <router-link tag="a" class="nav-item-hold" to="/app/reports/ai_reports">
-              <i class="nav-icon i-Light-Bulb"></i>
+              <lucide-icon class="nav-icon" name="lightbulb" />
               <span class="nav-text">{{$t('AI_Reports') || 'AI Reports'}}</span>
             </router-link>
           </li>
@@ -521,6 +617,7 @@
                      || currentUserPermissions.includes('product_report')
                       || currentUserPermissions.includes('zeroSalesProducts')
                       || currentUserPermissions.includes('Dead_Stock_Report')
+                      || currentUserPermissions.includes('expiry_report')
                        || currentUserPermissions.includes('Stock_Aging_Report')
                        || currentUserPermissions.includes('Stock_Transfer_Report')
                        || currentUserPermissions.includes('discount_summary_report')
@@ -544,7 +641,8 @@
                      || currentUserPermissions.includes('service_jobs')
                      || currentUserPermissions.includes('service_jobs_report')
                      || currentUserPermissions.includes('checklist_completion_report')
-                     || currentUserPermissions.includes('customer_maintenance_history_report'))"
+                     || currentUserPermissions.includes('customer_maintenance_history_report')
+                     || currentUserPermissions.includes('sales_3d_dashboard'))"
             @mouseenter="toggleSubMenu"
             :class="{ active: selectedParentMenu == 'reports' }"
             class="nav-item"
@@ -552,7 +650,7 @@
             :data-submenu="true"
           >
             <a class="nav-item-hold" href="#">
-              <i class="nav-icon i-Line-Chart"></i>
+              <lucide-icon class="nav-icon" name="trending-up" />
               <span class="nav-text">{{$t('Reports')}}</span>
             </a>
             <div class="triangle"></div>
@@ -579,7 +677,7 @@
         <!-- Visit Online Store (external link) -->
         <li class="nav-item">
           <a class="nav-item-hold" href="/online_store" target="_blank">
-            <i class="nav-icon i-Shop-2"></i>
+            <lucide-icon class="nav-icon" name="store" />
             <span class="item-name">{{ $t('Visit_Online_Store') }}</span>
           </a>
         </li>
@@ -590,7 +688,7 @@
           v-if="currentUserPermissions && currentUserPermissions.includes('Store_settings_view')"
         >
           <router-link tag="a" class="nav-item-hold" to="/app/Store/Settings">
-            <i class="nav-icon i-Gear"></i>
+            <lucide-icon class="nav-icon" name="settings" />
             <span class="item-name">{{ $t('Settings') }}</span>
           </router-link>
         </li>
@@ -601,7 +699,7 @@
           v-if="currentUserPermissions && currentUserPermissions.includes('Orders_view')"
         >
           <router-link tag="a" class="nav-item-hold" to="/app/Store/Orders">
-            <i class="nav-icon i-Receipt"></i>
+            <lucide-icon class="nav-icon" name="receipt" />
             <span class="item-name">{{ $t('Online_Orders') }}</span>
           </router-link>
         </li>
@@ -612,7 +710,7 @@
           v-if="currentUserPermissions && currentUserPermissions.includes('Collections_view')"
         >
           <router-link tag="a" class="nav-item-hold" to="/app/Store/Collections">
-            <i class="nav-icon i-Check"></i>
+            <lucide-icon class="nav-icon" name="check" />
             <span class="item-name">{{ $t('Collections') }}</span>
           </router-link>
         </li>
@@ -623,7 +721,7 @@
           v-if="currentUserPermissions && currentUserPermissions.includes('Banners_view')"
         >
           <router-link tag="a" class="nav-item-hold" to="/app/Store/Banners">
-            <i class="nav-icon i-Wallet"></i>
+            <lucide-icon class="nav-icon" name="wallet" />
             <span class="item-name">{{ $t('Banners') }}</span>
           </router-link>
         </li>
@@ -634,7 +732,7 @@
           v-if="currentUserPermissions && currentUserPermissions.includes('Subscribers_view')"
         >
           <router-link tag="a" class="nav-item-hold" to="/app/Store/Subscribers">
-            <i class="nav-icon i-MaleFemale"></i>
+            <lucide-icon class="nav-icon" name="users" />
             <span class="item-name">{{ $t('Subscribers') }}</span>
           </router-link>
         </li>
@@ -645,9 +743,71 @@
           v-if="currentUserPermissions && currentUserPermissions.includes('Messages_view')"
         >
           <router-link tag="a" class="nav-item-hold" to="/app/Store/Messages">
-            <i class="nav-icon i-Speach-Bubble"></i>
+            <lucide-icon class="nav-icon" name="message-square" />
             <span class="item-name">{{ $t('Messages') }}</span>
           </router-link>
+        </li>
+
+        <!-- Invite Codes -->
+        <li
+          class="nav-item"
+          v-if="currentUserPermissions && currentUserPermissions.includes('Store_settings_view')"
+        >
+          <router-link tag="a" class="nav-item-hold" to="/app/Store/InviteCodes">
+            <lucide-icon class="nav-icon" name="ticket" />
+            <span class="item-name">{{ $t('Invite_Codes') }}</span>
+          </router-link>
+        </li>
+
+        <!-- Pending Customers -->
+        <li
+          class="nav-item"
+          v-if="currentUserPermissions && currentUserPermissions.includes('Store_settings_view')"
+        >
+          <router-link tag="a" class="nav-item-hold" to="/app/Store/PendingCustomers">
+            <lucide-icon class="nav-icon" name="clock" />
+            <span class="item-name">{{ $t('Pending_Customers') }}</span>
+          </router-link>
+        </li>
+
+        <!-- Real Estate (collapsible group) -->
+        <li
+          class="nav-item"
+          v-if="currentUserPermissions && (
+            currentUserPermissions.includes('realestate_properties')
+            || currentUserPermissions.includes('realestate_categories')
+            || currentUserPermissions.includes('realestate_inquiries')
+          )"
+        >
+          <a class="nav-item-hold" href="#" @click.prevent="realEstateOpen = !realEstateOpen"
+             style="display:flex;align-items:center;">
+            <lucide-icon class="nav-icon" name="building" />
+            <span class="item-name">{{ $t('Real_Estate') }}</span>
+            <lucide-icon
+              name="chevron-down"
+              style="margin-left:auto;width:16px;height:16px;transition:transform .2s;"
+              :style="{ transform: realEstateOpen ? 'rotate(180deg)' : 'rotate(0deg)' }" />
+          </a>
+          <ul v-show="realEstateOpen" class="childNav-sub" style="list-style:none;margin:0;padding-left:16px;">
+            <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('realestate_properties')">
+              <router-link tag="a" class="nav-item-hold" to="/app/realestate/properties">
+                <lucide-icon class="nav-icon" name="building" />
+                <span class="item-name">{{ $t('Properties') }}</span>
+              </router-link>
+            </li>
+            <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('realestate_categories')">
+              <router-link tag="a" class="nav-item-hold" to="/app/realestate/categories">
+                <lucide-icon class="nav-icon" name="tag" />
+                <span class="item-name">{{ $t('Property_Categories') }}</span>
+              </router-link>
+            </li>
+            <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('realestate_inquiries')">
+              <router-link tag="a" class="nav-item-hold" to="/app/realestate/inquiries">
+                <lucide-icon class="nav-icon" name="mail" />
+                <span class="item-name">{{ $t('Property_Inquiries') }}</span>
+              </router-link>
+            </li>
+          </ul>
         </li>
       </ul>
 
@@ -662,7 +822,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('products_add')"
           >
             <router-link tag="a" class to="/app/products/store">
-              <i class="nav-icon i-Add-File"></i>
+              <lucide-icon class="nav-icon" name="file-plus" />
               <span class="item-name">{{$t('AddProduct')}}</span>
             </router-link>
           </li>
@@ -671,7 +831,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('products_view')"
           >
             <router-link tag="a" class to="/app/products/list">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{$t('productsList')}}</span>
             </router-link>
           </li>
@@ -681,7 +841,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('product_import')"
           >
             <router-link tag="a" class to="/app/products/import">
-              <i class="nav-icon i-Download"></i>
+              <lucide-icon class="nav-icon" name="download" />
               <span class="item-name">{{ $t('import_products') }}</span>
             </router-link>
           </li>
@@ -691,7 +851,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('product_import')"
           >
             <router-link tag="a" class to="/app/products/import-update">
-              <i class="nav-icon i-Edit"></i>
+              <lucide-icon class="nav-icon" name="pencil" />
               <span class="item-name">Import (Update Only)</span>
             </router-link>
           </li>
@@ -701,7 +861,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('opening_stock_import')"
           >
             <router-link tag="a" class to="/app/products/opening_stock_import">
-              <i class="nav-icon i-Add-File"></i>
+              <lucide-icon class="nav-icon" name="file-plus" />
               <span class="item-name">{{$t('Opening_Stock')}}</span>
             </router-link>
           </li>
@@ -711,7 +871,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('barcode_view')"
           >
             <router-link tag="a" class to="/app/products/barcode">
-              <i class="nav-icon i-Bar-Code"></i>
+              <lucide-icon class="nav-icon" name="barcode" />
               <span class="item-name">{{$t('Printbarcode')}}</span>
             </router-link>
           </li>
@@ -721,7 +881,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('count_stock')"
           >
             <router-link tag="a" class to="/app/products/count_stock">
-              <i class="nav-icon i-Check-2"></i>
+              <lucide-icon class="nav-icon" name="check-check" />
               <span class="item-name">{{$t('CountStock')}}</span>
             </router-link>
           </li>
@@ -730,7 +890,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('category')"
           >
             <router-link tag="a" class to="/app/products/Categories">
-              <i class="nav-icon i-Duplicate-Layer"></i>
+              <lucide-icon class="nav-icon" name="copy" />
               <span class="item-name">{{$t('Categories')}}</span>
             </router-link>
           </li>
@@ -739,7 +899,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('subcategory')"
           >
             <router-link tag="a" class to="/app/products/SubCategories">
-              <i class="nav-icon i-Library"></i>
+              <lucide-icon class="nav-icon" name="library" />
               <span class="item-name">{{$t('SubCategory')}}</span>
             </router-link>
           </li>
@@ -748,7 +908,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('brand')"
           >
             <router-link tag="a" class to="/app/products/Brands">
-              <i class="nav-icon i-Bookmark"></i>
+              <lucide-icon class="nav-icon" name="bookmark" />
               <span class="item-name">{{$t('Brand')}}</span>
             </router-link>
           </li>
@@ -757,8 +917,26 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('unit')"
           >
             <router-link tag="a" class to="/app/products/Units">
-              <i class="nav-icon i-Quotes"></i>
+              <lucide-icon class="nav-icon" name="quote" />
               <span class="item-name">{{$t('Units')}}</span>
+            </router-link>
+          </li>
+          <li
+            class="nav-item"
+            v-if="currentUserPermissions && (currentUserPermissions.includes('view_batches') || currentUserPermissions.includes('batch_view'))"
+          >
+            <router-link tag="a" class to="/app/products/Batches">
+              <lucide-icon class="nav-icon" name="heart-pulse" />
+              <span class="item-name">{{$t('Batches')}}</span>
+            </router-link>
+          </li>
+          <li
+            class="nav-item"
+            v-if="currentUserPermissions && currentUserPermissions.includes('serial_numbers')"
+          >
+            <router-link tag="a" class to="/app/serial_numbers/list">
+              <lucide-icon class="nav-icon" name="scan-barcode" />
+              <span class="item-name">{{$t('Serial_Numbers')}}</span>
             </router-link>
           </li>
         </ul>
@@ -771,43 +949,43 @@
           <!-- NEW FEATURE - SAFE ADDITION: Advanced Accounting under Accounting -->
           <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('accounting_dashboard')">
             <router-link tag="a" class to="/app/accounting-v2/dashboard">
-              <i class="nav-icon i-Line-Chart"></i>
+              <lucide-icon class="nav-icon" name="trending-up" />
               <span class="item-name">{{ $t("dashboard") }}</span>
             </router-link>
           </li>
           <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('chart_of_accounts')">
             <router-link tag="a" class to="/app/accounting-v2/chart-of-accounts">
-              <i class="nav-icon i-Data"></i>
+              <lucide-icon class="nav-icon" name="database" />
               <span class="item-name">{{ $t('Chart_of_Accounts_Title') }}</span>
             </router-link>
           </li>
           <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('journal_entries')">
             <router-link tag="a" class to="/app/accounting-v2/journal-entries">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{ $t('Journal_Entries_Title') }}</span>
             </router-link>
           </li>
           <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('trial_balance')">
             <router-link tag="a" class to="/app/accounting-v2/reports/trial-balance">
-              <i class="nav-icon i-Line-Chart"></i>
+              <lucide-icon class="nav-icon" name="trending-up" />
               <span class="item-name">{{ $t('Trial_Balance_Title') }}</span>
             </router-link>
           </li>
           <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('accounting_profit_loss')">
             <router-link tag="a" class to="/app/accounting-v2/reports/profit-and-loss">
-              <i class="nav-icon i-Money-Bag"></i>
+              <lucide-icon class="nav-icon" name="wallet" />
               <span class="item-name">{{ $t('Profit_Loss_Title') }}</span>
             </router-link>
           </li>
           <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('balance_sheet')">
             <router-link tag="a" class to="/app/accounting-v2/reports/balance-sheet">
-              <i class="nav-icon i-Pie-Chart"></i>
+              <lucide-icon class="nav-icon" name="pie-chart" />
               <span class="item-name">{{ $t('Balance_Sheet_Title') }}</span>
             </router-link>
           </li>
           <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('accounting_tax_report')">
             <router-link tag="a" class to="/app/accounting-v2/reports/tax-report">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{ $t('Tax_Summary_Report') }}</span>
             </router-link>
           </li>
@@ -823,7 +1001,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('adjustment_add')"
           >
             <router-link tag="a" class to="/app/adjustments/store">
-              <i class="nav-icon i-Add-File"></i>
+              <lucide-icon class="nav-icon" name="file-plus" />
               <span class="item-name">{{$t('CreateAdjustment')}}</span>
             </router-link>
           </li>
@@ -832,7 +1010,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('adjustment_view')"
           >
             <router-link tag="a" class to="/app/adjustments/list">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{$t('ListAdjustments')}}</span>
             </router-link>
           </li>
@@ -848,7 +1026,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('transfer_add')"
           >
             <router-link tag="a" class to="/app/transfers/store">
-              <i class="nav-icon i-Add-File"></i>
+              <lucide-icon class="nav-icon" name="file-plus" />
               <span class="item-name">{{$t('CreateTransfer')}}</span>
             </router-link>
           </li>
@@ -857,7 +1035,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('transfer_view')"
           >
             <router-link tag="a" class to="/app/transfers/list">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{$t('ListTransfers')}}</span>
             </router-link>
           </li>
@@ -873,7 +1051,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('damage_view')"
           >
             <router-link tag="a" class to="/app/damages/store">
-              <i class="nav-icon i-Add-File"></i>
+              <lucide-icon class="nav-icon" name="file-plus" />
               <span class="item-name">{{ $t('Create_Damage') }}</span>
             </router-link>
           </li>
@@ -882,7 +1060,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('damage_view')"
           >
             <router-link tag="a" class to="/app/damages/list">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{ $t('Damages') }}</span>
             </router-link>
           </li>
@@ -900,7 +1078,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('account')"
           >
             <router-link tag="a" class to="/app/accounts">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{$t('List_accounts')}}</span>
             </router-link>
           </li>
@@ -910,7 +1088,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('transfer_money')"
           >
             <router-link tag="a" class to="/app/transfer_money">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{$t('Transfers_Money')}}</span>
             </router-link>
           </li>
@@ -920,7 +1098,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('expense_add')"
           >
             <router-link tag="a" class to="/app/expenses/store">
-              <i class="nav-icon i-Add-File"></i>
+              <lucide-icon class="nav-icon" name="file-plus" />
               <span class="item-name">{{$t('Create_Expense')}}</span>
             </router-link>
           </li>
@@ -929,7 +1107,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('expense_view')"
           >
             <router-link tag="a" class to="/app/expenses/list">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{$t('ListExpenses')}}</span>
             </router-link>
           </li>
@@ -939,7 +1117,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('deposit_add')"
           >
             <router-link tag="a" class to="/app/deposits/store">
-              <i class="nav-icon i-Add-File"></i>
+              <lucide-icon class="nav-icon" name="file-plus" />
               <span class="item-name">{{$t('Create_deposit')}}</span>
             </router-link>
           </li>
@@ -948,7 +1126,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('deposit_view')"
           >
             <router-link tag="a" class to="/app/deposits/list">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{$t('List_Deposit')}}</span>
             </router-link>
           </li>
@@ -957,7 +1135,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('expense_view')"
           >
             <router-link tag="a" class to="/app/expenses/category">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{$t('Expense_Category')}}</span>
             </router-link>
           </li>
@@ -967,7 +1145,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('deposit_view')"
           >
             <router-link tag="a" class to="/app/deposits/category">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{$t('Deposit_Category')}}</span>
             </router-link>
           </li>
@@ -986,7 +1164,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Purchases_add')"
           >
             <router-link tag="a" class to="/app/purchases/store">
-              <i class="nav-icon i-Add-File"></i>
+              <lucide-icon class="nav-icon" name="file-plus" />
               <span class="item-name">{{$t('AddPurchase')}}</span>
             </router-link>
           </li>
@@ -995,7 +1173,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Purchases_view')"
           >
             <router-link tag="a" class to="/app/purchases/list">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{$t('ListPurchases')}}</span>
             </router-link>
           </li>
@@ -1005,7 +1183,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Purchases_add')"
           >
             <router-link tag="a" class to="/app/purchases/import_purchases">
-              <i class="nav-icon i-Add-File"></i>
+              <lucide-icon class="nav-icon" name="file-plus" />
               <span class="item-name">{{$t('Import_Purchases')}}</span>
             </router-link>
           </li>
@@ -1019,31 +1197,49 @@
         >
           <li class="nav-item">
             <router-link tag="a" class to="/app/service/jobs">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{$t('Service_Jobs')}}</span>
             </router-link>
           </li>
           <li class="nav-item">
+            <router-link tag="a" class :to="{ path: '/app/service/jobs', query: { status: 'quoted' } }">
+              <lucide-icon class="nav-icon" name="hourglass" />
+              <span class="item-name">{{$t('Awaiting_Approval') || 'Awaiting Approval'}}</span>
+            </router-link>
+          </li>
+          <li class="nav-item">
+            <router-link tag="a" class :to="{ path: '/app/service/jobs', query: { status: 'ready' } }">
+              <lucide-icon class="nav-icon" name="bell" />
+              <span class="item-name">{{$t('Ready_For_Pickup') || 'Ready for Pickup'}}</span>
+            </router-link>
+          </li>
+          <li class="nav-item">
+            <router-link tag="a" class :to="{ path: '/app/service/jobs', query: { payment_status: 'unpaid' } }">
+              <lucide-icon class="nav-icon" name="banknote" />
+              <span class="item-name">{{$t('Awaiting_Payment') || 'Awaiting Payment'}}</span>
+            </router-link>
+          </li>
+          <li class="nav-item">
             <router-link tag="a" class to="/app/service/technicians">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{$t('Service_Technicians')}}</span>
             </router-link>
           </li>
           <li class="nav-item">
             <router-link tag="a" class to="/app/service/checklist-categories">
-              <i class="nav-icon i-Folder"></i>
+              <lucide-icon class="nav-icon" name="folder" />
               <span class="item-name">{{$t('Checklist_Categories')}}</span>
             </router-link>
           </li>
           <li class="nav-item">
             <router-link tag="a" class to="/app/service/checklists">
-              <i class="nav-icon i-Check"></i>
+              <lucide-icon class="nav-icon" name="check" />
               <span class="item-name">{{$t('Checklist_Items')}}</span>
             </router-link>
           </li>
           <li class="nav-item">
             <router-link tag="a" class to="/app/service/history">
-              <i class="nav-icon i-Calendar-4"></i>
+              <lucide-icon class="nav-icon" name="calendar-days" />
               <span class="item-name">{{$t('Maintenance_History')}}</span>
             </router-link>
           </li>
@@ -1056,25 +1252,25 @@
         >
           <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('assets')">
             <router-link tag="a" class to="/app/assets/store">
-              <i class="nav-icon i-Add-File"></i>
+              <lucide-icon class="nav-icon" name="file-plus" />
               <span class="item-name">{{$t('Add_Asset')}}</span>
             </router-link>
           </li>
           <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('assets')">
             <router-link tag="a" class to="/app/assets/list">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{$t('Assets_List')}}</span>
             </router-link>
           </li>
           <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('assets')">
             <router-link tag="a" class to="/app/assets/due">
-              <i class="nav-icon i-Clock"></i>
+              <lucide-icon class="nav-icon" name="clock" />
               <span class="item-name">{{$t('Due_Assets')}}</span>
             </router-link>
           </li>
           <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('assets')">
             <router-link tag="a" class to="/app/assets/category">
-              <i class="nav-icon i-Folder"></i>
+              <lucide-icon class="nav-icon" name="folder" />
               <span class="item-name">{{$t('Asset_Category')}}</span>
             </router-link>
           </li>
@@ -1090,7 +1286,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Sales_add')"
           >
             <router-link tag="a" class to="/app/sales/store">
-              <i class="nav-icon i-Add-File"></i>
+              <lucide-icon class="nav-icon" name="file-plus" />
               <span class="item-name">{{$t('AddSale')}}</span>
             </router-link>
           </li>
@@ -1099,7 +1295,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Sales_add')"
           >
             <router-link tag="a" class to="/app/sales/import_sales">
-              <i class="nav-icon i-Add-File"></i>
+              <lucide-icon class="nav-icon" name="file-plus" />
               <span class="item-name">{{$t('Import_Sales')}}</span>
             </router-link>
           </li>
@@ -1108,7 +1304,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Sales_view')"
           >
             <router-link tag="a" class to="/app/sales/list">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{$t('ListSales')}}</span>
             </router-link>
           </li>
@@ -1117,7 +1313,7 @@
             v-if="planFeature('pos') && currentUserPermissions && currentUserPermissions.includes('Pos_view')"
           >
             <router-link tag="a" class to="/app/pos">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">POS</span>
             </router-link>
           </li>
@@ -1126,7 +1322,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('customer_display_screen_setup')"
           >
             <router-link tag="a" class to="/app/customer-display/setup">
-              <i class="nav-icon i-Bar-Code"></i>
+              <lucide-icon class="nav-icon" name="barcode" />
               <span class="item-name">{{$t('Customer_Screen')}}</span>
             </router-link>
           </li>
@@ -1135,7 +1331,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('shipment')"
           >
             <router-link tag="a" class to="/app/sales/shipment">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{$t('Shipments')}}</span>
             </router-link>
           </li>
@@ -1144,7 +1340,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('real_time_sales_counter')"
           >
             <router-link tag="a" class to="/app/real-time-sales-counter">
-              <i class="nav-icon i-Full-Cart"></i>
+              <lucide-icon class="nav-icon" name="shopping-cart" />
               <span class="item-name">{{ $t("Real_time_Sales_Counter") || "Real-time Sales Counter" }}</span>
             </router-link>
           </li>
@@ -1160,7 +1356,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('bookings')"
           >
             <router-link tag="a" class to="/app/bookings/list">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{ $t('Booking_List') || 'Booking List' }}</span>
             </router-link>
           </li>
@@ -1169,7 +1365,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('bookings')"
           >
             <router-link tag="a" class to="/app/bookings/calendar">
-              <i class="nav-icon i-Calendar-4"></i>
+              <lucide-icon class="nav-icon" name="calendar-days" />
               <span class="item-name">{{ $t('Calendar_View') }}</span>
             </router-link>
           </li>
@@ -1182,31 +1378,31 @@
         >
           <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('commissions_view')">
             <router-link tag="a" class to="/app/commissions/programs">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{ $t('Commission_Programs') }}</span>
             </router-link>
           </li>
           <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('commissions_view')">
             <router-link tag="a" class to="/app/commissions/agents">
-              <i class="nav-icon i-Business-ManWoman"></i>
+              <lucide-icon class="nav-icon" name="users" />
               <span class="item-name">{{ $t('Sales_Agents') }}</span>
             </router-link>
           </li>
           <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('commissions_view')">
             <router-link tag="a" class to="/app/commissions/rules">
-              <i class="nav-icon i-Gear"></i>
+              <lucide-icon class="nav-icon" name="settings" />
               <span class="item-name">{{ $t('Commission_Rules') }}</span>
             </router-link>
           </li>
           <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('commissions_view')">
             <router-link tag="a" class to="/app/commissions/receipts">
-              <i class="nav-icon i-Receipt"></i>
+              <lucide-icon class="nav-icon" name="receipt" />
               <span class="item-name">{{ $t('Commission_Receipts') }}</span>
             </router-link>
           </li>
           <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('commissions_view')">
             <router-link tag="a" class to="/app/commissions/report">
-              <i class="nav-icon i-Line-Chart"></i>
+              <lucide-icon class="nav-icon" name="trending-up" />
               <span class="item-name">{{ $t('Commission_Report') }}</span>
             </router-link>
           </li>
@@ -1222,7 +1418,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Quotations_add')"
           >
             <router-link tag="a" class to="/app/quotations/store">
-              <i class="nav-icon i-Add-File"></i>
+              <lucide-icon class="nav-icon" name="file-plus" />
               <span class="item-name">{{$t('AddQuote')}}</span>
             </router-link>
           </li>
@@ -1231,7 +1427,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Quotations_view')"
           >
             <router-link tag="a" class to="/app/quotations/list">
-              <i class="nav-icon i-Files"></i>
+              <lucide-icon class="nav-icon" name="files" />
               <span class="item-name">{{$t('ListQuotations')}}</span>
             </router-link>
           </li>
@@ -1249,7 +1445,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('company')"
           >
             <router-link tag="a" class to="/app/hrm/company">
-              <i class="nav-icon i-Management"></i>
+              <lucide-icon class="nav-icon" name="briefcase-business" />
               <span class="item-name">{{$t('Company')}}</span>
             </router-link>
           </li>
@@ -1258,7 +1454,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('department')"
           >
             <router-link tag="a" class to="/app/hrm/departments">
-              <i class="nav-icon i-Shop"></i>
+              <lucide-icon class="nav-icon" name="store" />
               <span class="item-name">{{$t('Departments')}}</span>
             </router-link>
           </li>
@@ -1267,7 +1463,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('designation')"
           >
             <router-link tag="a" class to="/app/hrm/designations">
-              <i class="nav-icon i-Shutter"></i>
+              <lucide-icon class="nav-icon" name="camera" />
               <span class="item-name">{{$t('Designations')}}</span>
             </router-link>
           </li>
@@ -1276,7 +1472,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('office_shift')"
           >
             <router-link tag="a" class to="/app/hrm/office_Shift">
-              <i class="nav-icon i-Clock"></i>
+              <lucide-icon class="nav-icon" name="clock" />
               <span class="item-name">{{$t('Office_Shift')}}</span>
             </router-link>
           </li>
@@ -1285,7 +1481,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('view_employee')"
           >
             <router-link tag="a" class to="/app/hrm/employees">
-              <i class="nav-icon i-Engineering"></i>
+              <lucide-icon class="nav-icon" name="wrench" />
               <span class="item-name">{{$t('Employees')}}</span>
             </router-link>
           </li>
@@ -1294,7 +1490,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('attendance')"
           >
             <router-link tag="a" class to="/app/hrm/attendance">
-              <i class="nav-icon i-Clock"></i>
+              <lucide-icon class="nav-icon" name="clock" />
               <span class="item-name">{{$t('Attendance')}}</span>
             </router-link>
           </li>
@@ -1306,22 +1502,22 @@
           >
 
             <a href="#">
-              <i class="nav-icon i-Calendar"></i>
+              <lucide-icon class="nav-icon" name="calendar" />
               <span class="item-name">{{$t('Leave_request')}}</span>
-              <i class="dd-arrow i-Arrow-Down"></i>
+              <lucide-icon class="dd-arrow" name="chevron-down" />
             </a>
             <ul class="submenu">
               <li
               >
                 <router-link tag="a" class to="/app/hrm/leaves/list">
-                  <i class="nav-icon i-ID-Card"></i>
+                  <lucide-icon class="nav-icon" name="id-card" />
                   <span class="item-name">{{$t('Leave_request')}}</span>
                 </router-link>
               </li>
               <li
               >
                 <router-link tag="a" class to="/app/hrm/leaves/type">
-                  <i class="nav-icon i-ID-Card"></i>
+                  <lucide-icon class="nav-icon" name="id-card" />
                   <span class="item-name">{{$t('Leave_type')}}</span>
                 </router-link>
               </li>
@@ -1334,7 +1530,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('holiday')"
           >
             <router-link tag="a" class to="/app/hrm/holidays">
-              <i class="nav-icon i-Christmas-Bell"></i>
+              <lucide-icon class="nav-icon" name="bell-ring" />
               <span class="item-name">{{$t('Holidays')}}</span>
             </router-link>
           </li>
@@ -1344,11 +1540,182 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('payroll')"
           >
             <router-link tag="a" class to="/app/hrm/payrolls">
-              <i class="nav-icon i-Money-2"></i>
+              <lucide-icon class="nav-icon" name="banknote" />
               <span class="item-name">{{$t('Payroll')}}</span>
             </router-link>
           </li>
 
+        </ul>
+
+      <!-- recruit -->
+        <ul
+          class="childNav d-none"
+          data-parent="recruit"
+          :class="{ 'd-block': selectedParentMenu == 'recruit' }"
+        >
+          <li
+            class="nav-item"
+            v-if="currentUserPermissions && currentUserPermissions.includes('recruit_job')"
+          >
+            <router-link tag="a" class to="/app/recruit/dashboard">
+              <lucide-icon class="nav-icon" name="layout-dashboard" />
+              <span class="item-name">{{$t('Dashboard')}}</span>
+            </router-link>
+          </li>
+          <li
+            class="nav-item"
+            v-if="currentUserPermissions && currentUserPermissions.includes('recruit_job')"
+          >
+            <router-link tag="a" class to="/app/recruit/jobs">
+              <lucide-icon class="nav-icon" name="briefcase-business" />
+              <span class="item-name">{{$t('Jobs')}}</span>
+            </router-link>
+          </li>
+          <li
+            class="nav-item"
+            v-if="currentUserPermissions && currentUserPermissions.includes('recruit_candidate')"
+          >
+            <router-link tag="a" class to="/app/recruit/candidates">
+              <lucide-icon class="nav-icon" name="user" />
+              <span class="item-name">{{$t('Candidates')}}</span>
+            </router-link>
+          </li>
+          <li
+            class="nav-item"
+            v-if="currentUserPermissions && currentUserPermissions.includes('recruit_application')"
+          >
+            <router-link tag="a" class to="/app/recruit/applications">
+              <lucide-icon class="nav-icon" name="file-text" />
+              <span class="item-name">{{$t('Applications')}}</span>
+            </router-link>
+          </li>
+          <li
+            class="nav-item"
+            v-if="currentUserPermissions && currentUserPermissions.includes('recruit_interview')"
+          >
+            <router-link tag="a" class to="/app/recruit/interviews">
+              <lucide-icon class="nav-icon" name="calendar" />
+              <span class="item-name">{{$t('Interviews')}}</span>
+            </router-link>
+          </li>
+          <li
+            class="nav-item"
+            v-if="currentUserPermissions && currentUserPermissions.includes('recruit_category')"
+          >
+            <router-link tag="a" class to="/app/recruit/categories">
+              <lucide-icon class="nav-icon" name="list" />
+              <span class="item-name">{{$t('Job_Categories')}}</span>
+            </router-link>
+          </li>
+          <li
+            class="nav-item"
+            v-if="currentUserPermissions && currentUserPermissions.includes('recruit_job')"
+          >
+            <router-link tag="a" class to="/app/recruit/reports">
+              <lucide-icon class="nav-icon" name="bar-chart-3" />
+              <span class="item-name">{{$t('Reports')}}</span>
+            </router-link>
+          </li>
+        </ul>
+
+      <!-- meeting -->
+        <ul
+          class="childNav d-none"
+          data-parent="meeting"
+          :class="{ 'd-block': selectedParentMenu == 'meeting' }"
+        >
+          <li
+            class="nav-item"
+            v-if="currentUserPermissions && currentUserPermissions.includes('meeting')"
+          >
+            <router-link tag="a" class to="/app/meeting/dashboard">
+              <lucide-icon class="nav-icon" name="layout-dashboard" />
+              <span class="item-name">{{$t('Dashboard')}}</span>
+            </router-link>
+          </li>
+          <li
+            class="nav-item"
+            v-if="currentUserPermissions && currentUserPermissions.includes('meeting')"
+          >
+            <router-link tag="a" class to="/app/meeting/meetings">
+              <lucide-icon class="nav-icon" name="calendar-check" />
+              <span class="item-name">{{$t('Meetings')}}</span>
+            </router-link>
+          </li>
+          <li
+            class="nav-item"
+            v-if="currentUserPermissions && currentUserPermissions.includes('meeting')"
+          >
+            <router-link tag="a" class to="/app/meeting/calendar">
+              <lucide-icon class="nav-icon" name="calendar" />
+              <span class="item-name">{{$t('Calendar')}}</span>
+            </router-link>
+          </li>
+          <li
+            class="nav-item"
+            v-if="currentUserPermissions && currentUserPermissions.includes('meeting_report')"
+          >
+            <router-link tag="a" class to="/app/meeting/reports">
+              <lucide-icon class="nav-icon" name="bar-chart-3" />
+              <span class="item-name">{{$t('Reports')}}</span>
+            </router-link>
+          </li>
+        </ul>
+
+      <!-- marketing -->
+        <ul
+          class="childNav d-none"
+          data-parent="marketing"
+          :class="{ 'd-block': selectedParentMenu == 'marketing' }"
+        >
+          <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('marketing_dashboard')">
+            <router-link tag="a" class to="/app/marketing/dashboard">
+              <lucide-icon class="nav-icon" name="layout-dashboard" />
+              <span class="item-name">{{$t('Dashboard')}}</span>
+            </router-link>
+          </li>
+          <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('marketing_campaigns')">
+            <router-link tag="a" class to="/app/marketing/campaigns">
+              <lucide-icon class="nav-icon" name="megaphone" />
+              <span class="item-name">{{$t('Campaigns')}}</span>
+            </router-link>
+          </li>
+          <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('marketing_segments')">
+            <router-link tag="a" class to="/app/marketing/segments">
+              <lucide-icon class="nav-icon" name="users" />
+              <span class="item-name">{{$t('Customer_Segments')}}</span>
+            </router-link>
+          </li>
+          <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('marketing_templates')">
+            <router-link tag="a" class to="/app/marketing/templates/sms">
+              <lucide-icon class="nav-icon" name="message-square" />
+              <span class="item-name">{{$t('sms_templates')}}</span>
+            </router-link>
+          </li>
+          <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('marketing_templates')">
+            <router-link tag="a" class to="/app/marketing/templates/whatsapp">
+              <lucide-icon class="nav-icon" name="message-circle" />
+              <span class="item-name">{{$t('WhatsApp_Templates')}}</span>
+            </router-link>
+          </li>
+          <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('marketing_templates')">
+            <router-link tag="a" class to="/app/marketing/templates/email">
+              <lucide-icon class="nav-icon" name="mail" />
+              <span class="item-name">{{$t('email_templates')}}</span>
+            </router-link>
+          </li>
+          <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('marketing_reports')">
+            <router-link tag="a" class to="/app/marketing/reports">
+              <lucide-icon class="nav-icon" name="bar-chart-3" />
+              <span class="item-name">{{$t('Reports')}}</span>
+            </router-link>
+          </li>
+          <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('marketing_settings')">
+            <router-link tag="a" class to="/app/marketing/settings">
+              <lucide-icon class="nav-icon" name="settings" />
+              <span class="item-name">{{$t('Marketing_Settings')}}</span>
+            </router-link>
+          </li>
         </ul>
 
 
@@ -1363,7 +1730,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Customers_view')"
           >
             <router-link tag="a" class to="/app/People/Customers">
-              <i class="nav-icon i-Administrator"></i>
+              <lucide-icon class="nav-icon" name="shield-check" />
               <span class="item-name">{{$t('Customers')}}</span>
             </router-link>
           </li>
@@ -1373,7 +1740,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Customers_add')"
           >
             <router-link tag="a" class to="/app/People/Customers/create">
-              <i class="nav-icon i-Add"></i>
+              <lucide-icon class="nav-icon" name="plus" />
               <span class="item-name">{{$t('Add')}} {{$t('Customer')}}</span>
             </router-link>
           </li>
@@ -1383,7 +1750,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('customers_import')"
           >
             <router-link tag="a" class to="/app/People/Customers_import">
-              <i class="nav-icon i-Download"></i>
+              <lucide-icon class="nav-icon" name="download" />
               <span class="item-name">{{$t('Import_Customers')}}</span>
             </router-link>
           </li>
@@ -1393,7 +1760,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Customers_view')"
           >
             <router-link tag="a" class to="/app/People/Customers_without_ecommerce">
-              <i class="nav-icon i-Administrator"></i>
+              <lucide-icon class="nav-icon" name="shield-check" />
               <span class="item-name">{{$t('Customers_without_Login')}}</span>
             </router-link>
           </li>
@@ -1403,7 +1770,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Customers_view')"
           >
             <router-link tag="a" class to="/app/People/Customers_ecommerce">
-              <i class="nav-icon i-Administrator"></i>
+              <lucide-icon class="nav-icon" name="shield-check" />
               <span class="item-name">{{$t('Customers_with_Login')}}</span>
             </router-link>
           </li>
@@ -1413,7 +1780,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Customers_view')"
           >
             <a href="/portal" target="_blank" rel="noopener" class="nav-link">
-              <i class="nav-icon i-Window"></i>
+              <lucide-icon class="nav-icon" name="app-window" />
               <span class="item-name">{{$t('Client_Portal')}}</span>
             </a>
           </li>
@@ -1423,7 +1790,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Suppliers_view')"
           >
             <router-link tag="a" class to="/app/People/Suppliers">
-              <i class="nav-icon i-Administrator"></i>
+              <lucide-icon class="nav-icon" name="shield-check" />
               <span class="item-name">{{$t('Suppliers')}}</span>
             </router-link>
           </li>
@@ -1433,7 +1800,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Suppliers_add')"
           >
             <router-link tag="a" class to="/app/People/Suppliers/create">
-              <i class="nav-icon i-Add"></i>
+              <lucide-icon class="nav-icon" name="plus" />
               <span class="item-name">{{$t('Add')}} {{$t('Supplier')}}</span>
             </router-link>
           </li>
@@ -1443,7 +1810,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Suppliers_import')"
           >
             <router-link tag="a" class to="/app/People/Suppliers_import">
-              <i class="nav-icon i-Download"></i>
+              <lucide-icon class="nav-icon" name="download" />
               <span class="item-name">{{$t('Import_Suppliers')}}</span>
             </router-link>
           </li>
@@ -1460,7 +1827,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('users_view')"
           >
             <router-link tag="a" class to="/app/User_Management/Users">
-              <i class="nav-icon i-Administrator"></i>
+              <lucide-icon class="nav-icon" name="shield-check" />
               <span class="item-name">{{$t('Users')}}</span>
             </router-link>
           </li>
@@ -1470,7 +1837,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('permissions_view')"
           >
             <router-link tag="a" class to="/app/User_Management/permissions">
-              <i class="nav-icon i-Key"></i>
+              <lucide-icon class="nav-icon" name="key" />
               <span class="item-name">{{$t('GroupPermissions')}}</span>
             </router-link>
           </li>
@@ -1487,17 +1854,27 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('setting_system')"
           >
             <router-link tag="a" class to="/app/settings/System_settings">
-              <i class="nav-icon i-Gear"></i>
+              <lucide-icon class="nav-icon" name="settings" />
               <span class="item-name">{{$t('SystemSettings')}}</span>
             </router-link>
           </li>
 
           <li
             class="nav-item"
-            v-if="currentUserPermissions && currentUserPermissions.includes('quickbooks_settings')"
+            v-if="planFeature('zatca') && currentUserPermissions && currentUserPermissions.includes('zatca_settings')"
+          >
+            <router-link tag="a" class to="/app/settings/zatca_settings">
+              <lucide-icon class="nav-icon" name="qr-code" />
+              <span class="item-name">ZATCA E-Invoicing</span>
+            </router-link>
+          </li>
+
+          <li
+            class="nav-item"
+            v-if="planFeature('quickbooks') && currentUserPermissions && currentUserPermissions.includes('quickbooks_settings')"
           >
             <router-link tag="a" class to="/app/settings/quickbooks_sync">
-              <i class="nav-icon i-Money-2"></i>
+              <lucide-icon class="nav-icon" name="banknote" />
               <span class="item-name">{{$t('Quickbooks_Sync')}}</span>
             </router-link>
           </li>
@@ -1507,7 +1884,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('appearance_settings')"
           >
             <router-link tag="a" class to="/app/settings/appearance_settings">
-              <i class="nav-icon i-Data-Settings"></i>
+              <lucide-icon class="nav-icon" name="database-zap" />
               <span class="item-name">{{$t('Dynamic_Appearance')}} </span>
             </router-link>
           </li>
@@ -1517,7 +1894,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('translations_settings')"
           >
             <router-link tag="a" class to="/app/settings/translations_settings">
-              <i class="nav-icon i-Data-Settings"></i>
+              <lucide-icon class="nav-icon" name="database-zap" />
               <span class="item-name">{{$t('Languages')}} </span>
             </router-link>
           </li>
@@ -1527,7 +1904,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('payment_methods')"
           >
             <router-link tag="a" class to="/app/settings/payment_methods">
-              <i class="nav-icon i-Money-2"></i>
+              <lucide-icon class="nav-icon" name="banknote" />
               <span class="item-name">{{$t('Payment_Methods')}}</span>
             </router-link>
           </li>
@@ -1537,7 +1914,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('sms_settings')"
           >
             <router-link tag="a" class to="/app/settings/sms_settings">
-              <i class="nav-icon i-Speach-Bubble"></i>
+              <lucide-icon class="nav-icon" name="message-square" />
               <span class="item-name">{{$t('sms_settings')}}</span>
             </router-link>
           </li>
@@ -1547,7 +1924,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('notification_template')"
           >
             <router-link tag="a" class to="/app/settings/sms_templates">
-              <i class="nav-icon i-Speach-Bubble"></i>
+              <lucide-icon class="nav-icon" name="message-square" />
               <span class="item-name">{{$t('sms_templates')}}</span>
             </router-link>
           </li>
@@ -1557,7 +1934,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('mail_settings')"
           >
             <router-link tag="a" class to="/app/settings/mail_settings">
-              <i class="nav-icon i-Email"></i>
+              <lucide-icon class="nav-icon" name="mail" />
               <span class="item-name">{{$t('mail_settings')}}</span>
             </router-link>
           </li>
@@ -1567,7 +1944,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('notification_template')"
           >
             <router-link tag="a" class to="/app/settings/email_templates">
-              <i class="nav-icon i-Email"></i>
+              <lucide-icon class="nav-icon" name="mail" />
               <span class="item-name">{{$t('email_templates')}}</span>
             </router-link>
           </li>
@@ -1578,7 +1955,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('pos_settings')"
           >
             <router-link tag="a" class to="/app/settings/pos_settings">
-              <i class="nav-icon i-Data-Settings"></i>
+              <lucide-icon class="nav-icon" name="database-zap" />
               <span class="item-name">{{$t('Pos_Settings')}}</span>
             </router-link>
           </li>
@@ -1589,27 +1966,18 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('pos_settings')"
           >
             <router-link tag="a" class to="/app/settings/pos_receipt">
-              <i class="nav-icon i-Cash-Register"></i>
+              <lucide-icon class="nav-icon" name="calculator" />
               <span class="item-name">{{$t('POS_Receipt')}}</span>
             </router-link>
           </li>
 
-          <li
-            class="nav-item"
-            v-if="currentUserPermissions && currentUserPermissions.includes('module_settings')"
-          >
-            <router-link tag="a" class to="/app/settings/module_settings">
-              <i class="nav-icon i-Data-Settings"></i>
-              <span class="item-name">{{$t('module_settings')}}</span>
-            </router-link>
-          </li>
-
+         
            <li
             class="nav-item"
             v-if="currentUserPermissions && currentUserPermissions.includes('payment_gateway')"
           >
             <router-link tag="a" class to="/app/settings/payment_gateway">
-              <i class="nav-icon i-Money-2"></i>
+              <lucide-icon class="nav-icon" name="banknote" />
               <span class="item-name">{{$t('Payment_Gateway')}}</span>
             </router-link>
           </li>
@@ -1621,7 +1989,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('warehouse')"
           >
             <router-link tag="a" class to="/app/settings/Warehouses">
-              <i class="nav-icon i-Clothing-Store"></i>
+              <lucide-icon class="nav-icon" name="store" />
               <span class="item-name">{{$t('Warehouses')}}</span>
             </router-link>
           </li>
@@ -1631,7 +1999,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('warehouse_locations')"
           >
             <router-link tag="a" class to="/app/settings/Warehouse_Locations">
-              <i class="nav-icon i-Map-Marker"></i>
+              <lucide-icon class="nav-icon" name="map-pin" />
               <span class="item-name">{{$t('Warehouse_Locations')}}</span>
             </router-link>
           </li>
@@ -1640,7 +2008,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('currency')"
           >
             <router-link tag="a" class to="/app/settings/Currencies">
-              <i class="nav-icon i-Dollar-Sign"></i>
+              <lucide-icon class="nav-icon" name="dollar-sign" />
               <span class="item-name">{{$t('Currencies')}}</span>
             </router-link>
           </li>
@@ -1650,7 +2018,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('backup')"
           >
             <router-link tag="a" class to="/app/settings/Backup">
-              <i class="nav-icon i-Data-Backup"></i>
+              <lucide-icon class="nav-icon" name="database-backup" />
               <span class="item-name">{{$t('Backup')}}</span>
             </router-link>
           </li>
@@ -1660,8 +2028,18 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('system_health_view')"
           >
             <router-link tag="a" class to="/app/settings/system_health">
-              <i class="nav-icon i-Monitor-Analytics"></i>
+              <lucide-icon class="nav-icon" name="monitor-up" />
               <span class="item-name">{{$t('System_Health')}}</span>
+            </router-link>
+          </li>
+
+          <li
+            class="nav-item"
+            v-if="planFeature('webhooks') && currentUserPermissions && currentUserPermissions.includes('webhooks_view')"
+          >
+            <router-link tag="a" class to="/app/settings/webhooks">
+              <lucide-icon class="nav-icon" name="cloud" />
+              <span class="item-name">{{$t('Webhooks')}}</span>
             </router-link>
           </li>
 
@@ -1670,7 +2048,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('login_device_management')"
           >
             <router-link tag="a" class to="/app/settings/login_devices">
-              <i class="nav-icon i-Lock-2"></i>
+              <lucide-icon class="nav-icon" name="lock" />
               <span class="item-name">{{$t('Login_Device_Management')}}</span>
             </router-link>
           </li>
@@ -1685,19 +2063,19 @@
         >
           <li class="nav-item">
             <router-link tag="a" class="nav-item-hold" to="/app/billing/current-plan">
-              <i class="nav-icon i-ID-Card"></i>
+              <lucide-icon class="nav-icon" name="id-card" />
               <span class="item-name">{{ $t('Current_Plan') || 'Current Plan' }}</span>
             </router-link>
           </li>
           <li class="nav-item">
             <router-link tag="a" class="nav-item-hold" to="/app/billing/change-plan">
-              <i class="nav-icon i-Arrow-Up"></i>
+              <lucide-icon class="nav-icon" name="arrow-up-circle" />
               <span class="item-name">{{ $t('Change_Plan') || 'Change Plan' }}</span>
             </router-link>
           </li>
           <li class="nav-item">
             <router-link tag="a" class="nav-item-hold" to="/app/billing/history">
-              <i class="nav-icon i-Clock"></i>
+              <lucide-icon class="nav-icon" name="history" />
               <span class="item-name">{{ $t('Billing_History') || 'Billing History' }}</span>
             </router-link>
           </li>
@@ -1709,8 +2087,18 @@
           :class="{ 'd-block': selectedParentMenu == 'reports' }"
         >
           <li
+            v-if="currentUserPermissions && currentUserPermissions.includes('sales_3d_dashboard')"
+            class="nav-item"
+          >
+            <router-link tag="a" class to="/app/reports/sales-3d-dashboard">
+              <lucide-icon class="nav-icon" name="atom" />
+              <span class="item-name">{{$t('sales_3d_dashboard')}}</span>
+            </router-link>
+          </li>
+
+          <li
             v-if="currentUserPermissions &&
-             (currentUserPermissions.includes('Reports_payments_Purchases') 
+             (currentUserPermissions.includes('Reports_payments_Purchases')
            || currentUserPermissions.includes('Reports_payments_Sales')
            || currentUserPermissions.includes('Reports_payments_Sale_Returns')
            || currentUserPermissions.includes('Reports_payments_purchase_Return'))"
@@ -1718,16 +2106,16 @@
             class="nav-item dropdown-sidemenu"
           >
             <a href="#">
-              <i class="nav-icon i-Credit-Card"></i>
+              <lucide-icon class="nav-icon" name="credit-card" />
               <span class="item-name">{{$t('Payments')}}</span>
-              <i class="dd-arrow i-Arrow-Down"></i>
+              <lucide-icon class="dd-arrow" name="chevron-down" />
             </a>
             <ul class="submenu">
               <li
                 v-if="currentUserPermissions && currentUserPermissions.includes('Reports_payments_Purchases')"
               >
                 <router-link tag="a" class to="/app/reports/payments_purchase">
-                  <i class="nav-icon i-ID-Card"></i>
+                  <lucide-icon class="nav-icon" name="id-card" />
                   <span class="item-name">{{$t('Purchases')}}</span>
                 </router-link>
               </li>
@@ -1735,7 +2123,7 @@
                 v-if="currentUserPermissions && currentUserPermissions.includes('Reports_payments_Sales')"
               >
                 <router-link tag="a" class to="/app/reports/payments_sale">
-                  <i class="nav-icon i-ID-Card"></i>
+                  <lucide-icon class="nav-icon" name="id-card" />
                   <span class="item-name">{{$t('Sales')}}</span>
                 </router-link>
               </li>
@@ -1743,7 +2131,7 @@
                 v-if="currentUserPermissions && currentUserPermissions.includes('Reports_payments_Sale_Returns')"
               >
                 <router-link tag="a" class to="/app/reports/payments_sales_returns">
-                  <i class="nav-icon i-ID-Card"></i>
+                  <lucide-icon class="nav-icon" name="id-card" />
                   <span class="item-name">{{$t('SalesReturn')}}</span>
                 </router-link>
               </li>
@@ -1751,7 +2139,7 @@
                 v-if="currentUserPermissions && currentUserPermissions.includes('Reports_payments_purchase_Return')"
               >
                 <router-link tag="a" class to="/app/reports/payments_purchases_returns">
-                  <i class="nav-icon i-ID-Card"></i>
+                  <lucide-icon class="nav-icon" name="id-card" />
                   <span class="item-name">{{$t('PurchasesReturn')}}</span>
                 </router-link>
               </li>
@@ -1763,7 +2151,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('report_transactions')"
           >
             <router-link tag="a" class to="/app/reports/report_transactions">
-              <i class="nav-icon i-Dollar"></i>
+              <lucide-icon class="nav-icon" name="dollar-sign" />
               <span class="item-name">{{$t('Report_Transactions')}}</span>
             </router-link>
           </li>
@@ -1773,7 +2161,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('cash_flow_report')"
           >
             <router-link tag="a" class to="/app/reports/cash_flow_report">
-              <i class="nav-icon i-Line-Chart"></i>
+              <lucide-icon class="nav-icon" name="trending-up" />
               <span class="item-name">{{$t('Cash_Flow_Report')}}</span>
             </router-link>
           </li>
@@ -1783,7 +2171,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('seller_report')"
           >
             <router-link tag="a" class to="/app/reports/seller_report">
-              <i class="nav-icon i-User"></i>
+              <lucide-icon class="nav-icon" name="user" />
               <span class="item-name">{{$t('Seller_report')}}</span>
             </router-link>
           </li>
@@ -1793,7 +2181,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('report_attendance_summary')"
           >
             <router-link tag="a" class :to="{ name: 'attendance_report' }">
-              <i class="nav-icon i-Clock"></i>
+              <lucide-icon class="nav-icon" name="clock" />
               <span class="item-name">{{$t('attendance_summary')}}</span>
             </router-link>
           </li>
@@ -1803,7 +2191,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Reports_profit')"
           >
             <router-link tag="a" class to="/app/reports/profit_and_loss">
-              <i class="nav-icon i-Money-Bag"></i>
+              <lucide-icon class="nav-icon" name="wallet" />
               <span class="item-name">{{$t('ProfitandLoss')}}</span>
             </router-link>
           </li>
@@ -1813,7 +2201,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('analytics_report')"
           >
             <router-link tag="a" class to="/app/reports/analytics_report">
-              <i class="nav-icon i-Bar-Chart"></i>
+              <lucide-icon class="nav-icon" name="bar-chart" />
               <span class="item-name">{{$t('Analytics_Report')}}</span>
             </router-link>
           </li>
@@ -1823,7 +2211,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Stock_Inventory_Valuation')"
           >
             <router-link tag="a" class to="/app/reports/stock_inventory_valuation">
-              <i class="nav-icon i-Line-Chart"></i>
+              <lucide-icon class="nav-icon" name="trending-up" />
               <span class="item-name">{{$t('Stock_Inventory_Valuation')}}</span>
             </router-link>
           </li>
@@ -1833,7 +2221,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('cash_register_report')"
           >
             <router-link tag="a" class :to="{ name: 'cash_register_report' }">
-              <i class="nav-icon i-Money-2"></i>
+              <lucide-icon class="nav-icon" name="banknote" />
               <span class="item-name">{{$t('Cash_Register_Report')}}</span>
             </router-link>
           </li>
@@ -1842,7 +2230,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('report_warranty')"
           >
             <router-link tag="a" class :to="{ name: 'warranty_guarantee_report' }">
-              <i class="nav-icon i-Shield"></i>
+              <lucide-icon class="nav-icon" name="shield" />
               <span class="item-name">{{ $t('Warranty_Guarantee_Report') }}</span>
             </router-link>
           </li>
@@ -1852,7 +2240,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('inventory_valuation')"
           >
             <router-link tag="a" class to="/app/reports/inventory_valuation_summary">
-              <i class="nav-icon i-Pie-Chart"></i>
+              <lucide-icon class="nav-icon" name="pie-chart" />
               <span class="item-name">{{$t('Inventory_Valuation')}}</span>
             </router-link>
           </li>
@@ -1862,7 +2250,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('expenses_report')"
           >
             <router-link tag="a" class to="/app/reports/expenses_report">
-              <i class="nav-icon i-Receipt-3"></i>
+              <lucide-icon class="nav-icon" name="receipt-text" />
               <span class="item-name">{{$t('Expense_Report')}}</span>
             </router-link>
           </li>
@@ -1872,7 +2260,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('deposits_report')"
           >
             <router-link tag="a" class to="/app/reports/deposits_report">
-              <i class="nav-icon i-Safe-Box"></i>
+              <lucide-icon class="nav-icon" name="shield" />
               <span class="item-name">{{$t('Deposits_Report')}}</span>
             </router-link>
           </li>
@@ -1882,7 +2270,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Reports_quantity_alerts')"
           >
             <router-link tag="a" class to="/app/reports/quantity_alerts">
-              <i class="nav-icon i-Alarm"></i>
+              <lucide-icon class="nav-icon" name="alarm-clock" />
               <span class="item-name">{{$t('ProductQuantityAlerts')}}</span>
             </router-link>
           </li>
@@ -1891,7 +2279,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Warehouse_report')"
           >
             <router-link tag="a" class to="/app/reports/warehouse_report">
-              <i class="nav-icon i-Warehouse"></i>
+              <lucide-icon class="nav-icon" name="warehouse" />
               <span class="item-name">{{$t('Warehouse_report')}}</span>
             </router-link>
           </li>
@@ -1901,7 +2289,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('internal_location_report')"
           >
             <router-link tag="a" class to="/app/reports/internal_location_report">
-              <i class="nav-icon i-Map-Marker"></i>
+              <lucide-icon class="nav-icon" name="map-pin" />
               <span class="item-name">{{$t('Internal_Location_Report')}}</span>
             </router-link>
           </li>
@@ -1910,8 +2298,32 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('stock_report')"
           >
             <router-link tag="a" class to="/app/reports/stock_report">
-              <i class="nav-icon i-Line-Chart"></i>
+              <lucide-icon class="nav-icon" name="trending-up" />
               <span class="item-name">{{$t('stock_report')}}</span>
+            </router-link>
+          </li>
+          <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('serial_numbers_report')">
+            <router-link tag="a" class to="/app/reports/serial_available_report">
+              <lucide-icon class="nav-icon" name="scan-barcode" />
+              <span class="item-name">{{$t('Available_Serial_Numbers') || 'Available Serials'}}</span>
+            </router-link>
+          </li>
+          <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('serial_numbers_report')">
+            <router-link tag="a" class to="/app/reports/serial_sold_report">
+              <lucide-icon class="nav-icon" name="scan-barcode" />
+              <span class="item-name">{{$t('Sold_Serial_Numbers') || 'Sold Serials'}}</span>
+            </router-link>
+          </li>
+          <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('serial_numbers_report')">
+            <router-link tag="a" class to="/app/reports/serial_movement_report">
+              <lucide-icon class="nav-icon" name="history" />
+              <span class="item-name">{{$t('Serial_Movement_Log') || 'Serial Movements'}}</span>
+            </router-link>
+          </li>
+          <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('serial_numbers_report')">
+            <router-link tag="a" class to="/app/reports/serial_inventory_report">
+              <lucide-icon class="nav-icon" name="layers" />
+              <span class="item-name">{{$t('Product_Serial_Inventory') || 'Serial Inventory'}}</span>
             </router-link>
           </li>
           <li
@@ -1919,7 +2331,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('negative_stock_report')"
           >
             <router-link tag="a" class to="/app/reports/negative_stock_report">
-              <i class="nav-icon i-Line-Chart"></i>
+              <lucide-icon class="nav-icon" name="trending-up" />
               <span class="item-name">{{$t('Negative_Stock_Report')}}</span>
             </router-link>
           </li>
@@ -1929,22 +2341,36 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('product_report')"
           >
             <router-link tag="a" class to="/app/reports/product_report">
-              <i class="nav-icon i-Bar-Code"></i>
+              <lucide-icon class="nav-icon" name="barcode" />
               <span class="item-name">{{$t('product_report')}}</span>
             </router-link>
           </li>
 
           <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('zeroSalesProducts')">
             <router-link tag="a" class :to="{ name: 'zero_sales_products_report' }">
-              <i class="nav-icon i-Remove-Bag"></i>
+              <lucide-icon class="nav-icon" name="shopping-bag" />
               <span class="item-name">{{$t('Zero_Sales_Products_Report')}}</span>
             </router-link>
           </li>
 
           <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('Dead_Stock_Report')">
             <router-link tag="a" class :to="{ name: 'dead_stock_report' }">
-              <i class="nav-icon i-Remove-Bag"></i>
+              <lucide-icon class="nav-icon" name="shopping-bag" />
               <span class="item-name">{{$t('Dead_Stock_Report')}}</span>
+            </router-link>
+          </li>
+
+          <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('expiry_report')">
+            <router-link tag="a" class :to="{ name: 'expiry_report' }">
+              <lucide-icon class="nav-icon" name="timer" />
+              <span class="item-name">{{$t('Expiry_Report')}}</span>
+            </router-link>
+          </li>
+
+          <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('Batch_Register_Report')">
+            <router-link tag="a" class :to="{ name: 'batch_register_report' }">
+              <lucide-icon class="nav-icon" name="package" />
+              <span class="item-name">{{ $t('Batch_Register_Report') || 'Batch Register' }}</span>
             </router-link>
           </li>
 
@@ -1953,21 +2379,21 @@
           v-if="currentUserPermissions && currentUserPermissions.includes('Stock_Aging_Report')"
         >
           <router-link tag="a" class :to="{ name: 'stock_aging_report' }">
-            <i class="nav-icon i-Clock"></i>
+            <lucide-icon class="nav-icon" name="clock" />
             <span class="item-name">{{$t('Stock_Aging_Report')}}</span>
           </router-link>
         </li>
 
         <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('Stock_Transfer_Report')">
         <router-link tag="a" class :to="{ name: 'stock_transfer_report' }">
-          <i class="nav-icon i-Back"></i>
+          <lucide-icon class="nav-icon" name="arrow-left" />
           <span class="item-name">{{$t('Stock_Transfer_Report')}}</span>
         </router-link>
       </li>
 
       <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('Stock_Adjustment_Report')">
         <router-link tag="a" :to="{ name: 'stock_adjustment_report' }">
-          <i class="nav-icon i-Edit"></i>
+          <lucide-icon class="nav-icon" name="pencil" />
           <span class="item-name">{{$t('Stock_Adjustment_Report')}}</span>
         </router-link>
       </li>
@@ -1975,20 +2401,20 @@
 
         <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('discount_summary_report')">
           <router-link tag="a" class :to="{ name: 'discount_summary_report' }">
-            <i class="nav-icon i-Billing"></i>
+            <lucide-icon class="nav-icon" name="receipt" />
             <span class="item-name">{{$t('Discount_Summary_Report')}}</span>
           </router-link>
         </li>
       <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('customer_loyalty_points_report')">
         <router-link tag="a" class :to="{ name: 'customer_loyalty_points_report' }">
-          <i class="nav-icon i-Love"></i>
+          <lucide-icon class="nav-icon" name="heart" />
           <span class="item-name">{{$t('Customer_Loyalty_Points_Report')}}</span>
         </router-link>
       </li>
 
         <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('tax_summary_report')">
           <router-link tag="a" class :to="{ name: 'tax_summary_report' }">
-            <i class="nav-icon i-Files"></i>
+            <lucide-icon class="nav-icon" name="files" />
             <span class="item-name">{{$t('Tax_Summary_Report')}}</span>
           </router-link>
         </li>
@@ -1997,7 +2423,7 @@
 
         <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('draft_invoices_report')">
           <router-link tag="a" class :to="{ name: 'draft_invoices_report' }">
-            <i class="nav-icon i-Receipt"></i>
+            <lucide-icon class="nav-icon" name="receipt" />
             <span class="item-name">{{$t('Draft_Invoices_Report')}}</span>
           </router-link>
         </li>
@@ -2010,7 +2436,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('return_ratio_report')"
           >
             <router-link tag="a" class to="/app/reports/return_ratio_report">
-              <i class="nav-icon i-Line-Chart"></i>
+              <lucide-icon class="nav-icon" name="trending-up" />
               <span class="item-name">{{$t('Return_Ratio_Report')}}</span>
             </router-link>
           </li>
@@ -2020,7 +2446,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Reports_sales')"
           >
             <router-link tag="a" class to="/app/reports/sales_report">
-              <i class="nav-icon i-Bar-Chart"></i>
+              <lucide-icon class="nav-icon" name="bar-chart" />
               <span class="item-name">{{$t('SalesReport')}}</span>
             </router-link>
           </li>
@@ -2030,7 +2456,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('product_sales_report')"
           >
             <router-link tag="a" class to="/app/reports/product_sales_report">
-              <i class="nav-icon i-Line-Chart"></i>
+              <lucide-icon class="nav-icon" name="trending-up" />
               <span class="item-name">{{$t('product_sales_report')}}</span>
             </router-link>
           </li>
@@ -2040,7 +2466,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('report_sales_by_category')"
           >
             <router-link tag="a" class to="/app/reports/report_sales_by_category">
-              <i class="nav-icon i-Tag-3"></i>
+              <lucide-icon class="nav-icon" name="tag" />
               <span class="item-name">{{$t('Sales_by_Category')}}</span>
             </router-link>
           </li>
@@ -2050,7 +2476,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('report_sales_by_brand')"
           >
             <router-link tag="a" class to="/app/reports/report_sales_by_brand">
-              <i class="nav-icon i-Shop"></i>
+              <lucide-icon class="nav-icon" name="store" />
               <span class="item-name">{{$t('Sales_by_Brand')}}</span>
             </router-link>
           </li>
@@ -2060,7 +2486,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Reports_purchase')"
           >
             <router-link tag="a" class to="/app/reports/purchase_report">
-              <i class="nav-icon i-Checkout"></i>
+              <lucide-icon class="nav-icon" name="shopping-cart" />
               <span class="item-name">{{$t('PurchasesReport')}}</span>
             </router-link>
           </li>
@@ -2070,7 +2496,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('product_purchases_report')"
           >
             <router-link tag="a" class to="/app/reports/product_purchases_report">
-              <i class="nav-icon i-Shopping-Basket"></i>
+              <lucide-icon class="nav-icon" name="shopping-basket" />
               <span class="item-name">{{$t('Product_purchases_report')}}</span>
             </router-link>
           </li>
@@ -2080,7 +2506,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Reports_customers')"
           >
             <router-link tag="a" class to="/app/reports/customers_report">
-              <i class="nav-icon i-User"></i>
+              <lucide-icon class="nav-icon" name="user" />
               <span class="item-name">{{$t('CustomersReport')}}</span>
             </router-link>
           </li>
@@ -2090,14 +2516,14 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('inactive_customers_report')"
           >
             <router-link tag="a" class to="/app/reports/inactive_customers">
-              <i class="nav-icon i-Remove-User"></i>
+              <lucide-icon class="nav-icon" name="user-minus" />
               <span class="item-name">{{$t('Inactive_Customers_Report')}}</span>
             </router-link>
           </li>
 
           <li class="nav-item" v-if="currentUserPermissions && currentUserPermissions.includes('Top_Suppliers_Report')">
             <router-link tag="a" class :to="{ name: 'top_suppliers_report' }">
-              <i class="nav-icon i-Business-ManWoman"></i>
+              <lucide-icon class="nav-icon" name="users" />
               <span class="item-name">{{$t('Top_Suppliers_Report')}}</span>
             </router-link>
           </li>
@@ -2108,7 +2534,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Reports_suppliers')"
           >
             <router-link tag="a" class to="/app/reports/providers_report">
-              <i class="nav-icon i-User"></i>
+              <lucide-icon class="nav-icon" name="user" />
               <span class="item-name">{{$t('SuppliersReport')}}</span>
             </router-link>
           </li>
@@ -2118,7 +2544,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Top_products')"
           >
             <router-link tag="a" class to="/app/reports/top_selling_products">
-              <i class="nav-icon i-Trophy"></i>
+              <lucide-icon class="nav-icon" name="trophy" />
               <span class="item-name">{{$t('Top_Selling_Products')}}</span>
             </router-link>
           </li>
@@ -2128,7 +2554,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('Top_customers')"
           >
             <router-link tag="a" class to="/app/reports/top_customers">
-              <i class="nav-icon i-Trophy"></i>
+              <lucide-icon class="nav-icon" name="trophy" />
               <span class="item-name">{{$t('Top_customers')}}</span>
             </router-link>
           </li>
@@ -2138,7 +2564,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('users_report')"
           >
             <router-link tag="a" class to="/app/reports/users_report">
-              <i class="nav-icon i-User"></i>
+              <lucide-icon class="nav-icon" name="user" />
               <span class="item-name">{{$t('Users_Report')}}</span>
             </router-link>
           </li>
@@ -2148,7 +2574,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('report_device_management')"
           >
             <router-link tag="a" class to="/app/reports/login_activity_report">
-              <i class="nav-icon i-Lock-2"></i>
+              <lucide-icon class="nav-icon" name="lock" />
               <span class="item-name">{{$t('Login_Activity_Report')}}</span>
             </router-link>
           </li>
@@ -2158,7 +2584,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('report_error_logs')"
           >
             <router-link tag="a" class to="/app/reports/report_error_logs">
-              <i class="nav-icon i-Bug"></i>
+              <lucide-icon class="nav-icon" name="bug" />
               <span class="item-name">{{$t('Error_Logs')}}</span>
             </router-link>
           </li>
@@ -2168,7 +2594,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('service_jobs_report')"
           >
             <router-link tag="a" class :to="{ name: 'service_jobs_report' }">
-              <i class="nav-icon i-Repair"></i>
+              <lucide-icon class="nav-icon" name="wrench" />
               <span class="item-name">{{$t('Service_Jobs_Report')}}</span>
             </router-link>
           </li>
@@ -2178,7 +2604,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('checklist_completion_report')"
           >
             <router-link tag="a" class :to="{ name: 'checklist_completion_report' }">
-              <i class="nav-icon i-Check"></i>
+              <lucide-icon class="nav-icon" name="check" />
               <span class="item-name">{{$t('Checklist_Completion_Report')}}</span>
             </router-link>
           </li>
@@ -2188,7 +2614,7 @@
             v-if="currentUserPermissions && currentUserPermissions.includes('customer_maintenance_history_report')"
           >
             <router-link tag="a" class :to="{ name: 'customer_maintenance_history_report' }">
-              <i class="nav-icon i-Calendar-4"></i>
+              <lucide-icon class="nav-icon" name="calendar-days" />
               <span class="item-name">{{$t('Customer_Maintenance_History_Report')}}</span>
             </router-link>
           </li>
@@ -2226,6 +2652,7 @@ export default {
       isMenuOver: false,
       isStyle: true,
       selectedParentMenu: "",
+      realEstateOpen: false,
       isMobile,
     };
   },
@@ -2242,12 +2669,12 @@ export default {
   },
 
   computed: {
-    ...mapGetters(["getSideBarToggleProperties", "currentUserPermissions", "currentUser"]),
+    ...mapGetters(["getSideBarToggleProperties", "currentUserPermissions"]),
 
     planFeatures() {
       const ps = window.__planSummary;
       return (ps && ps.has_plan && ps.features) ? ps.features : {};
-    },
+    }
   },
 
   methods: {

@@ -16,7 +16,7 @@
         class="btn btn-primary btn-sm"
         to="/app/pos"
       >
-        <i class="i-Cash-Register"></i>
+        <lucide-icon name="calculator" />
         <span class="btn-text">POS</span>
       </router-link>
 
@@ -26,12 +26,12 @@
         @click="toggleDarkMode" 
         :title="getThemeMode.dark ? 'Light Mode' : 'Dark Mode'"
       >
-        <i :class="getThemeMode.dark ? 'i-Sun' : 'i-Cloud-Moon'"></i>
+        <lucide-icon :name="getThemeMode.dark ? 'sun' : 'cloud-moon'" />
       </button>
 
       <!-- Fullscreen Toggle -->
       <button class="nav-icon-btn fullscreen-btn" @click="handleFullScreen" title="Fullscreen">
-        <i class="i-Full-Screen"></i>
+        <lucide-icon name="maximize" />
       </button>
 
       <!-- Language Dropdown -->
@@ -43,7 +43,7 @@
           no-caret
         >
           <template slot="button-content">
-            <i class="i-Globe"></i>
+            <lucide-icon name="globe" />
           </template>
           <vue-perfect-scrollbar
             :settings="{ suppressScrollX: true, wheelPropagation: false }"
@@ -78,7 +78,7 @@
         >
           <template slot="button-content">
             <span class="badge badge-primary" v-if="notifs_alert > 0">1</span>
-            <i class="i-Bell"></i>
+            <lucide-icon name="bell" />
           </template>
           <vue-perfect-scrollbar
             :settings="{ suppressScrollX: true, wheelPropagation: false }"
@@ -86,7 +86,7 @@
           >
             <div class="notification-item" v-if="notifs_alert > 0">
               <div class="notif-icon">
-                <i class="i-Bell text-primary"></i>
+                <lucide-icon class="text-primary" name="bell" />
               </div>
               <div class="notif-content" v-if="currentUserPermissions && currentUserPermissions.includes('Reports_quantity_alerts')">
                 <router-link tag="a" to="/app/reports/quantity_alerts">
@@ -114,12 +114,12 @@
                 :src="$imgUrl('avatar', currentUser.avatar)"
                 alt="user"
               />
-              <img v-else :src="$imgUrl('avatar', 'avatar-default.jpg')" alt="user" />
+              <img v-else :src="$imgUrl('avatar', 'no_avatar.png')" alt="user" />
             </div>
           </template>
           <div class="user-dropdown-menu">
             <div class="dropdown-header">
-              <i class="i-Lock-User mr-1"></i>
+              <lucide-icon class="mr-1" name="lock" />
               <span v-if="currentUser">{{ currentUser.username }}</span>
             </div>
             <router-link to="/app/profile" class="dropdown-item">
@@ -193,13 +193,8 @@ export default {
       this.logout();
     },
 
-    toggleSidebar(event) {
-      console.log('Menu toggle clicked!');
-      console.log('Screen width:', window.innerWidth);
-      console.log('Event:', event);
-      // Emit event to VerticalSidebar to toggle collapse state
+    toggleSidebar() {
       Fire.$emit("toggleVerticalSidebar");
-      console.log('Event emitted: toggleVerticalSidebar');
     }
   },
 
@@ -223,15 +218,15 @@ export default {
   padding: 0 !important;
   background: white !important;
   border: 1px solid #e5e7eb !important;
-  width: 44px !important;
-  height: 44px !important;
-  border-radius: 12px !important;
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 8px !important;
   color: #6b7280 !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
   line-height: 1 !important;
-  font-size: 20px !important;
+  font-size: 16px !important;
   transition: all 0.3s !important;
   position: relative !important;
 }
@@ -315,7 +310,7 @@ body.dark-theme .vertical-top-nav .dropdown-menu {
 .vertical-top-nav {
   position: fixed;
   top: 0;
-  left: 240px;
+  left: 260px;
   right: 0;
   height: 70px;
   background: #fff;
@@ -343,13 +338,13 @@ body.dark-theme .vertical-top-nav .dropdown-menu {
   flex-direction: column;
   justify-content: space-between;
   align-items: center;
-  width: 44px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   cursor: pointer;
   transition: all 0.3s;
   background: none;
   border: none;
-  padding: 10px;
+  padding: 9px;
   outline: none;
   margin-right: 10px;
   position: relative;
@@ -363,7 +358,7 @@ body.dark-theme .vertical-top-nav .dropdown-menu {
 }
 
 .menu-toggle div {
-  width: 24px;
+  width: 18px;
   height: 2px;
   background: #47404f;
   border-radius: 2px;
@@ -392,7 +387,24 @@ body.dark-theme .vertical-top-nav .dropdown-menu {
   align-items: center;
   gap: 6px;
   padding: 8px 16px;
-  border-radius: 6px;
+  border-radius: 8px;
+  background: #fff;
+  color: #663399;
+  border: 1px solid #e5e7eb;
+  transition: all 0.3s;
+  box-shadow: none;
+}
+
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:active,
+.btn-primary:not(:disabled):not(.disabled):active,
+.btn-primary:not(:disabled):not(.disabled).active {
+  background: #f9fafb !important;
+  color: #663399 !important;
+  border-color: #663399 !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
 
 .btn-text {
@@ -400,19 +412,19 @@ body.dark-theme .vertical-top-nav .dropdown-menu {
 }
 
 .nav-icon-btn {
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border: 1px solid #e5e7eb;
   background: white;
   color: #6b7280;
-  border-radius: 12px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
   line-height: 1;
   cursor: pointer;
-  font-size: 20px;
+  font-size: 16px;
   transition: all 0.3s;
   position: relative;
 }
@@ -467,8 +479,8 @@ body.dark-theme .vertical-top-nav .dropdown-menu {
 }
 
 .user-avatar {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   overflow: hidden;
   cursor: pointer;
   transition: all 0.3s;
@@ -588,7 +600,7 @@ body.dark-theme .vertical-top-nav .dropdown-menu {
 /* RTL Support */
 html[dir="rtl"] .vertical-top-nav {
   left: auto;
-  right: 240px;
+  right: 260px;
 }
 
 html[dir="rtl"] .vertical-collapsed .vertical-top-nav {
@@ -614,16 +626,21 @@ body.dark-theme .menu-toggle:hover div {
   background: #fff;
 }
 
-body.dark-theme .nav-icon-btn {
+body.dark-theme .nav-icon-btn,
+body.dark-theme .btn-primary {
   background: #1a1a2e;
   border-color: #2d2d44;
   color: #d0d0d0;
 }
 
-body.dark-theme .nav-icon-btn:hover {
-  background: #2d2d44;
-  border-color: #764ba2;
-  color: #fff;
+body.dark-theme .nav-icon-btn:hover,
+body.dark-theme .btn-primary:hover,
+body.dark-theme .btn-primary:focus,
+body.dark-theme .btn-primary:active {
+  background: #2d2d44 !important;
+  border-color: #764ba2 !important;
+  color: #fff !important;
+  box-shadow: none !important;
 }
 
 body.dark-theme .lang-item {
@@ -668,8 +685,8 @@ body.dark-theme .dropdown-item:hover {
   color: #fff;
 }
 
-/* Mobile adjustments */
-@media (max-width: 768px) {
+/* Mobile & Tablet adjustments */
+@media (max-width: 1024px) {
   .vertical-top-nav {
     left: 0 !important;
     padding: 0 15px;
@@ -677,7 +694,7 @@ body.dark-theme .dropdown-item:hover {
     position: fixed !important;
   }
 
-  /* Hide fullscreen button on mobile */
+  /* Hide fullscreen button on mobile/tablet */
   .fullscreen-btn {
     display: none !important;
   }
@@ -693,13 +710,13 @@ body.dark-theme .dropdown-item:hover {
     display: flex !important;
     flex-direction: column !important;
     justify-content: space-between !important;
-    width: 44px !important;
-    height: 38px !important;
+    width: 36px !important;
+    height: 36px !important;
     cursor: pointer !important;
     margin-right: 10px !important;
     background: none !important;
     border: none !important;
-    padding: 10px !important;
+    padding: 9px !important;
     outline: none !important;
     z-index: 1202 !important;
     pointer-events: auto !important;
@@ -714,7 +731,7 @@ body.dark-theme .dropdown-item:hover {
 
   .menu-toggle div {
     display: block !important;
-    width: 24px !important;
+    width: 18px !important;
     height: 2px !important;
     background: #47404f !important;
     border-radius: 2px !important;
@@ -730,24 +747,33 @@ body.dark-theme .dropdown-item:hover {
     font-size: 13px;
   }
 
-  /* Make POS button look like icon buttons on mobile */
+  /* Make POS button look like icon buttons on mobile/tablet */
   .nav-right .btn.btn-primary {
-    width: 44px;
-    height: 44px;
+    width: 36px;
+    height: 36px;
     padding: 0;
-    border-radius: 12px;
+    border-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 0;
-    background: #8b5cf6;
-    color: #fff;
-    border: 1px solid #8b5cf6;
+    background: #fff;
+    color: #663399;
+    border: 1px solid #e5e7eb;
+  }
+
+  .nav-right .btn.btn-primary:hover,
+  .nav-right .btn.btn-primary:focus,
+  .nav-right .btn.btn-primary:active {
+    background: #f9fafb;
+    color: #663399;
+    border-color: #663399;
+    box-shadow: none;
   }
 
   .nav-right .btn.btn-primary i {
-    font-size: 20px;
-    color: #fff;
+    font-size: 16px;
+    color: inherit;
     line-height: 1;
   }
 
@@ -761,36 +787,36 @@ body.dark-theme .dropdown-item:hover {
 @media (max-width: 480px) {
   .menu-toggle {
     display: flex !important;
-    width: 44px !important;
-    height: 38px !important;
+    width: 36px !important;
+    height: 36px !important;
   }
-  
+
   .menu-toggle:focus,
   .menu-toggle:active {
     outline: none !important;
     box-shadow: none !important;
   }
-  
+
   .menu-toggle div {
-    width: 24px !important;
+    width: 18px !important;
   }
 }
 
 @media (max-width: 320px) {
   .menu-toggle {
     display: flex !important;
-    width: 44px !important;
-    height: 38px !important;
+    width: 36px !important;
+    height: 36px !important;
   }
-  
+
   .menu-toggle:focus,
   .menu-toggle:active {
     outline: none !important;
     box-shadow: none !important;
   }
-  
+
   .menu-toggle div {
-    width: 24px !important;
+    width: 18px !important;
   }
 }
 </style>

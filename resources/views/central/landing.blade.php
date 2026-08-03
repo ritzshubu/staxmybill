@@ -32,6 +32,7 @@
     <link href="{{ asset('assets_super/css/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets_super/css/bootstrap-icons.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets_super/css/landing.css') }}" rel="stylesheet">
+    @include('central.partials.landing-font')
 </head>
 <body>
     {{-- ── Navbar ──────────────────────────────────────────────────── --}}
@@ -62,10 +63,10 @@
                     @if(!empty($howItWorks['is_active']))
                         <li class="nav-item"><a class="nav-link" href="#how-it-works">{{ __('landing.how_it_works') }}</a></li>
                     @endif
-                    @if(!empty($testimonials))
+                    @if(!empty($testimonials) && $testimonials->isNotEmpty())
                         <li class="nav-item"><a class="nav-link" href="#testimonials">{{ __('landing.testimonials') }}</a></li>
                     @endif
-                    @if(!empty($faqs))
+                    @if(!empty($faqs) && $faqs->isNotEmpty())
                         <li class="nav-item"><a class="nav-link" href="#faq">{{ __('landing.faq') }}</a></li>
                     @endif
                 </ul>
@@ -119,10 +120,10 @@
                     @if(!empty($howItWorks['is_active']))
                         <li class="nav-item"><a class="nav-link" href="#how-it-works"><i class="bi bi-diagram-3"></i> {{ __('landing.how_it_works') }}</a></li>
                     @endif
-                    @if(!empty($testimonials))
+                    @if(!empty($testimonials) && $testimonials->isNotEmpty())
                         <li class="nav-item"><a class="nav-link" href="#testimonials"><i class="bi bi-chat-quote"></i> {{ __('landing.testimonials') }}</a></li>
                     @endif
-                    @if(!empty($faqs))
+                    @if(!empty($faqs) && $faqs->isNotEmpty())
                         <li class="nav-item"><a class="nav-link" href="#faq"><i class="bi bi-question-circle"></i> {{ __('landing.faq') }}</a></li>
                     @endif
                 </ul>
@@ -443,7 +444,7 @@
         @endif
 
         {{-- ── Testimonials ────────────────────────────────────────── --}}
-        @if(!empty($testimonials))
+        @if(!empty($testimonials) && $testimonials->isNotEmpty())
         <section id="testimonials" class="testimonials-section">
             <div class="testimonials-section__accent" aria-hidden="true"></div>
             <div class="container">
@@ -493,7 +494,7 @@
         @endif
 
         {{-- ── FAQ ─────────────────────────────────────────────────── --}}
-        @if(!empty($faqs))
+        @if(!empty($faqs) && $faqs->isNotEmpty())
         <section id="faq" class="faq-section">
             <div class="faq-section__accent" aria-hidden="true"></div>
             <div class="container">
@@ -586,6 +587,7 @@
                         <a href="{{ route('central.login') }}">{{ __('landing.admin_login') }}</a>
                         @endif
                         <a href="{{ route('central.privacy-policy') }}">{{ __('landing.privacy_policy') }}</a>
+                        <a href="{{ route('central.terms-conditions') }}">{{ __('landing.terms_and_conditions') }}</a>
                         <a href="#" id="cookiePreferencesLink">{{ __('landing.cookie_preferences_link') }}</a>
                     </nav>
                 </div>

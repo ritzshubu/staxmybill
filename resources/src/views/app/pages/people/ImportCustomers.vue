@@ -1,18 +1,18 @@
 <template>
   <div class="main-content import-customers">
     <!-- Hero -->
-    <div class="import-hero shadow-sm mb-4">
-      <div class="import-hero-bg"></div>
-      <div class="import-hero-body d-flex align-items-center justify-content-between flex-wrap">
+    <div class="hero shadow-sm mb-4">
+      <div class="hero-bg"></div>
+      <div class="hero-body d-flex align-items-center justify-content-between flex-wrap">
         <div class="d-flex align-items-center">
-          <div class="import-hero-icon mr-3"><i class="i-Upload"></i></div>
+          <div class="hero-icon mr-3"><lucide-icon name="upload" /></div>
           <div>
             <h3 class="mb-1">Import Customers</h3>
             <div class="text-muted small">Bulk add customers from an Excel file.</div>
           </div>
         </div>
         <router-link :to="{ name: 'Customers' }" class="btn btn-outline-secondary btn-sm mt-3 mt-sm-0">
-          <i class="i-Left"></i> Back to list
+          <lucide-icon name="chevron-left" /> Back to list
         </router-link>
       </div>
     </div>
@@ -22,7 +22,7 @@
         <!-- Upload column -->
         <b-col md="7" class="mb-4">
           <div
-            class="import-dropzone"
+            class="dropzone"
             :class="{ 'is-dragover': isDragOver, 'has-file': !!file }"
             @dragover.prevent="onDragOver"
             @dragleave.prevent="onDragLeave"
@@ -31,17 +31,17 @@
           >
             <input ref="file" type="file" class="d-none" @change="onFileSelected" :accept="accept" />
             <div class="dz-inner text-center">
-              <div class="import-dz-icon mb-2"><i class="i-Download-Window"></i></div>
+              <div class="dz-icon mb-2"><lucide-icon name="download" /></div>
               <h5 class="mb-2">Click or drop your Excel file here</h5>
               <div class="text-muted small">
                 Allowed formats: XLSX, XLS · Max size: 20MB
               </div>
 
               <!-- Selected file pill -->
-              <div v-if="file" class="import-file-pill mt-3 d-inline-flex align-items-center">
-                <div class="import-file-dot mr-2"></div>
+              <div v-if="file" class="file-pill mt-3 d-inline-flex align-items-center">
+                <div class="file-dot mr-2"></div>
                 <div class="file-meta mr-3">
-                  <div class="import-file-name">{{ fileName }}</div>
+                  <div class="file-name">{{ fileName }}</div>
                   <div class="file-size text-muted small">{{ prettySize }}</div>
                 </div>
                 <b-button size="sm" variant="outline-danger" @click.stop="clearFile">
@@ -54,7 +54,7 @@
           <!-- Example format (non-technical) -->
           <b-card class="mt-3">
             <div class="d-flex align-items-center mb-2">
-              <i class="i-Information mr-2 text-primary"></i>
+              <lucide-icon class="mr-2 text-primary" name="info" />
               <h6 class="mb-0">Example format</h6>
             </div>
 
@@ -63,7 +63,7 @@
             </p>
 
             <div class="table-responsive">
-              <table class="table table-sm table-bordered import-example-table">
+              <table class="table table-sm table-bordered example-table">
                 <thead class="thead-light">
                   <tr>
                     <th class="req">Username</th>
@@ -110,7 +110,7 @@
               </table>
             </div>
 
-            <ul class="import-mini-notes mt-2">
+            <ul class="mini-notes mt-2">
               <li><strong>code</strong> must be an integer and unique (the database column is INT).</li>
               <li><strong>Username</strong> is required (column name in file: <strong>name</strong>).</li>
               <li><strong>firstname</strong> and <strong>lastname</strong> are optional.</li>
@@ -123,7 +123,7 @@
           <!-- MULTI-ERROR PANEL -->
           <b-alert v-if="errorMessages.length" show variant="danger" class="mt-3">
             <div class="d-flex align-items-start">
-              <i class="i-Close-Window mr-2 mt-1"></i>
+              <lucide-icon class="mr-2 mt-1" name="x" />
               <div>
                 <div class="font-weight-bold mb-1">Import failed. Fix the issues below:</div>
                 <ul class="mb-0 pl-3">
@@ -136,7 +136,7 @@
           <!-- Optional warnings -->
           <b-alert v-if="warningMessages.length" show variant="warning" class="mt-3">
             <div class="d-flex align-items-start">
-              <i class="i-Information mr-2 mt-1"></i>
+              <lucide-icon class="mr-2 mt-1" name="info" />
               <div>
                 <div class="font-weight-bold mb-1">Warnings</div>
                 <ul class="mb-0 pl-3">
@@ -164,14 +164,14 @@
               :disabled="!canSubmit || uploading"
               @click="submit"
             >
-              <span v-if="!uploading"><i class="i-Upload mr-1"></i>Import now</span>
+              <span v-if="!uploading"><lucide-icon class="mr-1" name="upload" />Import now</span>
               <span v-else class="d-inline-flex align-items-center">
                 <span class="spinner sm spinner-white mr-2"></span>Processing…
               </span>
             </b-button>
 
             <a :href="exampleHref" class="btn btn-outline-info btn-sm mr-2 mb-2" target="_blank" rel="noopener">
-              <i class="i-File-Excel mr-1"></i>Download example
+              <lucide-icon class="mr-1" name="file-spreadsheet" />Download example
             </a>
 
             <b-button
@@ -181,7 +181,7 @@
               :disabled="!file || uploading"
               @click="clearFile"
             >
-              <i class="i-Power-2 mr-1"></i>Reset
+              <lucide-icon class="mr-1" name="power" />Reset
             </b-button>
           </div>
         </b-col>
@@ -190,13 +190,13 @@
         <b-col md="5" class="mb-4">
           <b-card class="mb-3">
             <h6 class="mb-2">Required & optional columns</h6>
-            <div class="import-chip-grid">
+            <div class="chip-grid">
               <span v-for="c in columnsGuide" :key="c.key"
-                    class="import-chip" :class="c.required ? 'chip-req' : 'chip-opt'">
+                    class="chip" :class="c.required ? 'chip-req' : 'chip-opt'">
                 {{ c.label }}
               </span>
             </div>
-            <ul class="import-mini-notes mt-3">
+            <ul class="mini-notes mt-3">
               <li><strong>code</strong> — Integer only (no letters or punctuation).</li>
               <li><strong>firstname</strong> / <strong>lastname</strong> — Optional; accepted column names.</li>
               <li><strong>email</strong> — Should be a valid email address if provided.</li>
@@ -206,7 +206,7 @@
 
           <b-alert show variant="light" class="border">
             <div class="d-flex">
-              <div class="import-tip-badge mr-2"><i class="i-Information"></i></div>
+              <div class="tip-badge mr-2"><lucide-icon name="info" /></div>
               <div>
                 <strong>Heads up</strong>
                 <div class="small text-muted">Large files may take longer to process.</div>
@@ -528,3 +528,44 @@ onlyErrorsArray(data) {
   }
 };
 </script>
+
+<style scoped>
+/* Hero */
+.hero{position:relative;border-radius:12px;overflow:hidden}
+.hero-bg{position:absolute;inset:0;background:linear-gradient(135deg,#e6f0ff 0%,#f7fbff 60%,#ffffff 100%);opacity:.9}
+.hero-body{position:relative;padding:1.1rem 1.1rem}
+.hero-icon{width:44px;height:44px;border-radius:12px;background:#2667ff10;color:#2667ff;display:inline-grid;place-items:center;font-size:20px}
+
+/* Dropzone */
+.dropzone{border:2px dashed #cfd8e3;border-radius:14px;padding:28px 18px;cursor:pointer;transition:all .15s ease;background:#fbfdff}
+.dropzone:hover{border-color:#9cb4ff;background:#f7fbff;box-shadow:0 1px 6px rgba(38,103,255,.08)}
+.dropzone.is-dragover{border-color:#2667ff;background:#f1f6ff}
+.dropzone.has-file{border-color:#cfd8e3}
+.dz-icon{font-size:28px;color:#2667ff}
+
+/* File pill */
+.file-pill{border:1px solid #e6ebf2;border-radius:999px;padding:8px 12px;background:#fff}
+.file-dot{width:10px;height:10px;background:#2667ff;border-radius:999px}
+.file-name{font-weight:600}
+
+/* Example badges */
+.badge-success-soft{background:#eaf7ef;color:#0a7a2d;border:1px solid #cdebd7;font-weight:600}
+
+/* Example table */
+.example-table th.req{background:#eaf7ef;border-color:#cdebd7}
+.example-table thead th{font-weight:600}
+
+/* Chips grid */
+.chip-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-gap:8px}
+@media (min-width:992px){.chip-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.chip{display:inline-block;padding:6px 10px;border-radius:999px;font-size:.85rem;font-weight:600;border:1px solid transparent;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.chip-req{color:#0a7a2d;background:#eaf7ef;border-color:#cdebd7}
+.chip-opt{color:#475569;background:#f5f7fb;border-color:#e6e9f2}
+
+/* Notes */
+.mini-notes{padding-left:18px;margin:0}
+.mini-notes li{margin-bottom:6px}
+
+/* Tip badge */
+.tip-badge{width:28px;height:28px;border-radius:8px;background:#f1f5ff;color:#2667ff;display:inline-grid;place-items:center;font-size:14px}
+</style>

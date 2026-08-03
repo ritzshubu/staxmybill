@@ -15,6 +15,7 @@ use App\Models\Deposit;
 use App\Models\Employee;
 use App\Models\Expense;
 use App\Models\PaymentMethod;
+use App\Models\PaymentOpeningBalance;
 use App\Models\PaymentPurchase;
 use App\Models\PaymentPurchaseReturns;
 use App\Models\PaymentSale;
@@ -25,6 +26,7 @@ use App\Models\ProductWarehouseLocation;
 use App\Models\WarehouseLocation;
 use App\Models\ProductVariant;
 use App\Models\Provider;
+use App\Models\ProviderPaymentOpeningBalance;
 use App\Models\Purchase;
 use App\Models\PurchaseDetail;
 use App\Models\PurchaseReturn;
@@ -36,16 +38,19 @@ use App\Models\Sale;
 use App\Models\SaleDetail;
 use App\Models\SaleReturn;
 use App\Models\SaleReturnDetails;
+use App\Models\ServiceJobPayment;
 use App\Models\Setting;
 use App\Models\Transfer;
 use App\Models\TransferDetail;
 use App\Models\Unit;
 use App\Models\User;
+use App\Models\ProductBatch;
 use App\Models\UserWarehouse;
 use App\Models\Warehouse;
 use App\Models\Staff;
 use App\Traits\CalculatesCogsAndAverageCost;
 use App\utils\helpers;
+use ArPHP\I18N\Arabic;
 use Carbon\Carbon;
 use DB;
 use Illuminate\Http\Request;
@@ -103,7 +108,7 @@ class ReportController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $data = [];
 
         $clients = Client::where('deleted_at', '=', null)
@@ -544,7 +549,7 @@ class ReportController extends BaseController
     // Start displaying items from this number;
     $offSet = ($pageStart * $perPage) - $perPage;
     $order = $request->SortField;
-    $dir = $request->SortType;
+    $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
     $helpers = new helpers;
 
     $user = Auth::user();
@@ -552,6 +557,9 @@ class ReportController extends BaseController
     // Backward compatibility: If record_view is null, fall back to role permission check
     $ShowRecord = $user->hasRecordView();
 
+    /**
+     * ✅ Add restriction by user's assigned warehouses (no other behavior changed)
+     */
     $is_all_warehouses = $user->is_all_warehouses;
 
     $allowedWarehouseIds = [];
@@ -584,6 +592,7 @@ class ReportController extends BaseController
         ->join('providers', 'purchases.provider_id', '=', 'providers.id')
         ->whereNull('purchases.deleted_at')
         ->whereBetween('purchases.date', [$from, $to])
+        // ✅ warehouse restriction
         ->when(! $is_all_warehouses, function ($q) use ($allowedWarehouseIds) {
             $q->whereIn('purchases.warehouse_id', $allowedWarehouseIds);
         });
@@ -678,7 +687,7 @@ class ReportController extends BaseController
     // Start displaying items from this number;
     $offSet = ($pageStart * $perPage) - $perPage;
     $order = $request->SortField;
-    $dir = $request->SortType;
+    $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
     $helpers = new helpers;
 
     $user = Auth::user();
@@ -686,6 +695,9 @@ class ReportController extends BaseController
     // Backward compatibility: If record_view is null, fall back to role permission check
     $ShowRecord = $user->hasRecordView();
 
+    /**
+     * ✅ Add restriction by user's assigned warehouses (no other behavior changed)
+     */
     $is_all_warehouses = $user->is_all_warehouses;
 
     $allowedWarehouseIds = [];
@@ -738,6 +750,7 @@ class ReportController extends BaseController
         ->with('facture', 'client', 'warehouse', 'user')
         ->join('clients', 'sales.client_id', '=', 'clients.id')
         ->whereNull('sales.deleted_at')
+        // ✅ warehouse restriction
         ->when(! $is_all_warehouses, function ($q) use ($allowedWarehouseIds) {
             $q->whereIn('sales.warehouse_id', $allowedWarehouseIds);
         });
@@ -1026,7 +1039,7 @@ class ReportController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $data = [];
 
         $providers = Provider::where('deleted_at', '=', null)
@@ -1344,8 +1357,10 @@ class ReportController extends BaseController
 
         $user = auth()->user();
 
+        // ✅ Record visibility
         $ShowRecord = $user->hasRecordView();
 
+        // ✅ Warehouse restriction
         $is_all_warehouses = $user->is_all_warehouses;
 
         $allowedWarehouseIds = [];
@@ -1515,6 +1530,9 @@ class ReportController extends BaseController
         // Backward compatibility: If record_view is null, fall back to role permission check
         $ShowRecord = $user->hasRecordView();
 
+         /**
+         * ✅ Add restriction by user's assigned warehouses (no other behavior changed)
+         */
         $is_all_warehouses = $user->is_all_warehouses;
 
         $allowedWarehouseIds = [];
@@ -1536,9 +1554,11 @@ class ReportController extends BaseController
                     return $query->where('user_id', '=', Auth::user()->id);
                 }
             })
+        // ✅ user warehouse restriction
         ->when(! $is_all_warehouses, function ($q) use ($allowedWarehouseIds) {
             $q->whereIn('warehouse_id', $allowedWarehouseIds);
         })
+        // ✅ optional explicit warehouse filter (if provided & allowed)
         ->when($warehouse_id, function ($q) use ($warehouse_id) {
             $q->where('warehouse_id', $warehouse_id);
         })
@@ -1589,6 +1609,90 @@ class ReportController extends BaseController
 
     }
 
+    // -------------------- Get Purchases By Warehouse -------------\\
+
+    public function Purchases_Warehouse(request $request)
+    {
+        $this->authorizeForUser($request->user('api'), 'WarehouseStock', Product::class);
+
+        $perPage = $request->limit;
+        $pageStart = \Request::get('page', 1);
+        $offSet = ($pageStart * $perPage) - $perPage;
+        $data = [];
+
+        $user = Auth::user();
+        $ShowRecord = $user->hasRecordView();
+
+        $is_all_warehouses = $user->is_all_warehouses;
+
+        $allowedWarehouseIds = [];
+        if (! $is_all_warehouses) {
+            $allowedWarehouseIds = UserWarehouse::where('user_id', $user->id)
+                ->pluck('warehouse_id')
+                ->toArray();
+        }
+
+        $warehouse_id = $request->filled('warehouse_id') ? (int) $request->warehouse_id : null;
+        if (! $is_all_warehouses && $warehouse_id && ! in_array($warehouse_id, $allowedWarehouseIds, true)) {
+            $warehouse_id = null;
+        }
+
+        $purchases = Purchase::where('deleted_at', '=', null)->with('provider', 'warehouse')
+            ->where(function ($query) use ($ShowRecord) {
+                if (! $ShowRecord) {
+                    return $query->where('user_id', '=', Auth::user()->id);
+                }
+            })
+            ->when(! $is_all_warehouses, function ($q) use ($allowedWarehouseIds) {
+                $q->whereIn('warehouse_id', $allowedWarehouseIds);
+            })
+            ->when($warehouse_id, function ($q) use ($warehouse_id) {
+                $q->where('warehouse_id', $warehouse_id);
+            })
+            ->where(function ($query) use ($request) {
+                return $query->when($request->filled('search'), function ($query) use ($request) {
+                    return $query->where('Ref', 'LIKE', "%{$request->search}%")
+                        ->orWhere('statut', 'LIKE', "%{$request->search}%")
+                        ->orWhere('GrandTotal', $request->search)
+                        ->orWhere('payment_statut', 'like', "$request->search")
+                        ->orWhere(function ($query) use ($request) {
+                            return $query->whereHas('provider', function ($q) use ($request) {
+                                $q->where('name', 'LIKE', "%{$request->search}%");
+                            });
+                        });
+                });
+            });
+
+        $totalRows = $purchases->count();
+        if ($perPage == '-1') {
+            $perPage = $totalRows;
+        }
+        $purchases = $purchases->offset($offSet)
+            ->limit($perPage)
+            ->orderBy('id', 'desc')
+            ->get();
+
+        foreach ($purchases as $purchase) {
+            $item['id'] = $purchase->id;
+            $item['date'] = $purchase->date;
+            $item['Ref'] = $purchase->Ref;
+            $item['provider_name'] = $purchase['provider']->name;
+            $item['warehouse_name'] = $purchase['warehouse']->name;
+            $item['statut'] = $purchase->statut;
+            $item['GrandTotal'] = $purchase->GrandTotal ?? 0;
+            $item['paid_amount'] = $purchase->paid_amount ?? 0;
+            $item['due'] = ($item['GrandTotal'] ?? 0) - ($item['paid_amount'] ?? 0);
+            $item['payment_status'] = $purchase->payment_statut;
+
+            $data[] = $item;
+        }
+
+        return response()->json([
+            'totalRows' => $totalRows,
+            'purchases' => $data,
+        ]);
+    }
+
     // -------------------- Get Quotations By Warehouse -------------\\
 
     public function Quotations_Warehouse(request $request)
@@ -1607,6 +1711,9 @@ class ReportController extends BaseController
         // Backward compatibility: If record_view is null, fall back to role permission check
         $ShowRecord = $user->hasRecordView();
 
+        /**
+         * ✅ Add restriction by user's assigned warehouses (no other behavior changed)
+        */
         $is_all_warehouses = $user->is_all_warehouses;
 
         $allowedWarehouseIds = [];
@@ -1629,9 +1736,11 @@ class ReportController extends BaseController
                     return $query->where('user_id', '=', Auth::user()->id);
                 }
             })
+        // ✅ user warehouse restriction
         ->when(! $is_all_warehouses, function ($q) use ($allowedWarehouseIds) {
             $q->whereIn('warehouse_id', $allowedWarehouseIds);
         })
+        // ✅ optional explicit warehouse filter (if provided & allowed)
         ->when($warehouse_id, function ($q) use ($warehouse_id) {
             $q->where('warehouse_id', $warehouse_id);
         })
@@ -1694,6 +1803,9 @@ class ReportController extends BaseController
         // Backward compatibility: If record_view is null, fall back to role permission check
         $ShowRecord = $user->hasRecordView();
 
+        /**
+         * ✅ Add restriction by user's assigned warehouses (no other behavior changed)
+        */
         $is_all_warehouses = $user->is_all_warehouses;
 
         $allowedWarehouseIds = [];
@@ -1716,9 +1828,11 @@ class ReportController extends BaseController
                     return $query->where('user_id', '=', Auth::user()->id);
                 }
             })
+        // ✅ user warehouse restriction
         ->when(! $is_all_warehouses, function ($q) use ($allowedWarehouseIds) {
             $q->whereIn('warehouse_id', $allowedWarehouseIds);
         })
+        // ✅ optional explicit warehouse filter (if provided & allowed)
         ->when($warehouse_id, function ($q) use ($warehouse_id) {
             $q->where('warehouse_id', $warehouse_id);
         })
@@ -1793,6 +1907,9 @@ class ReportController extends BaseController
         // Backward compatibility: If record_view is null, fall back to role permission check
         $ShowRecord = $user->hasRecordView();
 
+        /**
+         * ✅ Add restriction by user's assigned warehouses (no other behavior changed)
+         */
         $is_all_warehouses = $user->is_all_warehouses;
 
         $allowedWarehouseIds = [];
@@ -1816,6 +1933,7 @@ class ReportController extends BaseController
                     $query->where('user_id', Auth::id());
                 }
             })
+            // ✅ user warehouse restriction
             ->when(! $is_all_warehouses, function ($q) use ($allowedWarehouseIds) {
                 $q->whereIn('warehouse_id', $allowedWarehouseIds);
             })
@@ -1824,6 +1942,7 @@ class ReportController extends BaseController
                     $q->where('Ref', 'LIKE', "%{$request->search}%");
                 });
             })
+            // ✅ apply again after the OR to keep restriction (prevents OR bypass)
             ->when(! $is_all_warehouses, function ($q) use ($allowedWarehouseIds) {
                 $q->whereIn('warehouse_id', $allowedWarehouseIds);
             })
@@ -1895,6 +2014,9 @@ class ReportController extends BaseController
         // Backward compatibility: If record_view is null, fall back to role permission check
         $ShowRecord = $user->hasRecordView();
 
+        /**
+         * ✅ Add restriction by user's assigned warehouses (no other behavior changed)
+         */
         $is_all_warehouses = $user->is_all_warehouses;
 
         $allowedWarehouseIds = [];
@@ -1917,9 +2039,11 @@ class ReportController extends BaseController
                     $query->where('user_id', Auth::id());
                 }
             })
+            // ✅ user warehouse restriction
             ->when(! $is_all_warehouses, function ($q) use ($allowedWarehouseIds) {
                 $q->whereIn('warehouse_id', $allowedWarehouseIds);
             })
+            // ✅ optional explicit warehouse filter (if provided & allowed)
             ->when($warehouse_id, function ($q) use ($warehouse_id) {
                 $q->where('warehouse_id', $warehouse_id);
             })
@@ -1980,6 +2104,7 @@ class ReportController extends BaseController
                 ->toArray();
         }
 
+        // ✅ Stock Count (restricted by user warehouses)
         $stock_count = product_warehouse::join('products', 'product_warehouse.product_id', '=', 'products.id')
             ->join('warehouses', 'product_warehouse.warehouse_id', '=', 'warehouses.id')
             ->whereNull('product_warehouse.deleted_at')
@@ -1995,6 +2120,7 @@ class ReportController extends BaseController
             ->groupBy('warehouses.name')
             ->get();
 
+        // ✅ Stock Value (restricted by user warehouses)
         $stock_value = DB::table('product_warehouse')
             ->leftJoin('products', 'product_warehouse.product_id', '=', 'products.id')
             ->leftJoin('warehouses', 'product_warehouse.warehouse_id', '=', 'warehouses.id')
@@ -2176,6 +2302,22 @@ class ReportController extends BaseController
         $cogsFIFO = $cogsPack['fifo'];
         $avgCostTotal = $cogsPack['avg'];
 
+        // -------------------- Service / repair jobs --------------------
+        // Repair work does not pass through sales, so its revenue and parts cost have to
+        // be added here or the whole module stays invisible to profit.
+        $service = $this->serviceJobTotals($start, $end, $warehouseId, $warehouseIds);
+
+        // Cash actually collected on service jobs, so PaiementsNet reconciles with the
+        // service revenue now feeding profit.
+        $payService = ServiceJobPayment::join('service_jobs as sj', 'sj.id', '=', 'service_job_payments.service_job_id')
+            ->whereNull('service_job_payments.deleted_at')
+            ->whereNull('sj.deleted_at')
+            ->whereBetween('service_job_payments.date', [$start, $end])
+            ->when($warehouseId, fn ($q) => $q->where('sj.warehouse_id', $warehouseId),
+                fn ($q) => $q->where(fn ($w) => $w->whereIn('sj.warehouse_id', $warehouseIds)->orWhereNull('sj.warehouse_id')))
+            ->selectRaw('COALESCE(SUM(service_job_payments.montant),0) AS sum')
+            ->value('sum');
+
         // -------------------- Compose response (numeric; format in UI) --------------------
         $salesSum = (float) $salesAgg->sum;
         $purchSum = (float) $purchAgg->sum;
@@ -2201,14 +2343,20 @@ class ReportController extends BaseController
             'product_cost_fifo' => (float) $cogsFIFO,
             'averagecost' => (float) $avgCostTotal,
 
-            'profit_fifo' => $salesSum - $cogsFIFO - $expenses,
-            'profit_average_cost' => $salesSum - $avgCostTotal - $expenses,
+            'service_revenue_sum' => (float) $service['revenue'],
+            'service_parts_cost' => (float) $service['parts_cost'],
+            'service_profit' => (float) $service['profit'],
+            'service_jobs_count' => (int) $service['count'],
+            'paiement_service_jobs' => (float) $payService,
 
-            'payment_received' => (float) ($paySales + $payPurchRet),
+            'profit_fifo' => $salesSum - $cogsFIFO - $expenses + $service['profit'],
+            'profit_average_cost' => $salesSum - $avgCostTotal - $expenses + $service['profit'],
+
+            'payment_received' => (float) ($paySales + $payPurchRet + $payService),
             'payment_sent' => (float) ($payPurch + $paySaleRet + $expenses),
-            'paiement_net' => (float) (($paySales + $payPurchRet) - ($payPurch + $paySaleRet + $expenses)),
+            'paiement_net' => (float) (($paySales + $payPurchRet + $payService) - ($payPurch + $paySaleRet + $expenses)),
 
-            'total_revenue' => (float) ($salesSum - $saleRetSum),
+            'total_revenue' => (float) ($salesSum - $saleRetSum + $service['revenue']),
         ];
 
         return response()->json([
@@ -2217,11 +2365,13 @@ class ReportController extends BaseController
         ]);
     }
 
-    // ----------------- Analytics Summary Report -----------------------\\
+
+
+        // ----------------- Analytics Summary Report -----------------------\\
 
     public function analyticsSummary(Request $request)
     {
-        $this->authorizeForUser($request->user('api'), 'analytics_report', Client::class);
+        $this->authorizeForUser($request->user('api'), 'Reports_profit', Client::class);
 
         // Date range (default to last 30 days if not provided)
         $start = $request->filled('from') 
@@ -2258,9 +2408,10 @@ class ReportController extends BaseController
                       ->orWhereIn('to_warehouse_id', $warehouseIds);
             });
 
-        // -------------------- Closing Stock (Current Stock at End Date) --------------------
-        // Closing Stock (By purchase price - using cost)
-        $closingStockPurchase = DB::table('product_warehouse as pw')
+        // -------------------- Current Stock (live, as of "now") --------------------
+        $today = Carbon::now()->toDateString();
+
+        $currentStockPurchase = (float) DB::table('product_warehouse as pw')
             ->leftJoin('products as p', 'pw.product_id', '=', 'p.id')
             ->leftJoin('product_variants as pv', function ($join) {
                 $join->on('pw.product_variant_id', '=', 'pv.id')
@@ -2274,8 +2425,7 @@ class ReportController extends BaseController
             ->selectRaw('COALESCE(SUM(COALESCE(pv.cost, p.cost, 0) * pw.qte), 0) as total')
             ->value('total');
 
-        // Closing Stock (By sale price - using price)
-        $closingStockSale = DB::table('product_warehouse as pw')
+        $currentStockSale = (float) DB::table('product_warehouse as pw')
             ->leftJoin('products as p', 'pw.product_id', '=', 'p.id')
             ->leftJoin('product_variants as pv', function ($join) {
                 $join->on('pw.product_variant_id', '=', 'pv.id')
@@ -2289,278 +2439,277 @@ class ReportController extends BaseController
             ->selectRaw('COALESCE(SUM(COALESCE(pv.price, p.price, 0) * pw.qte), 0) as total')
             ->value('total');
 
-        // -------------------- Calculate Opening Stock by Reversing Period Transactions --------------------
-        // Get purchase details for the period (to calculate stock value added)
-        $purchaseDetailsValue = DB::table('purchase_details as pd')
-            ->join('purchases as p', 'pd.purchase_id', '=', 'p.id')
-            ->leftJoin('products as pr', 'pd.product_id', '=', 'pr.id')
-            ->leftJoin('product_variants as pv', function ($join) {
-                $join->on('pd.product_variant_id', '=', 'pv.id')
-                    ->whereNotNull('pd.product_variant_id');
-            })
-            ->whereNull('p.deleted_at')
-            ->where('p.statut', 'received')
-            ->whereBetween('p.date', [$start, $end])
-            ->where('pr.type', '!=', 'is_service')
-            ->when($warehouseId, fn ($q) => $q->where('p.warehouse_id', $warehouseId),
-                fn ($q) => $q->whereIn('p.warehouse_id', $warehouseIds))
-            ->selectRaw('COALESCE(SUM(COALESCE(pv.cost, pr.cost, 0) * pd.quantity), 0) as total')
-            ->value('total');
+        // Helper: net stock-value change during [$rangeStart, $rangeEnd].
+        // Sign convention: inflows (purchases, sale returns, adjustment "add", transfer-in)
+        // are positive; outflows (sales, purchase returns, adjustment "sub", transfer-out)
+        // are negative. Caller subtracts this from end-of-range stock to rewind to start-of-range.
+        $stockDeltaForRange = function ($rangeStart, $rangeEnd) use ($warehouseId, $warehouseIds) {
+            if (!$rangeStart || !$rangeEnd || strcmp($rangeStart, $rangeEnd) > 0) {
+                return ['cost' => 0.0, 'price' => 0.0, 'adjustment_abs_cost' => 0.0];
+            }
 
-        // Get sale details for the period (to calculate stock value removed)
-        $saleDetailsValue = DB::table('sale_details as sd')
-            ->join('sales as s', 'sd.sale_id', '=', 's.id')
-            ->leftJoin('products as pr', 'sd.product_id', '=', 'pr.id')
-            ->leftJoin('product_variants as pv', function ($join) {
-                $join->on('sd.product_variant_id', '=', 'pv.id')
-                    ->whereNotNull('sd.product_variant_id');
-            })
-            ->whereNull('s.deleted_at')
-            ->where('s.statut', 'completed')
-            ->whereBetween('s.date', [$start, $end])
-            ->where('pr.type', '!=', 'is_service')
-            ->when($warehouseId, fn ($q) => $q->where('s.warehouse_id', $warehouseId),
-                fn ($q) => $q->whereIn('s.warehouse_id', $warehouseIds))
-            ->selectRaw('COALESCE(SUM(COALESCE(pv.cost, pr.cost, 0) * sd.quantity), 0) as total')
-            ->value('total');
+            $purchaseCost = (float) DB::table('purchase_details as pd')
+                ->join('purchases as p', 'pd.purchase_id', '=', 'p.id')
+                ->leftJoin('products as pr', 'pd.product_id', '=', 'pr.id')
+                ->leftJoin('product_variants as pv', function ($join) {
+                    $join->on('pd.product_variant_id', '=', 'pv.id')->whereNotNull('pd.product_variant_id');
+                })
+                ->whereNull('p.deleted_at')
+                ->where('p.statut', 'received')
+                ->whereBetween('p.date', [$rangeStart, $rangeEnd])
+                ->where('pr.type', '!=', 'is_service')
+                ->when($warehouseId, fn ($q) => $q->where('p.warehouse_id', $warehouseId),
+                    fn ($q) => $q->whereIn('p.warehouse_id', $warehouseIds))
+                ->selectRaw('COALESCE(SUM(COALESCE(pv.cost, pr.cost, 0) * pd.quantity), 0) as total')
+                ->value('total');
 
-        // Get purchase return details (stock value removed)
-        $purchaseReturnDetailsValue = DB::table('purchase_return_details as prd')
-            ->join('purchase_returns as pr', 'prd.purchase_return_id', '=', 'pr.id')
-            ->leftJoin('products as p', 'prd.product_id', '=', 'p.id')
-            ->leftJoin('product_variants as pv', function ($join) {
-                $join->on('prd.product_variant_id', '=', 'pv.id')
-                    ->whereNotNull('prd.product_variant_id');
-            })
-            ->whereNull('pr.deleted_at')
-            ->where('pr.statut', 'completed')
-            ->whereBetween('pr.date', [$start, $end])
-            ->where('p.type', '!=', 'is_service')
-            ->when($warehouseId, fn ($q) => $q->where('pr.warehouse_id', $warehouseId),
-                fn ($q) => $q->whereIn('pr.warehouse_id', $warehouseIds))
-            ->selectRaw('COALESCE(SUM(COALESCE(pv.cost, p.cost, 0) * prd.quantity), 0) as total')
-            ->value('total');
+            $purchasePrice = (float) DB::table('purchase_details as pd')
+                ->join('purchases as p', 'pd.purchase_id', '=', 'p.id')
+                ->leftJoin('products as pr', 'pd.product_id', '=', 'pr.id')
+                ->leftJoin('product_variants as pv', function ($join) {
+                    $join->on('pd.product_variant_id', '=', 'pv.id')->whereNotNull('pd.product_variant_id');
+                })
+                ->whereNull('p.deleted_at')
+                ->where('p.statut', 'received')
+                ->whereBetween('p.date', [$rangeStart, $rangeEnd])
+                ->where('pr.type', '!=', 'is_service')
+                ->when($warehouseId, fn ($q) => $q->where('p.warehouse_id', $warehouseId),
+                    fn ($q) => $q->whereIn('p.warehouse_id', $warehouseIds))
+                ->selectRaw('COALESCE(SUM(COALESCE(pv.price, pr.price, 0) * pd.quantity), 0) as total')
+                ->value('total');
 
-        // Get sale return details (stock value added back)
-        $saleReturnDetailsValue = DB::table('sale_return_details as srd')
-            ->join('sale_returns as sr', 'srd.sale_return_id', '=', 'sr.id')
-            ->leftJoin('products as p', 'srd.product_id', '=', 'p.id')
-            ->leftJoin('product_variants as pv', function ($join) {
-                $join->on('srd.product_variant_id', '=', 'pv.id')
-                    ->whereNotNull('srd.product_variant_id');
-            })
-            ->whereNull('sr.deleted_at')
-            ->where('sr.statut', 'received')
-            ->whereBetween('sr.date', [$start, $end])
-            ->where('p.type', '!=', 'is_service')
-            ->when($warehouseId, fn ($q) => $q->where('sr.warehouse_id', $warehouseId),
-                fn ($q) => $q->whereIn('sr.warehouse_id', $warehouseIds))
-            ->selectRaw('COALESCE(SUM(COALESCE(pv.cost, p.cost, 0) * srd.quantity), 0) as total')
-            ->value('total');
+            $saleCost = (float) DB::table('sale_details as sd')
+                ->join('sales as s', 'sd.sale_id', '=', 's.id')
+                ->leftJoin('products as pr', 'sd.product_id', '=', 'pr.id')
+                ->leftJoin('product_variants as pv', function ($join) {
+                    $join->on('sd.product_variant_id', '=', 'pv.id')->whereNotNull('sd.product_variant_id');
+                })
+                ->whereNull('s.deleted_at')
+                ->where('s.statut', 'completed')
+                ->whereBetween('s.date', [$rangeStart, $rangeEnd])
+                ->where('pr.type', '!=', 'is_service')
+                ->when($warehouseId, fn ($q) => $q->where('s.warehouse_id', $warehouseId),
+                    fn ($q) => $q->whereIn('s.warehouse_id', $warehouseIds))
+                ->selectRaw('COALESCE(SUM(COALESCE(pv.cost, pr.cost, 0) * sd.quantity), 0) as total')
+                ->value('total');
 
-        // Get adjustment details (net effect on stock)
-        $adjustmentDetailsValue = DB::table('adjustment_details as ad')
-            ->join('adjustments as a', 'ad.adjustment_id', '=', 'a.id')
-            ->leftJoin('products as p', 'ad.product_id', '=', 'p.id')
-            ->leftJoin('product_variants as pv', function ($join) {
-                $join->on('ad.product_variant_id', '=', 'pv.id')
-                    ->whereNotNull('ad.product_variant_id');
-            })
-            ->whereNull('a.deleted_at')
-            ->whereBetween('a.date', [$start, $end])
-            ->where('p.type', '!=', 'is_service')
-            ->when($warehouseId, fn ($q) => $q->where('a.warehouse_id', $warehouseId),
-                fn ($q) => $q->whereIn('a.warehouse_id', $warehouseIds))
-            ->selectRaw('COALESCE(SUM(
-                CASE 
-                    WHEN ad.type = "add" THEN COALESCE(pv.cost, p.cost, 0) * ad.quantity
-                    WHEN ad.type = "sub" THEN -COALESCE(pv.cost, p.cost, 0) * ad.quantity
-                    ELSE 0
-                END
-            ), 0) as total')
-            ->value('total');
+            $salePrice = (float) DB::table('sale_details as sd')
+                ->join('sales as s', 'sd.sale_id', '=', 's.id')
+                ->leftJoin('products as pr', 'sd.product_id', '=', 'pr.id')
+                ->leftJoin('product_variants as pv', function ($join) {
+                    $join->on('sd.product_variant_id', '=', 'pv.id')->whereNotNull('sd.product_variant_id');
+                })
+                ->whereNull('s.deleted_at')
+                ->where('s.statut', 'completed')
+                ->whereBetween('s.date', [$rangeStart, $rangeEnd])
+                ->where('pr.type', '!=', 'is_service')
+                ->when($warehouseId, fn ($q) => $q->where('s.warehouse_id', $warehouseId),
+                    fn ($q) => $q->whereIn('s.warehouse_id', $warehouseIds))
+                ->selectRaw('COALESCE(SUM(COALESCE(pv.price, pr.price, 0) * sd.quantity), 0) as total')
+                ->value('total');
 
-        // Calculate opening stock by purchase price: Closing - Purchases + Sales - Purchase Returns + Sale Returns - Adjustments
-        $openingStockPurchase = $closingStockPurchase 
-            - $purchaseDetailsValue 
-            + $saleDetailsValue 
-            - $purchaseReturnDetailsValue 
-            + $saleReturnDetailsValue 
-            - $adjustmentDetailsValue;
+            $purchaseReturnCost = (float) DB::table('purchase_return_details as prd')
+                ->join('purchase_returns as pr', 'prd.purchase_return_id', '=', 'pr.id')
+                ->leftJoin('products as p', 'prd.product_id', '=', 'p.id')
+                ->leftJoin('product_variants as pv', function ($join) {
+                    $join->on('prd.product_variant_id', '=', 'pv.id')->whereNotNull('prd.product_variant_id');
+                })
+                ->whereNull('pr.deleted_at')
+                ->where('pr.statut', 'completed')
+                ->whereBetween('pr.date', [$rangeStart, $rangeEnd])
+                ->where('p.type', '!=', 'is_service')
+                ->when($warehouseId, fn ($q) => $q->where('pr.warehouse_id', $warehouseId),
+                    fn ($q) => $q->whereIn('pr.warehouse_id', $warehouseIds))
+                ->selectRaw('COALESCE(SUM(COALESCE(pv.cost, p.cost, 0) * prd.quantity), 0) as total')
+                ->value('total');
 
-        // For sale price, we need to calculate similarly but using price instead of cost
-        $purchaseDetailsPrice = DB::table('purchase_details as pd')
-            ->join('purchases as p', 'pd.purchase_id', '=', 'p.id')
-            ->leftJoin('products as pr', 'pd.product_id', '=', 'pr.id')
-            ->leftJoin('product_variants as pv', function ($join) {
-                $join->on('pd.product_variant_id', '=', 'pv.id')
-                    ->whereNotNull('pd.product_variant_id');
-            })
-            ->whereNull('p.deleted_at')
-            ->where('p.statut', 'received')
-            ->whereBetween('p.date', [$start, $end])
-            ->where('pr.type', '!=', 'is_service')
-            ->when($warehouseId, fn ($q) => $q->where('p.warehouse_id', $warehouseId),
-                fn ($q) => $q->whereIn('p.warehouse_id', $warehouseIds))
-            ->selectRaw('COALESCE(SUM(COALESCE(pv.price, pr.price, 0) * pd.quantity), 0) as total')
-            ->value('total');
+            $purchaseReturnPrice = (float) DB::table('purchase_return_details as prd')
+                ->join('purchase_returns as pr', 'prd.purchase_return_id', '=', 'pr.id')
+                ->leftJoin('products as p', 'prd.product_id', '=', 'p.id')
+                ->leftJoin('product_variants as pv', function ($join) {
+                    $join->on('prd.product_variant_id', '=', 'pv.id')->whereNotNull('prd.product_variant_id');
+                })
+                ->whereNull('pr.deleted_at')
+                ->where('pr.statut', 'completed')
+                ->whereBetween('pr.date', [$rangeStart, $rangeEnd])
+                ->where('p.type', '!=', 'is_service')
+                ->when($warehouseId, fn ($q) => $q->where('pr.warehouse_id', $warehouseId),
+                    fn ($q) => $q->whereIn('pr.warehouse_id', $warehouseIds))
+                ->selectRaw('COALESCE(SUM(COALESCE(pv.price, p.price, 0) * prd.quantity), 0) as total')
+                ->value('total');
 
-        $saleDetailsPrice = DB::table('sale_details as sd')
-            ->join('sales as s', 'sd.sale_id', '=', 's.id')
-            ->leftJoin('products as pr', 'sd.product_id', '=', 'pr.id')
-            ->leftJoin('product_variants as pv', function ($join) {
-                $join->on('sd.product_variant_id', '=', 'pv.id')
-                    ->whereNotNull('sd.product_variant_id');
-            })
-            ->whereNull('s.deleted_at')
-            ->where('s.statut', 'completed')
-            ->whereBetween('s.date', [$start, $end])
-            ->where('pr.type', '!=', 'is_service')
-            ->when($warehouseId, fn ($q) => $q->where('s.warehouse_id', $warehouseId),
-                fn ($q) => $q->whereIn('s.warehouse_id', $warehouseIds))
-            ->selectRaw('COALESCE(SUM(COALESCE(pv.price, pr.price, 0) * sd.quantity), 0) as total')
-            ->value('total');
+            $saleReturnCost = (float) DB::table('sale_return_details as srd')
+                ->join('sale_returns as sr', 'srd.sale_return_id', '=', 'sr.id')
+                ->leftJoin('products as p', 'srd.product_id', '=', 'p.id')
+                ->leftJoin('product_variants as pv', function ($join) {
+                    $join->on('srd.product_variant_id', '=', 'pv.id')->whereNotNull('srd.product_variant_id');
+                })
+                ->whereNull('sr.deleted_at')
+                ->where('sr.statut', 'received')
+                ->whereBetween('sr.date', [$rangeStart, $rangeEnd])
+                ->where('p.type', '!=', 'is_service')
+                ->when($warehouseId, fn ($q) => $q->where('sr.warehouse_id', $warehouseId),
+                    fn ($q) => $q->whereIn('sr.warehouse_id', $warehouseIds))
+                ->selectRaw('COALESCE(SUM(COALESCE(pv.cost, p.cost, 0) * srd.quantity), 0) as total')
+                ->value('total');
 
-        $purchaseReturnDetailsPrice = DB::table('purchase_return_details as prd')
-            ->join('purchase_returns as pr', 'prd.purchase_return_id', '=', 'pr.id')
-            ->leftJoin('products as p', 'prd.product_id', '=', 'p.id')
-            ->leftJoin('product_variants as pv', function ($join) {
-                $join->on('prd.product_variant_id', '=', 'pv.id')
-                    ->whereNotNull('prd.product_variant_id');
-            })
-            ->whereNull('pr.deleted_at')
-            ->where('pr.statut', 'completed')
-            ->whereBetween('pr.date', [$start, $end])
-            ->where('p.type', '!=', 'is_service')
-            ->when($warehouseId, fn ($q) => $q->where('pr.warehouse_id', $warehouseId),
-                fn ($q) => $q->whereIn('pr.warehouse_id', $warehouseIds))
-            ->selectRaw('COALESCE(SUM(COALESCE(pv.price, p.price, 0) * prd.quantity), 0) as total')
-            ->value('total');
+            $saleReturnPrice = (float) DB::table('sale_return_details as srd')
+                ->join('sale_returns as sr', 'srd.sale_return_id', '=', 'sr.id')
+                ->leftJoin('products as p', 'srd.product_id', '=', 'p.id')
+                ->leftJoin('product_variants as pv', function ($join) {
+                    $join->on('srd.product_variant_id', '=', 'pv.id')->whereNotNull('srd.product_variant_id');
+                })
+                ->whereNull('sr.deleted_at')
+                ->where('sr.statut', 'received')
+                ->whereBetween('sr.date', [$rangeStart, $rangeEnd])
+                ->where('p.type', '!=', 'is_service')
+                ->when($warehouseId, fn ($q) => $q->where('sr.warehouse_id', $warehouseId),
+                    fn ($q) => $q->whereIn('sr.warehouse_id', $warehouseIds))
+                ->selectRaw('COALESCE(SUM(COALESCE(pv.price, p.price, 0) * srd.quantity), 0) as total')
+                ->value('total');
 
-        $saleReturnDetailsPrice = DB::table('sale_return_details as srd')
-            ->join('sale_returns as sr', 'srd.sale_return_id', '=', 'sr.id')
-            ->leftJoin('products as p', 'srd.product_id', '=', 'p.id')
-            ->leftJoin('product_variants as pv', function ($join) {
-                $join->on('srd.product_variant_id', '=', 'pv.id')
-                    ->whereNotNull('srd.product_variant_id');
-            })
-            ->whereNull('sr.deleted_at')
-            ->where('sr.statut', 'received')
-            ->whereBetween('sr.date', [$start, $end])
-            ->where('p.type', '!=', 'is_service')
-            ->when($warehouseId, fn ($q) => $q->where('sr.warehouse_id', $warehouseId),
-                fn ($q) => $q->whereIn('sr.warehouse_id', $warehouseIds))
-            ->selectRaw('COALESCE(SUM(COALESCE(pv.price, p.price, 0) * srd.quantity), 0) as total')
-            ->value('total');
+            $adjustmentNetCost = (float) DB::table('adjustment_details as ad')
+                ->join('adjustments as a', 'ad.adjustment_id', '=', 'a.id')
+                ->leftJoin('products as p', 'ad.product_id', '=', 'p.id')
+                ->leftJoin('product_variants as pv', function ($join) {
+                    $join->on('ad.product_variant_id', '=', 'pv.id')->whereNotNull('ad.product_variant_id');
+                })
+                ->whereNull('a.deleted_at')
+                ->whereBetween('a.date', [$rangeStart, $rangeEnd])
+                ->where('p.type', '!=', 'is_service')
+                ->when($warehouseId, fn ($q) => $q->where('a.warehouse_id', $warehouseId),
+                    fn ($q) => $q->whereIn('a.warehouse_id', $warehouseIds))
+                ->selectRaw("COALESCE(SUM(
+                    CASE
+                        WHEN ad.type = 'add' THEN COALESCE(pv.cost, p.cost, 0) * ad.quantity
+                        WHEN ad.type = 'sub' THEN -COALESCE(pv.cost, p.cost, 0) * ad.quantity
+                        ELSE 0
+                    END
+                ), 0) as total")
+                ->value('total');
 
-        $adjustmentDetailsPrice = DB::table('adjustment_details as ad')
-            ->join('adjustments as a', 'ad.adjustment_id', '=', 'a.id')
-            ->leftJoin('products as p', 'ad.product_id', '=', 'p.id')
-            ->leftJoin('product_variants as pv', function ($join) {
-                $join->on('ad.product_variant_id', '=', 'pv.id')
-                    ->whereNotNull('ad.product_variant_id');
-            })
-            ->whereNull('a.deleted_at')
-            ->whereBetween('a.date', [$start, $end])
-            ->where('p.type', '!=', 'is_service')
-            ->when($warehouseId, fn ($q) => $q->where('a.warehouse_id', $warehouseId),
-                fn ($q) => $q->whereIn('a.warehouse_id', $warehouseIds))
-            ->selectRaw('COALESCE(SUM(
-                CASE 
-                    WHEN ad.type = "add" THEN COALESCE(pv.price, p.price, 0) * ad.quantity
-                    WHEN ad.type = "sub" THEN -COALESCE(pv.price, p.price, 0) * ad.quantity
-                    ELSE 0
-                END
-            ), 0) as total')
-            ->value('total');
+            $adjustmentNetPrice = (float) DB::table('adjustment_details as ad')
+                ->join('adjustments as a', 'ad.adjustment_id', '=', 'a.id')
+                ->leftJoin('products as p', 'ad.product_id', '=', 'p.id')
+                ->leftJoin('product_variants as pv', function ($join) {
+                    $join->on('ad.product_variant_id', '=', 'pv.id')->whereNotNull('ad.product_variant_id');
+                })
+                ->whereNull('a.deleted_at')
+                ->whereBetween('a.date', [$rangeStart, $rangeEnd])
+                ->where('p.type', '!=', 'is_service')
+                ->when($warehouseId, fn ($q) => $q->where('a.warehouse_id', $warehouseId),
+                    fn ($q) => $q->whereIn('a.warehouse_id', $warehouseIds))
+                ->selectRaw("COALESCE(SUM(
+                    CASE
+                        WHEN ad.type = 'add' THEN COALESCE(pv.price, p.price, 0) * ad.quantity
+                        WHEN ad.type = 'sub' THEN -COALESCE(pv.price, p.price, 0) * ad.quantity
+                        ELSE 0
+                    END
+                ), 0) as total")
+                ->value('total');
 
-        // -------------------- Transfer Details --------------------
-        // Outgoing transfers (from_warehouse_id = our warehouse) - stock was removed, so add back for opening
-        $transferOutDetailsCost = DB::table('transfer_details as td')
-            ->join('transfers as t', 'td.transfer_id', '=', 't.id')
-            ->leftJoin('products as p', 'td.product_id', '=', 'p.id')
-            ->leftJoin('product_variants as pv', function ($join) {
-                $join->on('td.product_variant_id', '=', 'pv.id')
-                    ->whereNotNull('td.product_variant_id');
-            })
-            ->whereNull('t.deleted_at')
-            ->where('t.statut', 'completed')
-            ->whereBetween('t.date', [$start, $end])
-            ->where('p.type', '!=', 'is_service')
-            ->when($warehouseId, fn ($q) => $q->where('t.from_warehouse_id', $warehouseId),
-                fn ($q) => $q->whereIn('t.from_warehouse_id', $warehouseIds))
-            ->selectRaw('COALESCE(SUM(COALESCE(pv.cost, p.cost, 0) * td.quantity), 0) as total')
-            ->value('total');
+            // Sum of absolute per-row values — for the "Total Stock Adjustment" display
+            $adjustmentAbsCost = (float) DB::table('adjustment_details as ad')
+                ->join('adjustments as a', 'ad.adjustment_id', '=', 'a.id')
+                ->leftJoin('products as p', 'ad.product_id', '=', 'p.id')
+                ->leftJoin('product_variants as pv', function ($join) {
+                    $join->on('ad.product_variant_id', '=', 'pv.id')->whereNotNull('ad.product_variant_id');
+                })
+                ->whereNull('a.deleted_at')
+                ->whereBetween('a.date', [$rangeStart, $rangeEnd])
+                ->where('p.type', '!=', 'is_service')
+                ->when($warehouseId, fn ($q) => $q->where('a.warehouse_id', $warehouseId),
+                    fn ($q) => $q->whereIn('a.warehouse_id', $warehouseIds))
+                ->selectRaw('COALESCE(SUM(ABS(COALESCE(pv.cost, p.cost, 0) * ad.quantity)), 0) as total')
+                ->value('total');
 
-        // Incoming transfers (to_warehouse_id = our warehouse) - stock was added, so subtract for opening
-        $transferInDetailsCost = DB::table('transfer_details as td')
-            ->join('transfers as t', 'td.transfer_id', '=', 't.id')
-            ->leftJoin('products as p', 'td.product_id', '=', 'p.id')
-            ->leftJoin('product_variants as pv', function ($join) {
-                $join->on('td.product_variant_id', '=', 'pv.id')
-                    ->whereNotNull('td.product_variant_id');
-            })
-            ->whereNull('t.deleted_at')
-            ->where('t.statut', 'completed')
-            ->whereBetween('t.date', [$start, $end])
-            ->where('p.type', '!=', 'is_service')
-            ->when($warehouseId, fn ($q) => $q->where('t.to_warehouse_id', $warehouseId),
-                fn ($q) => $q->whereIn('t.to_warehouse_id', $warehouseIds))
-            ->selectRaw('COALESCE(SUM(COALESCE(pv.cost, p.cost, 0) * td.quantity), 0) as total')
-            ->value('total');
+            $transferOutCost = (float) DB::table('transfer_details as td')
+                ->join('transfers as t', 'td.transfer_id', '=', 't.id')
+                ->leftJoin('products as p', 'td.product_id', '=', 'p.id')
+                ->leftJoin('product_variants as pv', function ($join) {
+                    $join->on('td.product_variant_id', '=', 'pv.id')->whereNotNull('td.product_variant_id');
+                })
+                ->whereNull('t.deleted_at')
+                ->where('t.statut', 'completed')
+                ->whereBetween('t.date', [$rangeStart, $rangeEnd])
+                ->where('p.type', '!=', 'is_service')
+                ->when($warehouseId, fn ($q) => $q->where('t.from_warehouse_id', $warehouseId),
+                    fn ($q) => $q->whereIn('t.from_warehouse_id', $warehouseIds))
+                ->selectRaw('COALESCE(SUM(COALESCE(pv.cost, p.cost, 0) * td.quantity), 0) as total')
+                ->value('total');
 
-        // Transfer details for sale price calculation
-        $transferOutDetailsPrice = DB::table('transfer_details as td')
-            ->join('transfers as t', 'td.transfer_id', '=', 't.id')
-            ->leftJoin('products as p', 'td.product_id', '=', 'p.id')
-            ->leftJoin('product_variants as pv', function ($join) {
-                $join->on('td.product_variant_id', '=', 'pv.id')
-                    ->whereNotNull('td.product_variant_id');
-            })
-            ->whereNull('t.deleted_at')
-            ->where('t.statut', 'completed')
-            ->whereBetween('t.date', [$start, $end])
-            ->where('p.type', '!=', 'is_service')
-            ->when($warehouseId, fn ($q) => $q->where('t.from_warehouse_id', $warehouseId),
-                fn ($q) => $q->whereIn('t.from_warehouse_id', $warehouseIds))
-            ->selectRaw('COALESCE(SUM(COALESCE(pv.price, p.price, 0) * td.quantity), 0) as total')
-            ->value('total');
+            $transferOutPrice = (float) DB::table('transfer_details as td')
+                ->join('transfers as t', 'td.transfer_id', '=', 't.id')
+                ->leftJoin('products as p', 'td.product_id', '=', 'p.id')
+                ->leftJoin('product_variants as pv', function ($join) {
+                    $join->on('td.product_variant_id', '=', 'pv.id')->whereNotNull('td.product_variant_id');
+                })
+                ->whereNull('t.deleted_at')
+                ->where('t.statut', 'completed')
+                ->whereBetween('t.date', [$rangeStart, $rangeEnd])
+                ->where('p.type', '!=', 'is_service')
+                ->when($warehouseId, fn ($q) => $q->where('t.from_warehouse_id', $warehouseId),
+                    fn ($q) => $q->whereIn('t.from_warehouse_id', $warehouseIds))
+                ->selectRaw('COALESCE(SUM(COALESCE(pv.price, p.price, 0) * td.quantity), 0) as total')
+                ->value('total');
 
-        $transferInDetailsPrice = DB::table('transfer_details as td')
-            ->join('transfers as t', 'td.transfer_id', '=', 't.id')
-            ->leftJoin('products as p', 'td.product_id', '=', 'p.id')
-            ->leftJoin('product_variants as pv', function ($join) {
-                $join->on('td.product_variant_id', '=', 'pv.id')
-                    ->whereNotNull('td.product_variant_id');
-            })
-            ->whereNull('t.deleted_at')
-            ->where('t.statut', 'completed')
-            ->whereBetween('t.date', [$start, $end])
-            ->where('p.type', '!=', 'is_service')
-            ->when($warehouseId, fn ($q) => $q->where('t.to_warehouse_id', $warehouseId),
-                fn ($q) => $q->whereIn('t.to_warehouse_id', $warehouseIds))
-            ->selectRaw('COALESCE(SUM(COALESCE(pv.price, p.price, 0) * td.quantity), 0) as total')
-            ->value('total');
+            $transferInCost = (float) DB::table('transfer_details as td')
+                ->join('transfers as t', 'td.transfer_id', '=', 't.id')
+                ->leftJoin('products as p', 'td.product_id', '=', 'p.id')
+                ->leftJoin('product_variants as pv', function ($join) {
+                    $join->on('td.product_variant_id', '=', 'pv.id')->whereNotNull('td.product_variant_id');
+                })
+                ->whereNull('t.deleted_at')
+                ->where('t.statut', 'completed')
+                ->whereBetween('t.date', [$rangeStart, $rangeEnd])
+                ->where('p.type', '!=', 'is_service')
+                ->when($warehouseId, fn ($q) => $q->where('t.to_warehouse_id', $warehouseId),
+                    fn ($q) => $q->whereIn('t.to_warehouse_id', $warehouseIds))
+                ->selectRaw('COALESCE(SUM(COALESCE(pv.cost, p.cost, 0) * td.quantity), 0) as total')
+                ->value('total');
 
-        // Calculate opening stock by purchase price: Closing - Purchases + Sales - Purchase Returns + Sale Returns - Adjustments + Transfer Out - Transfer In
-        $openingStockPurchase = $closingStockPurchase 
-            - $purchaseDetailsValue 
-            + $saleDetailsValue 
-            - $purchaseReturnDetailsValue 
-            + $saleReturnDetailsValue 
-            - $adjustmentDetailsValue
-            + $transferOutDetailsCost
-            - $transferInDetailsCost;
+            $transferInPrice = (float) DB::table('transfer_details as td')
+                ->join('transfers as t', 'td.transfer_id', '=', 't.id')
+                ->leftJoin('products as p', 'td.product_id', '=', 'p.id')
+                ->leftJoin('product_variants as pv', function ($join) {
+                    $join->on('td.product_variant_id', '=', 'pv.id')->whereNotNull('td.product_variant_id');
+                })
+                ->whereNull('t.deleted_at')
+                ->where('t.statut', 'completed')
+                ->whereBetween('t.date', [$rangeStart, $rangeEnd])
+                ->where('p.type', '!=', 'is_service')
+                ->when($warehouseId, fn ($q) => $q->where('t.to_warehouse_id', $warehouseId),
+                    fn ($q) => $q->whereIn('t.to_warehouse_id', $warehouseIds))
+                ->selectRaw('COALESCE(SUM(COALESCE(pv.price, p.price, 0) * td.quantity), 0) as total')
+                ->value('total');
 
-        // Calculate opening stock by sale price
-        $openingStockSale = $closingStockSale 
-            - $purchaseDetailsPrice 
-            + $saleDetailsPrice 
-            - $purchaseReturnDetailsPrice 
-            + $saleReturnDetailsPrice 
-            - $adjustmentDetailsPrice
-            + $transferOutDetailsPrice
-            - $transferInDetailsPrice;
+            $costDelta = $purchaseCost - $saleCost - $purchaseReturnCost + $saleReturnCost
+                + $adjustmentNetCost + $transferInCost - $transferOutCost;
+            $priceDelta = $purchasePrice - $salePrice - $purchaseReturnPrice + $saleReturnPrice
+                + $adjustmentNetPrice + $transferInPrice - $transferOutPrice;
+
+            return [
+                'cost' => $costDelta,
+                'price' => $priceDelta,
+                'adjustment_abs_cost' => $adjustmentAbsCost,
+            ];
+        };
+
+        // -------------------- Closing Stock (as of $end) --------------------
+        // Rewind transactions that happened AFTER $end to get the stock state at $end.
+        $dayAfterEnd = Carbon::parse($end)->addDay()->toDateString();
+        $postEndDelta = (strcmp($dayAfterEnd, $today) <= 0)
+            ? $stockDeltaForRange($dayAfterEnd, $today)
+            : ['cost' => 0.0, 'price' => 0.0, 'adjustment_abs_cost' => 0.0];
+
+        $closingStockPurchase = $currentStockPurchase - $postEndDelta['cost'];
+        $closingStockSale = $currentStockSale - $postEndDelta['price'];
+
+        // -------------------- Opening Stock (as of $start) --------------------
+        // Rewind the period's transactions from the closing state.
+        $periodDelta = $stockDeltaForRange($start, $end);
+        $openingStockPurchase = $closingStockPurchase - $periodDelta['cost'];
+        $openingStockSale = $closingStockSale - $periodDelta['price'];
 
         // -------------------- Purchases --------------------
         // Total Purchase (Excl. tax, Discount) - Using TaxNet and discount
@@ -2627,10 +2776,9 @@ class ReportController extends BaseController
             ->value('total');
 
         // -------------------- Adjustments & Expenses --------------------
-        // Total Stock Adjustment - Use the adjustment details value we already calculated (by cost)
-        // Note: adjustments table doesn't have GrandTotal, so we use the value from adjustment_details
-        // This represents the net monetary value of stock adjustments
-        $totalStockAdjustment = abs($adjustmentDetailsValue);
+        // Sum of absolute per-row adjustment values — reflects total activity volume,
+        // not the net of adds and subs (which can cancel out and hide real movement).
+        $totalStockAdjustment = $periodDelta['adjustment_abs_cost'];
 
         // Total Expense
         $totalExpense = (float) Expense::whereNull('deleted_at')
@@ -2645,10 +2793,6 @@ class ReportController extends BaseController
             ->where($applyTransferWarehouse)
             ->selectRaw('COALESCE(SUM(COALESCE(shipping, 0)), 0) as total')
             ->value('total');
-
-        // Ensure opening stock is not negative
-        $openingStockPurchase = max(0, $openingStockPurchase);
-        $openingStockSale = max(0, $openingStockSale);
 
         // -------------------- Compose response --------------------
         return response()->json([
@@ -2671,6 +2815,7 @@ class ReportController extends BaseController
             'warehouses' => $warehouses,
         ]);
     }
+    
 
     // ----------------- Return Ratio Report -----------------------\\
 
@@ -2872,7 +3017,7 @@ class ReportController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $data = [];
 
         $users = User::where(function ($query) use ($request) {
@@ -3469,7 +3614,7 @@ class ReportController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $data = [];
 
         // get warehouses assigned to user
@@ -3567,6 +3712,9 @@ class ReportController extends BaseController
         // Backward compatibility: If record_view is null, fall back to role permission check
         $ShowRecord = $user->hasRecordView();
 
+        /**
+         * ✅ Add restriction by user's assigned warehouses (no other behavior changed)
+         */
         $is_all_warehouses = $user->is_all_warehouses;
 
         $allowedWarehouseIds = [];
@@ -3590,6 +3738,7 @@ class ReportController extends BaseController
                     });
                 }
             })
+            // ✅ warehouse restriction via related sale.warehouse_id
             ->where(function ($query) use ($is_all_warehouses, $allowedWarehouseIds, $warehouse_id) {
                 if (! $is_all_warehouses) {
                     $query->whereHas('sale', function ($q) use ($allowedWarehouseIds) {
@@ -3701,6 +3850,9 @@ class ReportController extends BaseController
         // Backward compatibility: If record_view is null, fall back to role permission check
         $ShowRecord = $user->hasRecordView();
 
+        /**
+         * ✅ Add restriction by user's assigned warehouses (no other behavior changed)
+         */
         $is_all_warehouses = $user->is_all_warehouses;
 
         $allowedWarehouseIds = [];
@@ -3724,6 +3876,7 @@ class ReportController extends BaseController
                     });
                 }
             })
+            // ✅ warehouse restriction via related quotation.warehouse_id
             ->where(function ($query) use ($is_all_warehouses, $allowedWarehouseIds, $warehouse_id) {
                 if (! $is_all_warehouses) {
                     $query->whereHas('quotation', function ($q) use ($allowedWarehouseIds) {
@@ -3834,6 +3987,9 @@ class ReportController extends BaseController
         // Backward compatibility: If record_view is null, fall back to role permission check
         $ShowRecord = $user->hasRecordView();
 
+        /**
+         * ✅ Add restriction by user's assigned warehouses (no other behavior changed)
+         */
         $is_all_warehouses = $user->is_all_warehouses;
 
         $allowedWarehouseIds = [];
@@ -3857,6 +4013,7 @@ class ReportController extends BaseController
                     });
                 }
             })
+            // ✅ warehouse restriction via related purchase.warehouse_id
             ->where(function ($query) use ($is_all_warehouses, $allowedWarehouseIds, $warehouse_id) {
                 if (! $is_all_warehouses) {
                     $query->whereHas('purchase', function ($q) use ($allowedWarehouseIds) {
@@ -3964,6 +4121,9 @@ class ReportController extends BaseController
         // Backward compatibility: If record_view is null, fall back to role permission check
         $ShowRecord = $user->hasRecordView();
 
+        /**
+         * ✅ Add restriction by user's assigned warehouses (no other behavior changed)
+         */
         $is_all_warehouses = $user->is_all_warehouses;
 
         $allowedWarehouseIds = [];
@@ -3992,6 +4152,7 @@ class ReportController extends BaseController
                     });
                 }
             })
+            // ✅ warehouse restriction via related PurchaseReturn.warehouse_id
             ->where(function ($query) use ($is_all_warehouses, $allowedWarehouseIds, $warehouse_id) {
                 if (! $is_all_warehouses) {
                     $query->whereHas('PurchaseReturn', function ($q) use ($allowedWarehouseIds) {
@@ -4178,6 +4339,9 @@ class ReportController extends BaseController
         // Backward compatibility: If record_view is null, fall back to role permission check
         $ShowRecord = $user->hasRecordView();
 
+        /**
+         * ✅ Add restriction by user's assigned warehouses (no other behavior changed)
+         */
         $is_all_warehouses = $user->is_all_warehouses;
 
         $allowedWarehouseIds = [];
@@ -4206,6 +4370,7 @@ class ReportController extends BaseController
                     });
                 }
             })
+            // ✅ warehouse restriction via related SaleReturn.warehouse_id
             ->where(function ($query) use ($is_all_warehouses, $allowedWarehouseIds, $warehouse_id) {
                 if (! $is_all_warehouses) {
                     $query->whereHas('SaleReturn', function ($q) use ($allowedWarehouseIds) {
@@ -4346,6 +4511,7 @@ class ReportController extends BaseController
                     });
                 }
             })
+            // ✅ warehouse restriction via related transfer from/to warehouse
             ->where(function ($query) use ($is_all_warehouses, $allowedWarehouseIds, $warehouse_id) {
                 if (! $is_all_warehouses) {
                     $query->whereHas('transfer', function ($q) use ($allowedWarehouseIds) {
@@ -4447,6 +4613,9 @@ class ReportController extends BaseController
         // Backward compatibility: If record_view is null, fall back to role permission check
         $ShowRecord = $user->hasRecordView();
 
+        /**
+         * ✅ Add restriction by user's assigned warehouses (no other behavior changed)
+         */
         $is_all_warehouses = $user->is_all_warehouses;
 
         $allowedWarehouseIds = [];
@@ -4470,6 +4639,7 @@ class ReportController extends BaseController
                     });
                 }
             })
+            // ✅ warehouse restriction via related adjustment.warehouse_id
             ->where(function ($query) use ($is_all_warehouses, $allowedWarehouseIds, $warehouse_id) {
                 if (! $is_all_warehouses) {
                     $query->whereHas('adjustment', function ($q) use ($allowedWarehouseIds) {
@@ -4563,9 +4733,9 @@ class ReportController extends BaseController
 
             $item_sale['date'] = $Sale['date'];
             $item_sale['Ref'] = $Sale['Ref'];
-            $item_sale['GrandTotal'] = number_format($Sale['GrandTotal'], 2, '.', '');
-            $item_sale['paid_amount'] = number_format($Sale['paid_amount'], 2, '.', '');
-            $item_sale['due'] = number_format($item_sale['GrandTotal'] - $item_sale['paid_amount'], 2, '.', '');
+            $item_sale['GrandTotal'] = number_format($Sale['GrandTotal'], helpers::price_decimals(), '.', '');
+            $item_sale['paid_amount'] = number_format($Sale['paid_amount'], helpers::price_decimals(), '.', '');
+            $item_sale['due'] = number_format($item_sale['GrandTotal'] - $item_sale['paid_amount'], helpers::price_decimals(), '.', '');
             $item_sale['payment_status'] = $Sale['payment_statut'];
 
             $sales_details[] = $item_sale;
@@ -4605,12 +4775,21 @@ class ReportController extends BaseController
         $symbol = $helpers->Get_Currency();
         $settings = Setting::where('deleted_at', '=', null)->first();
 
-        $pdf = \PDF::loadView('pdf.report_client_pdf', [
+        $html = view('pdf.report_client_pdf', [
             'symbol' => $symbol,
             'client' => $data,
             'sales' => $sales_details,
             'setting' => $settings,
-        ]);
+        ])->render();
+
+        $arabic = new Arabic;
+        $p = $arabic->arIdentify($html);
+        for ($i = count($p) - 1; $i >= 0; $i -= 2) {
+            $utf8ar = $arabic->utf8Glyphs(substr($html, $p[$i - 1], $p[$i] - $p[$i - 1]));
+            $html = substr_replace($html, $utf8ar, $p[$i - 1], $p[$i] - $p[$i - 1]);
+        }
+
+        $pdf = \PDF::loadHTML($html, 'UTF-8');
 
         return $pdf->download('report_client.pdf');
 
@@ -4637,9 +4816,9 @@ class ReportController extends BaseController
 
             $item_purchase['date'] = $purchase['date'];
             $item_purchase['Ref'] = $purchase['Ref'];
-            $item_purchase['GrandTotal'] = number_format($purchase['GrandTotal'], 2, '.', '');
-            $item_purchase['paid_amount'] = number_format($purchase['paid_amount'], 2, '.', '');
-            $item_purchase['due'] = number_format($item_purchase['GrandTotal'] - $item_purchase['paid_amount'], 2, '.', '');
+            $item_purchase['GrandTotal'] = number_format($purchase['GrandTotal'], helpers::price_decimals(), '.', '');
+            $item_purchase['paid_amount'] = number_format($purchase['paid_amount'], helpers::price_decimals(), '.', '');
+            $item_purchase['due'] = number_format($item_purchase['GrandTotal'] - $item_purchase['paid_amount'], helpers::price_decimals(), '.', '');
             $item_purchase['payment_status'] = $purchase['payment_statut'];
 
             $purchases_details[] = $item_purchase;
@@ -4679,12 +4858,21 @@ class ReportController extends BaseController
         $symbol = $helpers->Get_Currency();
         $settings = Setting::where('deleted_at', '=', null)->first();
 
-        $pdf = \PDF::loadView('pdf.report_provider_pdf', [
+        $html = view('pdf.report_provider_pdf', [
             'symbol' => $symbol,
             'provider' => $data,
             'purchases' => $purchases_details,
             'setting' => $settings,
-        ]);
+        ])->render();
+
+        $arabic = new Arabic;
+        $p = $arabic->arIdentify($html);
+        for ($i = count($p) - 1; $i >= 0; $i -= 2) {
+            $utf8ar = $arabic->utf8Glyphs(substr($html, $p[$i - 1], $p[$i] - $p[$i - 1]));
+            $html = substr_replace($html, $utf8ar, $p[$i - 1], $p[$i] - $p[$i - 1]);
+        }
+
+        $pdf = \PDF::loadHTML($html, 'UTF-8');
 
         return $pdf->download('report_provider.pdf');
 
@@ -4896,6 +5084,9 @@ class ReportController extends BaseController
         // Backward compatibility: If record_view is null, fall back to role permission check
         $ShowRecord = $user->hasRecordView();
 
+        /**
+         * ✅ Add restriction by user's assigned warehouses (no other behavior changed)
+         */
         $is_all_warehouses = $user->is_all_warehouses;
 
         $allowedWarehouseIds = [];
@@ -4919,6 +5110,7 @@ class ReportController extends BaseController
                     });
                 }
             })
+            // ✅ warehouse restriction via related sale.warehouse_id
             ->where(function ($query) use ($is_all_warehouses, $allowedWarehouseIds) {
                 if (! $is_all_warehouses) {
                     $query->whereHas('sale', function ($q) use ($allowedWarehouseIds) {
@@ -4951,6 +5143,7 @@ class ReportController extends BaseController
             })
 
             ->where(function ($query) use ($warehouse_id) {
+                // ✅ keep existing UI warehouse filter but validated
                 return $query->when($warehouse_id, function ($query) use ($warehouse_id) {
                     return $query->where(function ($query) use ($warehouse_id) {
                         return $query->whereHas('sale', function ($q) use ($warehouse_id) {
@@ -5090,6 +5283,9 @@ class ReportController extends BaseController
         // Backward compatibility: If record_view is null, fall back to role permission check
         $view_records = $user->hasRecordView();
 
+        /**
+         * ✅ Add restriction by user's assigned warehouses (no other behavior changed)
+         */
         $is_all_warehouses = $user->is_all_warehouses;
 
         $allowedWarehouseIds = [];
@@ -5112,7 +5308,7 @@ class ReportController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $helpers = new helpers;
 
         // Filter fields With Params to retrieve
@@ -5134,6 +5330,7 @@ class ReportController extends BaseController
                     });
                 }
             })
+            // ✅ warehouse restriction via related sale.warehouse_id
             ->where(function ($query) use ($is_all_warehouses, $allowedWarehouseIds) {
                 if (! $is_all_warehouses) {
                     $query->whereHas('sale', function ($q) use ($allowedWarehouseIds) {
@@ -5154,6 +5351,7 @@ class ReportController extends BaseController
                 });
             })
             ->where(function ($query) use ($warehouse_id) {
+                // ✅ keep existing UI filter but now validated (and does nothing if not provided)
                 return $query->when($warehouse_id, function ($query) use ($warehouse_id) {
                     return $query->whereHas('sale', function ($q) use ($warehouse_id) {
                         $q->where('warehouse_id', '=', $warehouse_id);
@@ -5277,6 +5475,9 @@ class ReportController extends BaseController
         // Backward compatibility: If record_view is null, fall back to role permission check
         $view_records = $user->hasRecordView();
 
+        /**
+         * ✅ Add restriction by user's assigned warehouses (no other behavior changed)
+         */
         $is_all_warehouses = $user->is_all_warehouses;
 
         $allowedWarehouseIds = [];
@@ -5299,7 +5500,7 @@ class ReportController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $helpers = new helpers;
 
         // Filter fields With Params to retrieve
@@ -5321,6 +5522,7 @@ class ReportController extends BaseController
                     });
                 }
             })
+            // ✅ warehouse restriction via related purchase.warehouse_id
             ->where(function ($query) use ($is_all_warehouses, $allowedWarehouseIds) {
                 if (! $is_all_warehouses) {
                     $query->whereHas('purchase', function ($q) use ($allowedWarehouseIds) {
@@ -5345,6 +5547,7 @@ class ReportController extends BaseController
                 });
             })
             ->where(function ($query) use ($warehouse_id) {
+                // ✅ keep existing UI filter but validated
                 return $query->when($warehouse_id, function ($query) use ($warehouse_id) {
                     return $query->whereHas('purchase', function ($q) use ($warehouse_id) {
                         $q->where('warehouse_id', '=', $warehouse_id);
@@ -5452,7 +5655,7 @@ class ReportController extends BaseController
         $pageStart = (int) ($request->get('page', 1));
         $offSet = ($pageStart * max($perPage, 1)) - max($perPage, 1);
         $order = $request->get('SortField', 'id');
-        $dir = $request->get('SortType', 'desc');
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
 
         // warehouses
         
@@ -5533,6 +5736,7 @@ class ReportController extends BaseController
             // default values (newline-delimited strings, no HTML)
             $item['variant_name'] = '---';
             $item['stock_hand'] = '0.00';
+            $item['cost'] = '0.00';
             $item['inventory_value'] = '0.00';
 
             if ($product->type === 'is_variant') {
@@ -5540,37 +5744,44 @@ class ReportController extends BaseController
 
                 $names = [];
                 $stocks = [];
+                $costs = [];
                 $values = [];
 
                 foreach ($variants as $variant) {
                     $vid = (int) $variant->id;
                     $qty = (float) ($stockMap[$product->id][$vid] ?? 0.0);
-                    $cost = (float) $variant->cost;
+                    $cost = (float) $variant->cost;               // ✅ default cost from variant
                     $value = $qty * $cost;
 
                     $names[] = $variant->name.' ('.$item['unit_name'].')';
-                    $stocks[] = number_format($qty, 2, '.', '');   // no thousands sep
-                    $values[] = number_format($value, 2, '.', '');
+                    $stocks[] = number_format($qty, helpers::price_decimals(), '.', '');   // no thousands sep
+                    $costs[] = number_format($cost, helpers::price_decimals(), '.', '');
+                    $values[] = number_format($value, helpers::price_decimals(), '.', '');
                 }
 
                 if (! empty($names)) {
                     $item['variant_name'] = implode("\n", $names);
                     $item['stock_hand'] = implode("\n", $stocks);
+                    $item['cost'] = implode("\n", $costs);
                     $item['inventory_value'] = implode("\n", $values);
                 }
             } else {
                 // non-variant product (Single/Combo/Service)
                 $qty = (float) ($stockMap[$product->id][0] ?? 0.0);
-                $cost = (float) $product->cost;
+                $cost = (float) $product->cost;                   // ✅ default cost from product
                 $value = $product->type === 'is_service' ? 0.0 : ($qty * $cost);
 
                 $item['variant_name'] = '---';
                 $item['stock_hand'] = $product->type !== 'is_service'
-                    ? number_format($qty, 2, '.', '')
+                    ? number_format($qty, helpers::price_decimals(), '.', '')
+                    : '0.00';
+
+                $item['cost'] = $product->type !== 'is_service'
+                    ? number_format($cost, helpers::price_decimals(), '.', '')
                     : '0.00';
 
                 $item['inventory_value'] = $product->type !== 'is_service'
-                    ? number_format($value, 2, '.', '')
+                    ? number_format($value, helpers::price_decimals(), '.', '')
                     : '0.00';
             }
 
@@ -5595,7 +5806,7 @@ class ReportController extends BaseController
         $pageStart = (int) ($request->get('page', 1));
         $offSet = ($pageStart * max($perPage, 1)) - max($perPage, 1);
         $order = $request->get('SortField', 'id');
-        $dir = $request->get('SortType', 'desc');
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
 
         // warehouses
         $user_auth = auth()->user();
@@ -6049,7 +6260,7 @@ class ReportController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $data = [];
 
         $helpers = new helpers;
@@ -6155,7 +6366,7 @@ class ReportController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $data = [];
 
         $helpers = new helpers;
@@ -6226,7 +6437,7 @@ class ReportController extends BaseController
         $pageStart = \Request::get('page', 1);
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
 
         $helpers = new helpers;
         $user = Auth::user();
@@ -6234,6 +6445,7 @@ class ReportController extends BaseController
         // Backward compatibility: If record_view is null, fall back to role permission check
         $view_records = $user->hasRecordView();
 
+        // ✅ Warehouse restriction
         $is_all_warehouses = $user->is_all_warehouses;
 
         $warehouse_ids = [];
@@ -6255,6 +6467,7 @@ class ReportController extends BaseController
                 ->whereNull('deleted_at')
                 ->whereBetween('date', [$from, $to])
                 ->when(! $view_records, fn ($q) => $q->where('user_id', Auth::id()))
+                 // ✅ Restrict by warehouses through Sale
                 ->when(! $is_all_warehouses, function ($q) use ($warehouse_ids) {
                     $q->whereHas('sale', fn ($s) => $s->whereIn('warehouse_id', $warehouse_ids));
                 })
@@ -6290,6 +6503,80 @@ class ReportController extends BaseController
             });
 
             $allPayments = $allPayments->merge($salesMapped);
+
+            // Client opening balance payments (counted on the sales/inflow side)
+            $clientOpeningPayments = PaymentOpeningBalance::with(['client', 'account', 'payment_method', 'user'])
+                ->whereNull('deleted_at')
+                ->whereBetween('date', [$from, $to])
+                ->when(! $view_records, fn ($q) => $q->where('user_id', Auth::id()))
+                ->when($request->filled('client_id'), fn ($q) => $q->where('client_id', $request->client_id))
+                ->when($request->filled('payment_method_id'), fn ($q) => $q->where('payment_method_id', $request->payment_method_id))
+                ->when($request->filled('search'), function ($q) use ($request) {
+                    $q->where(function ($query) use ($request) {
+                        $query->where('Ref', 'LIKE', "%{$request->search}%")
+                            ->orWhere('date', 'LIKE', "%{$request->search}%")
+                            ->orWhereHas('payment_method', fn ($q2) => $q2->where('name', 'LIKE', "%{$request->search}%"))
+                            ->orWhereHas('client', fn ($q2) => $q2->where('name', 'LIKE', "%{$request->search}%"));
+                    });
+                });
+
+            $clientOpeningMapped = $clientOpeningPayments->get()->map(function ($payment) {
+                return [
+                    'date' => $payment->date,
+                    'Ref' => $payment->Ref,
+                    'Ref_Sale' => '(opening balance) ' . optional($payment->client)->name,
+                    'sale_id' => null,
+                    'client_name' => optional($payment->client)->name,
+                    'payment_method' => optional($payment->payment_method)->name,
+                    'montant' => $payment->montant,
+                    'account_name' => optional($payment->account)->account_name ?? '---',
+                    'user_name' => optional($payment->user)->username ?? '---',
+                    'type' => 'opening_balance_client',
+                    'created_at' => $payment->created_at,
+                ];
+            });
+
+            $allPayments = $allPayments->merge($clientOpeningMapped);
+
+            // Sale-return refunds (cash paid out to customer)
+            $paymentSaleReturns = PaymentSaleReturns::with(['SaleReturn.client', 'account', 'payment_method', 'user'])
+                ->whereNull('payment_sale_returns.deleted_at')
+                ->whereBetween('payment_sale_returns.date', [$from, $to])
+                ->when(! $view_records, fn ($q) => $q->where('user_id', Auth::id()))
+                ->when(! $is_all_warehouses, function ($q) use ($warehouse_ids) {
+                    $q->whereHas('SaleReturn', fn ($s) => $s->whereIn('warehouse_id', $warehouse_ids));
+                })
+                ->when($request->filled('client_id'), function ($q) use ($request) {
+                    $q->whereHas('SaleReturn.client', fn ($q2) => $q2->where('id', $request->client_id));
+                })
+                ->when($request->filled('payment_method_id'), fn ($q) => $q->where('payment_method_id', $request->payment_method_id))
+                ->when($request->filled('search'), function ($q) use ($request) {
+                    $q->where(function ($query) use ($request) {
+                        $query->where('payment_sale_returns.Ref', 'LIKE', "%{$request->search}%")
+                            ->orWhere('payment_sale_returns.date', 'LIKE', "%{$request->search}%")
+                            ->orWhereHas('SaleReturn', fn ($q2) => $q2->where('Ref', 'LIKE', "%{$request->search}%"))
+                            ->orWhereHas('payment_method', fn ($q2) => $q2->where('name', 'LIKE', "%{$request->search}%"))
+                            ->orWhereHas('SaleReturn.client', fn ($q2) => $q2->where('name', 'LIKE', "%{$request->search}%"));
+                    });
+                });
+
+            $saleReturnsMapped = $paymentSaleReturns->get()->map(function ($payment) {
+                return [
+                    'date' => $payment->date,
+                    'Ref' => $payment->Ref,
+                    'Ref_Sale' => '(sale return) ' . optional($payment->SaleReturn)->Ref,
+                    'sale_id' => null,
+                    'client_name' => optional(optional($payment->SaleReturn)->client)->name,
+                    'payment_method' => optional($payment->payment_method)->name,
+                    'montant' => $payment->montant,
+                    'account_name' => optional($payment->account)->account_name ?? '---',
+                    'user_name' => optional($payment->user)->username ?? '---',
+                    'type' => 'sale_return',
+                    'created_at' => $payment->created_at,
+                ];
+            });
+
+            $allPayments = $allPayments->merge($saleReturnsMapped);
         }
 
         // Load Payment Purchases if client_id is not exclusively set
@@ -6298,6 +6585,7 @@ class ReportController extends BaseController
                 ->whereNull('deleted_at')
                 ->whereBetween('date', [$from, $to])
                 ->when(! $view_records, fn ($q) => $q->where('user_id', Auth::id()))
+                 // ✅ Restrict by warehouses through Purchase (requires purchases.warehouse_id)
                 ->when(! $is_all_warehouses, function ($q) use ($warehouse_ids) {
                     $q->whereHas('purchase', fn ($p) => $p->whereIn('warehouse_id', $warehouse_ids));
                 })
@@ -6333,6 +6621,80 @@ class ReportController extends BaseController
             });
 
             $allPayments = $allPayments->merge($purchaseMapped);
+
+            // Provider opening balance payments (counted on the purchases/outflow side)
+            $providerOpeningPayments = ProviderPaymentOpeningBalance::with(['provider', 'account', 'payment_method', 'user'])
+                ->whereNull('deleted_at')
+                ->whereBetween('date', [$from, $to])
+                ->when(! $view_records, fn ($q) => $q->where('user_id', Auth::id()))
+                ->when($request->filled('provider_id'), fn ($q) => $q->where('provider_id', $request->provider_id))
+                ->when($request->filled('payment_method_id'), fn ($q) => $q->where('payment_method_id', $request->payment_method_id))
+                ->when($request->filled('search'), function ($q) use ($request) {
+                    $q->where(function ($query) use ($request) {
+                        $query->where('Ref', 'LIKE', "%{$request->search}%")
+                            ->orWhere('date', 'LIKE', "%{$request->search}%")
+                            ->orWhereHas('payment_method', fn ($q2) => $q2->where('name', 'LIKE', "%{$request->search}%"))
+                            ->orWhereHas('provider', fn ($q2) => $q2->where('name', 'LIKE', "%{$request->search}%"));
+                    });
+                });
+
+            $providerOpeningMapped = $providerOpeningPayments->get()->map(function ($payment) {
+                return [
+                    'date' => $payment->date,
+                    'Ref' => $payment->Ref,
+                    'Ref_Sale' => '(opening balance) ' . optional($payment->provider)->name,
+                    'purchase_id' => null,
+                    'client_name' => optional($payment->provider)->name,
+                    'payment_method' => optional($payment->payment_method)->name,
+                    'montant' => $payment->montant,
+                    'account_name' => optional($payment->account)->account_name ?? '---',
+                    'user_name' => optional($payment->user)->username ?? '---',
+                    'type' => 'opening_balance_provider',
+                    'created_at' => $payment->created_at,
+                ];
+            });
+
+            $allPayments = $allPayments->merge($providerOpeningMapped);
+
+            // Purchase-return refunds (cash received back from supplier)
+            $paymentPurchaseReturns = PaymentPurchaseReturns::with(['PurchaseReturn.provider', 'account', 'payment_method', 'user'])
+                ->whereNull('payment_purchase_returns.deleted_at')
+                ->whereBetween('payment_purchase_returns.date', [$from, $to])
+                ->when(! $view_records, fn ($q) => $q->where('user_id', Auth::id()))
+                ->when(! $is_all_warehouses, function ($q) use ($warehouse_ids) {
+                    $q->whereHas('PurchaseReturn', fn ($p) => $p->whereIn('warehouse_id', $warehouse_ids));
+                })
+                ->when($request->filled('provider_id'), function ($q) use ($request) {
+                    $q->whereHas('PurchaseReturn.provider', fn ($q2) => $q2->where('id', $request->provider_id));
+                })
+                ->when($request->filled('payment_method_id'), fn ($q) => $q->where('payment_method_id', $request->payment_method_id))
+                ->when($request->filled('search'), function ($q) use ($request) {
+                    $q->where(function ($query) use ($request) {
+                        $query->where('payment_purchase_returns.Ref', 'LIKE', "%{$request->search}%")
+                            ->orWhere('payment_purchase_returns.date', 'LIKE', "%{$request->search}%")
+                            ->orWhereHas('PurchaseReturn', fn ($q2) => $q2->where('Ref', 'LIKE', "%{$request->search}%"))
+                            ->orWhereHas('payment_method', fn ($q2) => $q2->where('name', 'LIKE', "%{$request->search}%"))
+                            ->orWhereHas('PurchaseReturn.provider', fn ($q2) => $q2->where('name', 'LIKE', "%{$request->search}%"));
+                    });
+                });
+
+            $purchaseReturnsMapped = $paymentPurchaseReturns->get()->map(function ($payment) {
+                return [
+                    'date' => $payment->date,
+                    'Ref' => $payment->Ref,
+                    'Ref_Sale' => '(purchase return) ' . optional($payment->PurchaseReturn)->Ref,
+                    'purchase_id' => null,
+                    'client_name' => optional(optional($payment->PurchaseReturn)->provider)->name,
+                    'payment_method' => optional($payment->payment_method)->name,
+                    'montant' => $payment->montant,
+                    'account_name' => optional($payment->account)->account_name ?? '---',
+                    'user_name' => optional($payment->user)->username ?? '---',
+                    'type' => 'purchase_return',
+                    'created_at' => $payment->created_at,
+                ];
+            });
+
+            $allPayments = $allPayments->merge($purchaseReturnsMapped);
         }
 
         $totalRows = $allPayments->count();
@@ -6368,10 +6730,36 @@ class ReportController extends BaseController
                 })
                 ->sum('montant');
 
+            $providerOpeningTotal = ProviderPaymentOpeningBalance::whereNull('deleted_at')
+                ->where('payment_method_id', $method->id)
+                ->whereBetween('date', [$from, $to])
+                ->sum('montant');
+
             $saleTotal = PaymentSale::whereNull('deleted_at')->where('payment_method_id', $method->id)
                 ->whereBetween('date', [$from, $to])
                 ->when(! $is_all_warehouses, function ($q) use ($warehouse_ids) {
                     $q->whereHas('sale', fn ($s) => $s->whereIn('warehouse_id', $warehouse_ids));
+                })
+                ->sum('montant');
+
+            $clientOpeningTotal = PaymentOpeningBalance::whereNull('deleted_at')
+                ->where('payment_method_id', $method->id)
+                ->whereBetween('date', [$from, $to])
+                ->sum('montant');
+
+            $saleReturnTotal = PaymentSaleReturns::whereNull('payment_sale_returns.deleted_at')
+                ->where('payment_method_id', $method->id)
+                ->whereBetween('payment_sale_returns.date', [$from, $to])
+                ->when(! $is_all_warehouses, function ($q) use ($warehouse_ids) {
+                    $q->whereHas('SaleReturn', fn ($s) => $s->whereIn('warehouse_id', $warehouse_ids));
+                })
+                ->sum('montant');
+
+            $purchaseReturnTotal = PaymentPurchaseReturns::whereNull('payment_purchase_returns.deleted_at')
+                ->where('payment_method_id', $method->id)
+                ->whereBetween('payment_purchase_returns.date', [$from, $to])
+                ->when(! $is_all_warehouses, function ($q) use ($warehouse_ids) {
+                    $q->whereHas('PurchaseReturn', fn ($p) => $p->whereIn('warehouse_id', $warehouse_ids));
                 })
                 ->sum('montant');
 
@@ -6382,8 +6770,10 @@ class ReportController extends BaseController
 
             return [
                 'payment_method' => $method->name,
-                'purchase_total' => (float) $purchaseTotal,
-                'sale_total' => (float) $saleTotal,
+                'purchase_total' => (float) ($purchaseTotal + $providerOpeningTotal),
+                'sale_total' => (float) ($saleTotal + $clientOpeningTotal),
+                'sale_return_total' => (float) $saleReturnTotal,
+                'purchase_return_total' => (float) $purchaseReturnTotal,
                 'expense_total' => (float) $expenseTotal,
             ];
         });
@@ -6421,6 +6811,7 @@ class ReportController extends BaseController
         $user = Auth::user();
         $viewRecords = $user->hasRecordView();
 
+        // ✅ Warehouse restriction by user assignment
         $is_all_warehouses = $user->is_all_warehouses;
 
         $warehouse_ids = [];
@@ -6430,6 +6821,7 @@ class ReportController extends BaseController
                 ->toArray();
         }
 
+        // ✅ If request warehouse_id is not allowed, force to allowed list (or null)
         if (! $is_all_warehouses && $warehouseId && ! in_array($warehouseId, $warehouse_ids, true)) {
             $warehouseId = null; // safest: ignore invalid warehouse filter
         }
@@ -6462,7 +6854,9 @@ class ReportController extends BaseController
                 ->whereBetween('payment_sales.date', [$from, $to])
                 ->when(! $viewRecords, fn ($q) => $q->where('payment_sales.user_id', Auth::id()))
                 ->when($paymentMethodId, fn ($q) => $q->where('payment_sales.payment_method_id', $paymentMethodId))
+                // ✅ restrict by user warehouses (sale.warehouse_id)
                 ->when(! $is_all_warehouses, fn ($q) => $q->whereIn('sales.warehouse_id', $warehouse_ids))
+                // ✅ optional requested warehouse filter (already validated above)
                 ->when($warehouseId, fn ($q) => $q->where('sales.warehouse_id', $warehouseId))
                 ->select(
                     DB::raw('COALESCE(payment_methods.name, "---") as g'),
@@ -6482,7 +6876,9 @@ class ReportController extends BaseController
                 ->whereBetween('payment_sales.date', [$from, $to])
                 ->when(! $viewRecords, fn ($q) => $q->where('payment_sales.user_id', Auth::id()))
                 ->when($accountId, fn ($q) => $q->where('payment_sales.account_id', $accountId))
+                // ✅ restrict by user warehouses (sale.warehouse_id)
                 ->when(! $is_all_warehouses, fn ($q) => $q->whereIn('sales.warehouse_id', $warehouse_ids))
+                // ✅ optional requested warehouse filter
                 ->when($warehouseId, fn ($q) => $q->where('sales.warehouse_id', $warehouseId))
                 ->select(
                     DB::raw('COALESCE(accounts.account_name, "---") as g'),
@@ -6509,6 +6905,7 @@ class ReportController extends BaseController
                 ->whereNull('deposits.deleted_at')
                 ->whereBetween('deposits.date', [$from, $to])
                 ->when($accountId, fn ($q) => $q->where('deposits.account_id', $accountId))
+                // ✅ restrict by user warehouses if deposits has warehouse_id
                 ->when(
                     Schema::hasColumn('deposits', 'warehouse_id') && ! $is_all_warehouses,
                     fn ($q) => $q->whereIn('deposits.warehouse_id', $warehouse_ids)
@@ -6562,6 +6959,7 @@ class ReportController extends BaseController
                 ->whereBetween('payment_purchases.date', [$from, $to])
                 ->when(! $viewRecords, fn ($q) => $q->where('payment_purchases.user_id', Auth::id()))
                 ->when($paymentMethodId, fn ($q) => $q->where('payment_purchases.payment_method_id', $paymentMethodId))
+                // ✅ restrict by user warehouses (purchase.warehouse_id)
                 ->when(! $is_all_warehouses, fn ($q) => $q->whereIn('purchases.warehouse_id', $warehouse_ids))
                 ->when($warehouseId, fn ($q) => $q->where('purchases.warehouse_id', $warehouseId))
                 ->select(
@@ -6582,6 +6980,7 @@ class ReportController extends BaseController
                 ->whereBetween('payment_purchases.date', [$from, $to])
                 ->when(! $viewRecords, fn ($q) => $q->where('payment_purchases.user_id', Auth::id()))
                 ->when($accountId, fn ($q) => $q->where('payment_purchases.account_id', $accountId))
+                // ✅ restrict by user warehouses (purchase.warehouse_id)
                 ->when(! $is_all_warehouses, fn ($q) => $q->whereIn('purchases.warehouse_id', $warehouse_ids))
                 ->when($warehouseId, fn ($q) => $q->where('purchases.warehouse_id', $warehouseId))
                 ->select(
@@ -6608,6 +7007,7 @@ class ReportController extends BaseController
                 ->whereNull('expenses.deleted_at')
                 ->whereBetween('expenses.date', [$from, $to])
                 ->when($paymentMethodId, fn ($q) => $q->where('expenses.payment_method_id', $paymentMethodId))
+                // ✅ restrict by user warehouses
                 ->when(! $is_all_warehouses, fn ($q) => $q->whereIn('expenses.warehouse_id', $warehouse_ids))
                 ->when($warehouseId, fn ($q) => $q->where('expenses.warehouse_id', $warehouseId))
                 ->select(
@@ -6626,6 +7026,7 @@ class ReportController extends BaseController
                 ->whereNull('expenses.deleted_at')
                 ->whereBetween('expenses.date', [$from, $to])
                 ->when($accountId, fn ($q) => $q->where('expenses.account_id', $accountId))
+                // ✅ restrict by user warehouses
                 ->when(! $is_all_warehouses, fn ($q) => $q->whereIn('expenses.warehouse_id', $warehouse_ids))
                 ->when($warehouseId, fn ($q) => $q->where('expenses.warehouse_id', $warehouseId))
                 ->select(
@@ -6671,6 +7072,7 @@ class ReportController extends BaseController
             ->whereNull('payment_sales.deleted_at')
             ->whereBetween('payment_sales.date', [$from, $to])
             ->when(! $viewRecords, fn ($q) => $q->where('payment_sales.user_id', Auth::id()))
+            // ✅ restrict by user warehouses
             ->when(! $is_all_warehouses, fn ($q) => $q->whereIn('sales.warehouse_id', $warehouse_ids))
             ->when($warehouseId, fn ($q) => $q->where('sales.warehouse_id', $warehouseId))
             ->select(DB::raw('payment_sales.date as d'), DB::raw('SUM(payment_sales.montant) as t'))
@@ -6684,6 +7086,7 @@ class ReportController extends BaseController
         $depByDateQuery = Deposit::query()
             ->whereNull('deleted_at')
             ->whereBetween('date', [$from, $to])
+            // ✅ restrict by user warehouses if deposits has warehouse_id
             ->when(
                 Schema::hasColumn('deposits', 'warehouse_id') && ! $is_all_warehouses,
                 fn ($q) => $q->whereIn('warehouse_id', $warehouse_ids)
@@ -6707,6 +7110,7 @@ class ReportController extends BaseController
             ->whereNull('payment_purchases.deleted_at')
             ->whereBetween('payment_purchases.date', [$from, $to])
             ->when(! $viewRecords, fn ($q) => $q->where('payment_purchases.user_id', Auth::id()))
+            // ✅ restrict by user warehouses
             ->when(! $is_all_warehouses, fn ($q) => $q->whereIn('purchases.warehouse_id', $warehouse_ids))
             ->when($warehouseId, fn ($q) => $q->where('purchases.warehouse_id', $warehouseId))
             ->select(DB::raw('payment_purchases.date as d'), DB::raw('SUM(payment_purchases.montant) as t'))
@@ -6720,6 +7124,7 @@ class ReportController extends BaseController
         $expByDate = Expense::query()
             ->whereNull('deleted_at')
             ->whereBetween('date', [$from, $to])
+            // ✅ restrict by user warehouses
             ->when(! $is_all_warehouses, fn ($q) => $q->whereIn('warehouse_id', $warehouse_ids))
             ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))
             ->select(DB::raw('date as d'), DB::raw('SUM(amount) as t'))
@@ -6748,6 +7153,7 @@ class ReportController extends BaseController
         });
 
         // ---------- Support data for filters ----------
+        // ✅ warehouses list restricted to user assigned
         if ($is_all_warehouses) {
             $warehouses = Warehouse::whereNull('deleted_at')->get(['id', 'name']);
         } else {
@@ -6793,10 +7199,11 @@ class ReportController extends BaseController
     $pageStart = \Request::get('page', 1);
     $offSet = ($pageStart * $perPage) - $perPage;
     $order = $request->SortField ?? 'category_name';
-    $dir = $request->SortType ?? 'asc';
+    $dir = strtolower((string) $request->input('SortType')) === 'desc' ? 'desc' : 'asc';
 
     $data = [];
 
+    // ✅ Apply view_records + assigned warehouses restriction (no other behavior changed)
     $user = Auth::user();
     $view_records = $user->hasRecordView();
     $is_all_warehouses = (bool) $user->is_all_warehouses;
@@ -6812,14 +7219,17 @@ class ReportController extends BaseController
         ->leftJoin('sale_details', 'products.id', '=', 'sale_details.product_id')
         ->leftJoin('sales', 'sale_details.sale_id', '=', 'sales.id')
 
+        // ✅ Restrict by record_view (if user cannot view all records)
         ->when(! $view_records, function ($q) use ($user) {
             $q->where('sales.user_id', $user->id);
         })
 
+        // ✅ Restrict by assigned warehouses (if user is not all warehouses)
         ->when(! $is_all_warehouses, function ($q) use ($allowedWarehouseIds) {
             $q->whereIn('sales.warehouse_id', $allowedWarehouseIds);
         })
 
+        // ✅ Keep original behavior: include categories without sales
         ->where(function ($query) use ($from, $to) {
             $query->where(function ($qq) use ($from, $to) {
                 $qq->whereNull('sales.deleted_at')
@@ -6889,10 +7299,11 @@ public function sales_by_brand_report(Request $request)
     $pageStart = \Request::get('page', 1);
     $offSet = ($pageStart * $perPage) - $perPage;
     $order = $request->SortField ?? 'brand_name';
-    $dir = $request->SortType ?? 'asc';
+    $dir = strtolower((string) $request->input('SortType')) === 'desc' ? 'desc' : 'asc';
 
     $data = [];
 
+    // ✅ Apply view_records + assigned warehouses restriction (no other behavior changed)
     $user = Auth::user();
     $view_records = $user->hasRecordView();
     $is_all_warehouses = (bool) $user->is_all_warehouses;
@@ -6908,14 +7319,17 @@ public function sales_by_brand_report(Request $request)
         ->leftJoin('sale_details', 'products.id', '=', 'sale_details.product_id')
         ->leftJoin('sales', 'sale_details.sale_id', '=', 'sales.id')
 
+        // ✅ Restrict by record_view (if user cannot view all records)
         ->when(! $view_records, function ($q) use ($user) {
             $q->where('sales.user_id', $user->id);
         })
 
+        // ✅ Restrict by assigned warehouses (if user is not all warehouses)
         ->when(! $is_all_warehouses, function ($q) use ($allowedWarehouseIds) {
             $q->whereIn('sales.warehouse_id', $allowedWarehouseIds);
         })
 
+        // ✅ Keep original behavior: include brands without sales
         ->where(function ($query) use ($from, $to) {
             $query->where(function ($qq) use ($from, $to) {
                 $qq->whereNull('sales.deleted_at')
@@ -7009,8 +7423,11 @@ public function sales_by_brand_report(Request $request)
         $pageStart = \Request::get('page', 1);
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField ?? 'id';
-        $dir = $request->SortType ?? 'desc';
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
 
+        /**
+         * ✅ Add restriction by user's assigned warehouses (no other behavior changed)
+         */
         $authUser = Auth::user();
         $is_all_warehouses = $authUser->is_all_warehouses;
 
@@ -7058,9 +7475,11 @@ public function sales_by_brand_report(Request $request)
             $salesQuery = DB::table('sales')
                 ->whereNull('deleted_at')
                 ->where('user_id', $user->id)
+                // ✅ user warehouse restriction
                 ->when(! $is_all_warehouses, function ($q) use ($allowedWarehouseIds) {
                     $q->whereIn('warehouse_id', $allowedWarehouseIds);
                 })
+                // ✅ optional explicit warehouse filter (if provided & allowed)
                 ->when($warehouse_id, fn($q) => $q->where('warehouse_id', $warehouse_id));
 
             // If we have full datetime bounds, filter on combined date+time
@@ -7076,7 +7495,7 @@ public function sales_by_brand_report(Request $request)
             $row = [
                 'id' => $user->id,
                 'username' => $user->username,
-                'total_sales' => number_format($salesQuery->sum('GrandTotal'), 2, '.', ','),
+                'total_sales' => number_format($salesQuery->sum('GrandTotal'), helpers::price_decimals(), '.', ','),
             ];
 
             foreach ($paymentMethods as $methodName) {
@@ -7088,9 +7507,11 @@ public function sales_by_brand_report(Request $request)
                 ->whereNull('payment_sales.deleted_at')
                 ->whereNull('sales.deleted_at')
                 ->where('payment_sales.user_id', $user->id)
+                // ✅ user warehouse restriction (via sales.warehouse_id)
                 ->when(! $is_all_warehouses, function ($q) use ($allowedWarehouseIds) {
                     $q->whereIn('sales.warehouse_id', $allowedWarehouseIds);
                 })
+                // ✅ optional explicit warehouse filter (if provided & allowed)
                 ->when($warehouse_id, function ($q) use ($warehouse_id) {
                     $q->where('sales.warehouse_id', $warehouse_id);
                 });
@@ -7111,12 +7532,13 @@ public function sales_by_brand_report(Request $request)
 
             foreach ($payments as $payment) {
                 $methodName = $paymentMethods[$payment->payment_method_id] ?? 'Unknown';
-                $row[$methodName] = number_format((float) $payment->total, 2, '.', ',');
+                $row[$methodName] = number_format((float) $payment->total, helpers::price_decimals(), '.', ',');
             }
 
             $report[] = $row;
         }
 
+        // ✅ warehouses list should also respect user restriction (so UI doesn't show forbidden warehouses)
         if ($is_all_warehouses) {
             $warehouses = Warehouse::whereNull('deleted_at')->get(['id', 'name']);
         } else {
@@ -7170,7 +7592,7 @@ public function sales_by_brand_report(Request $request)
         $pageStart = (int) ($request->page ?? 1);
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField ?? 'employee_username';
-        $dir = $request->SortType ?? 'asc';
+        $dir = strtolower((string) $request->input('SortType')) === 'desc' ? 'desc' : 'asc';
 
         $Role = Auth::user()->roles()->first();
         $user = Auth::user();
@@ -7704,6 +8126,7 @@ public function draftInvoices(Request $request)
 {
     $this->authorizeForUser($request->user('api'), 'draft_invoices_report', Sale::class);
 
+    // ✅ Restrict by record_view + assigned warehouses (NO other behavior changed)
     $user = Auth::user();
     $view_records = $user->hasRecordView(); // you requested this
 
@@ -7736,6 +8159,7 @@ public function draftInvoices(Request $request)
     $warehouseId = $request->integer('warehouse_id') ?: null;
     $search = trim((string) $request->get('search', ''));
 
+    // ✅ If restricted: ignore warehouse filter if not allowed
     if (! $is_all_warehouses && $warehouseId && ! in_array($warehouseId, $allowedWarehouseIds, true)) {
         $warehouseId = null;
     }
@@ -7751,10 +8175,12 @@ public function draftInvoices(Request $request)
         ->whereNull('d.deleted_at')
         ->whereBetween(DB::raw($dtExpr), [$start, $end])
 
+        // ✅ Restrict by record_view (if user cannot view all records)
         ->when(! $view_records, function ($q) use ($user) {
             $q->where('d.user_id', $user->id);
         })
 
+        // ✅ Restrict by assigned warehouses
         ->when(! $is_all_warehouses, function ($q) use ($allowedWarehouseIds) {
             $q->whereIn('d.warehouse_id', $allowedWarehouseIds);
         })
@@ -7830,6 +8256,7 @@ public function draftInvoices(Request $request)
         ];
     })->all();
 
+    // ✅ Warehouses dropdown: only assigned warehouses (or all if allowed)
     if ($is_all_warehouses) {
         $warehouses = \App\Models\Warehouse::whereNull('deleted_at')
             ->orderBy('name')
@@ -8583,7 +9010,7 @@ public function draftInvoices(Request $request)
          * - If record_view = false => only his own transfers (t.user_id = auth user)
          */
         $user         = Auth::user();
-        $view_records = $user->hasRecordView();
+        $view_records = $user->hasRecordView(); // ✅ apply this
         $is_all_warehouses = (bool) $user->is_all_warehouses;
 
         $allowedWarehouseIds = [];
@@ -8601,6 +9028,7 @@ public function draftInvoices(Request $request)
         $statut          = $request->get('statut');
         $search          = trim((string) $request->get('search', ''));
 
+        // ✅ Validate request filters against allowed warehouses (only when restricted)
         if (! $is_all_warehouses) {
             if ($warehouseId && ! in_array($warehouseId, $allowedWarehouseIds, true)) {
                 $warehouseId = null;
@@ -8621,6 +9049,7 @@ public function draftInvoices(Request $request)
         $sortField = $request->get('SortField', 'dt');
         $sortType  = strtolower($request->get('SortType', 'desc')) === 'asc' ? 'asc' : 'desc';
 
+        // ✅ Warehouses dropdown must return ONLY assigned warehouses (or all if allowed)
         if ($is_all_warehouses) {
             $warehouses = Warehouse::whereNull('deleted_at')->orderBy('name')->get(['id', 'name']);
         } else {
@@ -8639,10 +9068,12 @@ public function draftInvoices(Request $request)
                 [$start, $end]
             )
 
+            // ✅ Restrict by record_view (if user cannot view all records)
             ->when(! $view_records, function ($q) use ($user) {
                 $q->where('t.user_id', $user->id);
             })
 
+            // ✅ Restrict visibility by assigned warehouses
             ->when(! $is_all_warehouses, function ($q) use ($allowedWarehouseIds) {
                 $q->where(function ($qq) use ($allowedWarehouseIds) {
                     $qq->whereIn('t.from_warehouse_id', $allowedWarehouseIds)
@@ -8760,8 +9191,9 @@ public function draftInvoices(Request $request)
         $start = $request->from ? Carbon::parse($request->from . ' 00:00:00') : now()->subDays(6)->startOfDay();
         $end   = $request->to   ? Carbon::parse($request->to   . ' 23:59:59') : now()->endOfDay();
 
+        // ✅ Add ShowRecord like you asked (no behavior change by itself)
         $user = auth()->user();
-        $view_records = $user->hasRecordView();
+        $view_records = $user->hasRecordView(); // ✅ apply this
 
         // Warehouse scope (user)
         if ($user->is_all_warehouses) {
@@ -8796,6 +9228,7 @@ public function draftInvoices(Request $request)
                 DB::raw("COALESCE(CONCAT(a.date,' ',IFNULL(a.time,'00:00:00')), a.created_at)"),
                 [$start->toDateTimeString(), $end->toDateTimeString()]
             )
+            // ✅ Restrict by record_view (if user cannot view all records)
             ->when(! $view_records, function ($q) use ($user) {
                 $q->where('a.user_id', $user->id);
             })
@@ -8821,6 +9254,7 @@ public function draftInvoices(Request $request)
             ->selectRaw("SUM(CASE WHEN d.type='add' THEN d.quantity ELSE -d.quantity END) as net_qty")
             ->groupBy('d')->orderBy('d', 'asc')->get();
 
+        // ---- By type (pie)  ✅ alias renamed from `lines` to `total_lines`
         $byType = (clone $base)
             ->select('d.type')
             ->selectRaw('COUNT(d.id) as total_lines')
@@ -8828,20 +9262,28 @@ public function draftInvoices(Request $request)
             ->groupBy('d.type')->get();
 
         // ---- Table (paginated)
-        $perPage = max(1, (int) ($request->get('limit', 10)));
+        $rawLimit = $request->get('limit', 10);
+        $showAll = ($rawLimit === '-1' || (int) $rawLimit === -1);
+        $perPage = $showAll ? 0 : max(1, (int) $rawLimit);
         $page = max(1, (int) ($request->get('page', 1)));
-        $offset = ($page - 1) * $perPage;
+        $offset = $showAll ? 0 : ($page - 1) * $perPage;
         $sortField = $request->get('SortField', 'dt');
         $sortType = strtolower($request->get('SortType', 'desc')) === 'asc' ? 'asc' : 'desc';
         $sortable = ['dt', 'warehouse', 'qty', 'net_qty', 'ref', 'adj_id'];
 
         $tableBase = (clone $base)
             ->leftJoin('warehouses as w', 'w.id', '=', 'a.warehouse_id')
+            ->leftJoin('products as p', 'p.id', '=', 'd.product_id')
+            ->leftJoin('product_variants as pv', function ($join) {
+                $join->on('pv.id', '=', 'd.product_variant_id')->whereNotNull('d.product_variant_id');
+            })
             ->selectRaw('a.id as adj_id, a.Ref as ref')
             ->selectRaw('COALESCE(CONCAT(a.date," ",IFNULL(a.time,"00:00:00")), a.created_at) as dt')
             ->selectRaw('w.name as warehouse')
             ->selectRaw('SUM(d.quantity) as qty')
             ->selectRaw('SUM(CASE WHEN d.type="add" THEN d.quantity ELSE -d.quantity END) as net_qty')
+            ->selectRaw('COALESCE(SUM(COALESCE(pv.cost, p.cost, 0) * d.quantity), 0) as purchase_cost')
+            ->selectRaw('COALESCE(SUM(COALESCE(pv.price, p.price, 0) * d.quantity), 0) as sale_price')
             ->groupBy('a.id', 'a.Ref', 'dt', 'w.name');
 
         // total rows (count groups)
@@ -8851,7 +9293,7 @@ public function draftInvoices(Request $request)
 
         $rows = (clone $tableBase)
             ->orderBy(in_array($sortField, $sortable, true) ? $sortField : 'dt', $sortType)
-            ->offset($offset)->limit($perPage)
+            ->when(!$showAll, fn ($q) => $q->offset($offset)->limit($perPage))
             ->get()
             ->map(function ($r) {
                 return [
@@ -8861,6 +9303,8 @@ public function draftInvoices(Request $request)
                     'warehouse' => $r->warehouse,
                     'qty' => (float) $r->qty,
                     'net_qty' => (float) $r->net_qty,
+                    'purchase_cost' => (float) $r->purchase_cost,
+                    'sale_price' => (float) $r->sale_price,
                 ];
             });
 
@@ -8985,6 +9429,208 @@ public function draftInvoices(Request $request)
                 'range' => ['from' => $start->toDateString(), 'to' => $end->toDateString()],
             ],
             'warehouses' => $warehouses,
+        ]);
+    }
+
+    /**
+     * GET /report/expiry
+     *
+     * Pharmacy-mode expiry report. Returns paginated batches with filters and
+     * KPIs per expiry bucket (expired / near / valid). Returns an empty-but-valid
+     * payload if the pharmacy migration hasn't been run.
+     */
+    public function expiryReport(Request $request)
+    {
+        if (! Schema::hasTable('product_batches')) {
+            return response()->json([
+                'batches' => [],
+                'totalRows' => 0,
+                'warehouses' => [],
+                'kpis' => ['expired' => 0, 'near' => 0, 'valid' => 0, 'expired_value' => 0, 'near_value' => 0],
+                'expiry_warning_days' => 90,
+                'supported' => false,
+            ]);
+        }
+
+        $user = $request->user('api');
+        if (! $user) {
+            abort(401);
+        }
+        $perms = $user->roles()->with('permissions:id,name')->get()
+            ->flatMap(function ($r) {
+                return $r->permissions->pluck('name');
+            })
+            ->unique()
+            ->values()
+            ->all();
+        $allowed = in_array('expiry_report', $perms, true)
+            || in_array('view_batches', $perms, true)
+            || in_array('batch_view', $perms, true);
+        if (! $allowed) {
+            abort(403, 'Permission denied: expiry_report');
+        }
+
+        $perPage = (int) ($request->input('limit', 10));
+        if ($perPage === 0) {
+            $perPage = 10;
+        }
+        $perPage = $perPage === -1 ? -1 : min(max($perPage, 1), 500);
+        $page = max(1, (int) ($request->input('page', 1)));
+
+        $sortField = (string) $request->input('SortField', 'expiry_date');
+        $allowedSorts = ['expiry_date', 'batch_no', 'qty', 'status', 'id'];
+        if (! in_array($sortField, $allowedSorts, true)) {
+            $sortField = 'expiry_date';
+        }
+        $sortType = strtolower((string) $request->input('SortType', 'asc')) === 'desc' ? 'desc' : 'asc';
+
+        $search = trim((string) $request->input('search', ''));
+        $window = (string) $request->input('expiry_window', 'expired_or_near');
+        $warehouseId = $request->input('warehouse_id');
+
+        $warningDays = (int) (Setting::value('expiry_warning_days') ?? 90);
+        $today = Carbon::today()->toDateString();
+        $nearEnd = Carbon::today()->addDays(max(0, $warningDays))->toDateString();
+
+        $accessibleWarehouseIds = null;
+        if (! $user->is_all_warehouses) {
+            $accessibleWarehouseIds = UserWarehouse::where('user_id', $user->id)->pluck('warehouse_id')->all();
+        }
+
+        $base = ProductBatch::query()
+            ->with([
+                'product:id,name,code,generic_name,strength,dosage_form',
+                'variant:id,name,code',
+                'warehouse:id,name',
+            ])
+            ->whereNull('product_batches.deleted_at')
+            ->where('qty', '>', 0)
+            ->where('status', '!=', 'written_off');
+
+        if ($accessibleWarehouseIds !== null) {
+            $base->whereIn('warehouse_id', $accessibleWarehouseIds);
+        }
+        if (! empty($warehouseId)) {
+            $base->where('warehouse_id', (int) $warehouseId);
+        }
+
+        if ($window === 'expired') {
+            $base->whereNotNull('expiry_date')->whereDate('expiry_date', '<', $today);
+        } elseif ($window === 'near') {
+            $base->whereNotNull('expiry_date')
+                ->whereDate('expiry_date', '>=', $today)
+                ->whereDate('expiry_date', '<=', $nearEnd);
+        } elseif ($window === 'valid') {
+            $base->where(function ($q) use ($nearEnd) {
+                $q->whereNull('expiry_date')->orWhereDate('expiry_date', '>', $nearEnd);
+            });
+        } elseif ($window === 'expired_or_near') {
+            $base->whereNotNull('expiry_date')->whereDate('expiry_date', '<=', $nearEnd);
+        }
+
+        if ($search !== '') {
+            $like = '%'.$search.'%';
+            $base->where(function ($q) use ($like) {
+                $q->where('batch_no', 'like', $like)
+                    ->orWhereHas('product', function ($pq) use ($like) {
+                        $pq->where('name', 'like', $like)
+                            ->orWhere('code', 'like', $like)
+                            ->orWhere('generic_name', 'like', $like);
+                    });
+            });
+        }
+
+        $total = (clone $base)->count();
+
+        $q = (clone $base)->orderBy($sortField, $sortType)->orderBy('id', 'asc');
+        if ($perPage !== -1) {
+            $q->offset(($page - 1) * $perPage)->limit($perPage);
+        }
+        $rows = $q->get();
+
+        $batches = $rows->map(function ($b) use ($warningDays, $today) {
+            $expiry = $b->expiry_date ? $b->expiry_date->format('Y-m-d') : null;
+            $daysToExpiry = $expiry ? Carbon::parse($expiry)->diffInDays($today, false) * -1 : null;
+            $bucket = 'valid';
+            if ($expiry !== null) {
+                if ($daysToExpiry < 0) {
+                    $bucket = 'expired';
+                } elseif ($daysToExpiry <= $warningDays) {
+                    $bucket = 'near';
+                }
+            }
+            $unitCost = $b->unit_cost !== null ? (float) $b->unit_cost : null;
+            $value = $unitCost !== null ? (float) $b->qty * $unitCost : null;
+
+            return [
+                'id' => (int) $b->id,
+                'batch_no' => (string) $b->batch_no,
+                'product_id' => (int) $b->product_id,
+                'product_name' => $b->product->name ?? '',
+                'product_code' => $b->product->code ?? '',
+                'generic_name' => $b->product->generic_name ?? '',
+                'strength' => $b->product->strength ?? '',
+                'dosage_form' => $b->product->dosage_form ?? '',
+                'variant_name' => $b->variant->name ?? '',
+                'warehouse_id' => (int) $b->warehouse_id,
+                'warehouse_name' => $b->warehouse->name ?? '',
+                'expiry_date' => $expiry,
+                'mfg_date' => $b->mfg_date ? $b->mfg_date->format('Y-m-d') : null,
+                'qty' => (float) $b->qty,
+                'unit_cost' => $unitCost,
+                'value' => $value,
+                'status' => (string) $b->status,
+                'days_to_expiry' => $daysToExpiry,
+                'expiry_bucket' => $bucket,
+            ];
+        })->values();
+
+        // KPI aggregation across the same access scope (ignoring expiry_window, search, sort)
+        $kpiBase = ProductBatch::query()
+            ->whereNull('product_batches.deleted_at')
+            ->where('qty', '>', 0)
+            ->where('status', '!=', 'written_off');
+        if ($accessibleWarehouseIds !== null) {
+            $kpiBase->whereIn('warehouse_id', $accessibleWarehouseIds);
+        }
+        if (! empty($warehouseId)) {
+            $kpiBase->where('warehouse_id', (int) $warehouseId);
+        }
+
+        $expiredCount = (clone $kpiBase)->whereNotNull('expiry_date')
+            ->whereDate('expiry_date', '<', $today)->count();
+        $nearCount = (clone $kpiBase)->whereNotNull('expiry_date')
+            ->whereDate('expiry_date', '>=', $today)
+            ->whereDate('expiry_date', '<=', $nearEnd)->count();
+        $validCount = (clone $kpiBase)->where(function ($q) use ($nearEnd) {
+            $q->whereNull('expiry_date')->orWhereDate('expiry_date', '>', $nearEnd);
+        })->count();
+
+        $expiredValue = (float) (clone $kpiBase)->whereNotNull('expiry_date')
+            ->whereDate('expiry_date', '<', $today)
+            ->sum(DB::raw('COALESCE(unit_cost, 0) * qty'));
+        $nearValue = (float) (clone $kpiBase)->whereNotNull('expiry_date')
+            ->whereDate('expiry_date', '>=', $today)
+            ->whereDate('expiry_date', '<=', $nearEnd)
+            ->sum(DB::raw('COALESCE(unit_cost, 0) * qty'));
+
+        $warehouses = $accessibleWarehouseIds === null
+            ? Warehouse::whereNull('deleted_at')->get(['id', 'name'])
+            : Warehouse::whereNull('deleted_at')->whereIn('id', $accessibleWarehouseIds)->get(['id', 'name']);
+
+        return response()->json([
+            'batches' => $batches,
+            'totalRows' => $total,
+            'warehouses' => $warehouses,
+            'kpis' => [
+                'expired' => $expiredCount,
+                'near' => $nearCount,
+                'valid' => $validCount,
+                'expired_value' => round($expiredValue, 2),
+                'near_value' => round($nearValue, 2),
+            ],
+            'expiry_warning_days' => $warningDays,
+            'supported' => true,
         ]);
     }
 

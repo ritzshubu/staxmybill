@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page">
+  <div class="main-content">
     <breadcumb :page="$t('Stock_Inventory_Valuation')" :folder="$t('Reports')" />
 
     <div v-if="isLoading" class="loading_page spinner spinner-primary mr-3"></div>
@@ -12,7 +12,7 @@
         @update="Submit_filter_dateRange"
         :locale-data="locale" > 
 
-        <template v-slot:input="picker">
+        <template v-slot:input="picker" style="min-width: 350px;">
             {{ fmt(picker.startDate) }} - {{ fmt(picker.endDate) }}
         </template>        
       </date-range-picker>
@@ -56,10 +56,10 @@
 
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-            <i class="i-Printer"></i> {{ $t("print") }}
+            <lucide-icon name="printer" /> {{ $t("print") }}
           </b-button>
           <b-button @click="stock_report_PDF()" size="sm" variant="outline-success ripple m-1">
-            <i class="i-File-Copy"></i> PDF
+            <lucide-icon name="copy" /> PDF
           </b-button>
         </div>
 
@@ -109,7 +109,8 @@ import moment from 'moment'
 import { mapGetters } from "vuex";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
@@ -151,7 +152,11 @@ export default {
 
   computed: {
     ...mapGetters(["currentUser"]),
-    
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
+
     columns() {
       return [
         { label: this.$t("SKU"), field: "sku", tdClass: "text-left", thClass: "text-left", sortable: false },
@@ -196,7 +201,7 @@ export default {
     // Price formatting
     formatPriceDisplay(number, dec) {
       try {
-        const decimals = Number.isInteger(dec) ? dec : 2;
+        const decimals = this.priceDecimals;
         const n = Number(number || 0);
         const key = this.price_format_key || getPriceFormatSetting({ store: this.$store });
         if (key) {
@@ -686,3 +691,7 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.pre { white-space: pre-line; }
+</style>

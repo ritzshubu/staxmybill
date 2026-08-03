@@ -127,6 +127,13 @@ class TenantSubscription extends Model
             'ends_at'      => $endsAt,
             'cancelled_at' => null,
         ]);
+
+        // This subscription replaces whatever the tenant was on before (free
+        // trial, previous plan) — expire those rows so only one is live.
+        static::where('tenant_id', $this->tenant_id)
+            ->whereKeyNot($this->getKey())
+            ->whereIn('status', [self::STATUS_ACTIVE, self::STATUS_TRIAL])
+            ->update(['status' => self::STATUS_EXPIRED]);
     }
 
     /**

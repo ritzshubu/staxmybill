@@ -24,31 +24,29 @@
                 default: return number_format($number, $decimals, '.', ',');
             }
         }
-        $quoPillKeys = ['sent', 'pending', 'draft'];
-        $statusKey = strtolower($quote['statut']);
-        $quoStatusPill = in_array($statusKey, $quoPillKeys, true) ? $statusKey : 'default';
     @endphp
-    @php
-        $pdfCssPath = public_path('css/pdf.css');
-    @endphp
-    @if (is_file($pdfCssPath) && is_readable($pdfCssPath))
-        <style>{!! file_get_contents($pdfCssPath) !!}</style>
-    @endif
-    @php
-        $x = public_path('css/quotation_pdf.css');
-    @endphp
-    @if (is_file($x) && is_readable($x))
-        <style>{!! file_get_contents($x) !!}</style>
-    @endif
+    <style>
+        @page { size: A4; margin: 10mm 15mm; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, body * { font-family: 'DejaVu Sans', sans-serif !important; }
+        body { font-size: 9pt; color: #1f2937; line-height: 1.4; padding: 15px 20px; max-width: 100%; }
+        body.rtl { direction: rtl; text-align: right; }
+        body.rtl table { direction: rtl; }
+    </style>
 </head>
 <body class="{{ $isRtl ? 'rtl' : '' }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
-    <table class="quo-header-table" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    <table style="width: 100%; margin-bottom: 12px;" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
         <tr>
-            <td class="quo-cell-logo">
+            <td style="width: 30%; vertical-align: top;">
                 @php
                     $logoSrc = null;
                     if (!empty($setting['logo'])) {
-                        $logoPath = public_path(upload_path('settings').'/'.$setting['logo']);
+                        // Tenant-aware upload location (images/tenants/{id}/settings or images/super/settings),
+                        // falling back to the legacy shared path for old files like logo-default.png.
+                        $logoPath = upload_public_path('settings/'.$setting['logo']);
+                        if (!is_file($logoPath)) {
+                            $logoPath = public_path('images/'.$setting['logo']);
+                        }
                         if (file_exists($logoPath) && is_readable($logoPath)) {
                             $logoData = @file_get_contents($logoPath);
                             if ($logoData !== false) {
@@ -62,16 +60,16 @@
                     }
                 @endphp
                 @if($logoSrc)
-                    <img src="{{ $logoSrc }}" alt="Logo" class="quo-logo">
+                    <img src="{{ $logoSrc }}" alt="Logo" style="max-height: 60px; max-width: 180px;">
                 @endif
             </td>
-            <td class="quo-cell-header">
-                <div class="quo-title">{{ __('pdf.quotation') }}</div>
-                <div class="quo-ref-badge">{{$quote['Ref']}}</div>
-                <table class="quo-meta-table" cellpadding="3" cellspacing="0">
+            <td style="width: 70%; vertical-align: top; text-align: {{ $isRtl ? 'right' : 'right' }};">
+                <div style="font-size: 18pt; font-weight: bold; color: #1a56db; margin-bottom: 6px; letter-spacing: 0.5px;">{{ __('pdf.quotation') }}</div>
+                <div style="display: inline-block; background: #f3f4f6; padding: 5px 12px; border-radius: 4px; font-size: 10pt; font-weight: bold; color: #4b5563; margin-bottom: 8px;">{{$quote['Ref']}}</div>
+                <table style="width: 100%; font-size: 8pt; margin-top: 6px;" cellpadding="3" cellspacing="0">
                     <tr>
-                        <td class="quo-meta-label">{{ __('pdf.date') }}{{ $isRtl ? '' : ':' }}</td>
-                        <td class="quo-meta-value">
+                        <td style="text-align: right; color: #6b7280; font-weight: 600;">{{ __('pdf.date') }}{{ $isRtl ? '' : ':' }}</td>
+                        <td style="text-align: right; color: #1f2937; font-weight: 500;">
                             @php
                                 $dateFormat = $setting['date_format'] ?? 'YYYY-MM-DD';
                                 $dateTime = \Carbon\Carbon::parse($quote['date']);
@@ -86,13 +84,18 @@
                         </td>
                     </tr>
                     <tr>
-                        <td class="quo-meta-label">{{ __('pdf.quote_no') }}{{ $isRtl ? '' : ':' }}</td>
-                        <td class="quo-meta-value">{{$quote['Ref']}}</td>
+                        <td style="text-align: right; color: #6b7280; font-weight: 600;">{{ __('pdf.quote_no') }}{{ $isRtl ? '' : ':' }}</td>
+                        <td style="text-align: right; color: #1f2937; font-weight: 500;">{{$quote['Ref']}}</td>
                     </tr>
                     <tr>
-                        <td class="quo-meta-label">{{ __('pdf.status') }}{{ $isRtl ? '' : ':' }}</td>
-                        <td class="quo-meta-value">
-                            <span class="quo-pill quo-pill--{{ $quoStatusPill }}">{{$quote['statut']}}</span>
+                        <td style="text-align: right; color: #6b7280; font-weight: 600;">{{ __('pdf.status') }}{{ $isRtl ? '' : ':' }}</td>
+                        <td style="text-align: right;">
+                            @php
+                                $statusColors = ['sent' => ['bg' => '#d1fae5', 'color' => '#065f46'], 'pending' => ['bg' => '#fef3c7', 'color' => '#92400e'], 'draft' => ['bg' => '#e5e7eb', 'color' => '#374151']];
+                                $statusKey = strtolower($quote['statut']);
+                                $statusStyle = $statusColors[$statusKey] ?? ['bg' => '#dbeafe', 'color' => '#1e40af'];
+                            @endphp
+                            <span style="background: {{$statusStyle['bg']}}; color: {{$statusStyle['color']}}; padding: 3px 8px; border-radius: 3px; font-size: 7pt; font-weight: bold; text-transform: uppercase;">{{$quote['statut']}}</span>
                         </td>
                     </tr>
                 </table>
@@ -100,55 +103,55 @@
         </tr>
     </table>
 
-    <div class="quo-divider"></div>
+    <div style="height: 2px; background: #1a56db; margin: 8px 0 10px 0;"></div>
 
     <!-- Quote For / From: same as sale_pdf — RTL = value left, label right -->
-    <table class="quo-parties-table" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    <table style="width: 100%; margin-bottom: 12px;" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
         <tr>
-            <td class="quo-party-col">
-                <div class="quo-party-card">
-                    <div class="quo-party-card-hdr">
-                        <div class="quo-party-card-hdr-title">{{ __('pdf.quote_for') }}</div>
+            <td style="width: 48%; vertical-align: top;">
+                <div style="border: 1px solid #e5e7eb; border-radius: 4px; overflow: hidden;">
+                    <div style="background: #1a56db; padding: 5px 10px; border-bottom: 1px solid #3b82f6; text-align: {{ $isRtl ? 'right' : 'left' }};">
+                        <div style="color: #ffffff; font-size: 9pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px;">{{ __('pdf.quote_for') }}</div>
                     </div>
-                    <div class="quo-party-card-body">
-                        <div class="quo-party-name">{{$quote['client_name']}}</div>
-                        <table class="quo-kv-table" cellpadding="0" cellspacing="0">
+                    <div style="padding: 8px 10px; background: #f9fafb;">
+                        <div style="font-size: 10pt; font-weight: bold; color: #1f2937; margin-bottom: 4px; text-align: {{ $isRtl ? 'right' : 'left' }};">{{$quote['client_name']}}</div>
+                        <table style="width: 100%; font-size: 7.5pt; color: #6b7280; line-height: 1.5;" cellpadding="0" cellspacing="0">
                             @if($isRtl)
-                            <tr><td class="quo-kv-cell quo-kv-val-rtl-row">{{$quote['client_phone']}}</td><td class="quo-kv-cell quo-kv-lbl-rtl-row"><strong class="quo-strong">{{ __('pdf.phone') }}</strong></td></tr>
-                            <tr><td class="quo-kv-cell quo-kv-val-rtl-row">{{$quote['client_email']}}</td><td class="quo-kv-cell quo-kv-lbl-rtl-row"><strong class="quo-strong">{{ __('pdf.email') }}</strong></td></tr>
-                            <tr><td class="quo-kv-cell quo-kv-val-rtl-row">{{$quote['client_adr']}}</td><td class="quo-kv-cell quo-kv-lbl-rtl-row"><strong class="quo-strong">{{ __('pdf.address') }}</strong></td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left; direction: ltr;">{{$quote['client_phone']}}</td><td style="width: 32%; padding: 1px 0; vertical-align: top; text-align: right; direction: rtl;"><strong style="color: #1f2937;">{{ __('pdf.phone') }}</strong></td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left; direction: ltr;">{{$quote['client_email']}}</td><td style="padding: 1px 0; vertical-align: top; text-align: right; direction: rtl;"><strong style="color: #1f2937;">{{ __('pdf.email') }}</strong></td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left; direction: ltr;">{{$quote['client_adr']}}</td><td style="padding: 1px 0; vertical-align: top; text-align: right; direction: rtl;"><strong style="color: #1f2937;">{{ __('pdf.address') }}</strong></td></tr>
                             @if($quote['client_tax'])
-                            <tr><td class="quo-kv-cell quo-kv-val-rtl-row">{{$quote['client_tax']}}</td><td class="quo-kv-cell quo-kv-lbl-rtl-row"><strong class="quo-strong">{{ __('pdf.tax_no') }}</strong></td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left; direction: ltr;">{{$quote['client_tax']}}</td><td style="padding: 1px 0; vertical-align: top; text-align: right; direction: rtl;"><strong style="color: #1f2937;">{{ __('pdf.tax_no') }}</strong></td></tr>
                             @endif
                             @else
-                            <tr><td class="quo-kv-cell quo-kv-lbl-ltr"><strong class="quo-strong">{{ __('pdf.phone') }}:</strong></td><td class="quo-kv-cell quo-kv-val-ltr">{{$quote['client_phone']}}</td></tr>
-                            <tr><td class="quo-kv-cell quo-kv-lbl-ltr"><strong class="quo-strong">{{ __('pdf.email') }}:</strong></td><td class="quo-kv-cell quo-kv-val-ltr">{{$quote['client_email']}}</td></tr>
-                            <tr><td class="quo-kv-cell quo-kv-lbl-ltr"><strong class="quo-strong">{{ __('pdf.address') }}:</strong></td><td class="quo-kv-cell quo-kv-val-ltr">{{$quote['client_adr']}}</td></tr>
+                            <tr><td style="width: 28%; padding: 1px 0; vertical-align: top; text-align: left;"><strong style="color: #1f2937;">{{ __('pdf.phone') }}:</strong></td><td style="padding: 1px 0; vertical-align: top; text-align: left;">{{$quote['client_phone']}}</td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left;"><strong style="color: #1f2937;">{{ __('pdf.email') }}:</strong></td><td style="padding: 1px 0; vertical-align: top; text-align: left;">{{$quote['client_email']}}</td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left;"><strong style="color: #1f2937;">{{ __('pdf.address') }}:</strong></td><td style="padding: 1px 0; vertical-align: top; text-align: left;">{{$quote['client_adr']}}</td></tr>
                             @if($quote['client_tax'])
-                            <tr><td class="quo-kv-cell quo-kv-lbl-ltr"><strong class="quo-strong">{{ __('pdf.tax_no') }}:</strong></td><td class="quo-kv-cell quo-kv-val-ltr">{{$quote['client_tax']}}</td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left;"><strong style="color: #1f2937;">{{ __('pdf.tax_no') }}:</strong></td><td style="padding: 1px 0; vertical-align: top; text-align: left;">{{$quote['client_tax']}}</td></tr>
                             @endif
                             @endif
                         </table>
                     </div>
                 </div>
             </td>
-            <td class="quo-party-gap"></td>
-            <td class="quo-party-col">
-                <div class="quo-party-card">
-                    <div class="quo-party-card-hdr">
-                        <div class="quo-party-card-hdr-title">{{ __('pdf.from') }}</div>
+            <td style="width: 4%;"></td>
+            <td style="width: 48%; vertical-align: top;">
+                <div style="border: 1px solid #e5e7eb; border-radius: 4px; overflow: hidden;">
+                    <div style="background: #1a56db; padding: 5px 10px; border-bottom: 1px solid #3b82f6; text-align: {{ $isRtl ? 'right' : 'left' }};">
+                        <div style="color: #ffffff; font-size: 9pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px;">{{ __('pdf.from') }}</div>
                     </div>
-                    <div class="quo-party-card-body">
-                        <div class="quo-party-name">{{$setting['CompanyName']}}</div>
-                        <table class="quo-kv-table" cellpadding="0" cellspacing="0">
+                    <div style="padding: 8px 10px; background: #f9fafb;">
+                        <div style="font-size: 10pt; font-weight: bold; color: #1f2937; margin-bottom: 4px; text-align: {{ $isRtl ? 'right' : 'left' }};">{{$setting['CompanyName']}}</div>
+                        <table style="width: 100%; font-size: 7.5pt; color: #6b7280; line-height: 1.5;" cellpadding="0" cellspacing="0">
                             @if($isRtl)
-                            <tr><td class="quo-kv-cell quo-kv-val-rtl-row">{{$setting['CompanyPhone']}}</td><td class="quo-kv-cell quo-kv-lbl-rtl-row"><strong class="quo-strong">{{ __('pdf.phone') }}</strong></td></tr>
-                            <tr><td class="quo-kv-cell quo-kv-val-rtl-row">{{$setting['email']}}</td><td class="quo-kv-cell quo-kv-lbl-rtl-row"><strong class="quo-strong">{{ __('pdf.email') }}</strong></td></tr>
-                            <tr><td class="quo-kv-cell quo-kv-val-rtl-row">{{$setting['CompanyAdress']}}</td><td class="quo-kv-cell quo-kv-lbl-rtl-row"><strong class="quo-strong">{{ __('pdf.address') }}</strong></td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left; direction: ltr;">{{$setting['CompanyPhone']}}</td><td style="width: 32%; padding: 1px 0; vertical-align: top; text-align: right; direction: rtl;"><strong style="color: #1f2937;">{{ __('pdf.phone') }}</strong></td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left; direction: ltr;">{{$setting['email']}}</td><td style="padding: 1px 0; vertical-align: top; text-align: right; direction: rtl;"><strong style="color: #1f2937;">{{ __('pdf.email') }}</strong></td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left; direction: ltr;">{{$setting['CompanyAdress']}}</td><td style="padding: 1px 0; vertical-align: top; text-align: right; direction: rtl;"><strong style="color: #1f2937;">{{ __('pdf.address') }}</strong></td></tr>
                             @else
-                            <tr><td class="quo-kv-cell quo-kv-lbl-ltr"><strong class="quo-strong">{{ __('pdf.phone') }}:</strong></td><td class="quo-kv-cell quo-kv-val-ltr">{{$setting['CompanyPhone']}}</td></tr>
-                            <tr><td class="quo-kv-cell quo-kv-lbl-ltr"><strong class="quo-strong">{{ __('pdf.email') }}:</strong></td><td class="quo-kv-cell quo-kv-val-ltr">{{$setting['email']}}</td></tr>
-                            <tr><td class="quo-kv-cell quo-kv-lbl-ltr"><strong class="quo-strong">{{ __('pdf.address') }}:</strong></td><td class="quo-kv-cell quo-kv-val-ltr">{{$setting['CompanyAdress']}}</td></tr>
+                            <tr><td style="width: 28%; padding: 1px 0; vertical-align: top; text-align: left;"><strong style="color: #1f2937;">{{ __('pdf.phone') }}:</strong></td><td style="padding: 1px 0; vertical-align: top; text-align: left;">{{$setting['CompanyPhone']}}</td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left;"><strong style="color: #1f2937;">{{ __('pdf.email') }}:</strong></td><td style="padding: 1px 0; vertical-align: top; text-align: left;">{{$setting['email']}}</td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left;"><strong style="color: #1f2937;">{{ __('pdf.address') }}:</strong></td><td style="padding: 1px 0; vertical-align: top; text-align: left;">{{$setting['CompanyAdress']}}</td></tr>
                             @endif
                         </table>
                     </div>
@@ -157,85 +160,89 @@
         </tr>
     </table>
 
-    <table class="quo-items-table" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px; border: 1px solid #e5e7eb;" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
         <thead>
-            <tr class="quo-items-thead">
-                <th class="quo-th-product">{{ __('pdf.product') }}</th>
-                <th class="quo-th-num">{{ __('pdf.price') }}</th>
-                <th class="quo-th-num">{{ __('pdf.qty') }}</th>
-                <th class="quo-th-num">{{ __('pdf.disc') }}</th>
-                <th class="quo-th-num">{{ __('pdf.tax') }}</th>
-                <th class="quo-th-num-last">{{ __('pdf.total') }}</th>
+            <tr style="background: #1a56db;">
+                <th style="padding: 6px 5px; text-align: {{ $isRtl ? 'right' : 'left' }}; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; border-right: 1px solid rgba(255,255,255,0.2);">{{ __('pdf.product') }}</th>
+                <th style="padding: 6px 5px; text-align: right; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; border-right: 1px solid rgba(255,255,255,0.2);">{{ __('pdf.price') }}</th>
+                <th style="padding: 6px 5px; text-align: right; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; border-right: 1px solid rgba(255,255,255,0.2);">{{ __('pdf.qty') }}</th>
+                <th style="padding: 6px 5px; text-align: right; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; border-right: 1px solid rgba(255,255,255,0.2);">{{ __('pdf.disc') }}</th>
+                <th style="padding: 6px 5px; text-align: right; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; border-right: 1px solid rgba(255,255,255,0.2);">{{ __('pdf.tax') }}</th>
+                <th style="padding: 6px 5px; text-align: right; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase;">{{ __('pdf.total') }}</th>
             </tr>
         </thead>
         <tbody>
             @php $rowIndex = 0; @endphp
             @foreach ($details as $detail)
-            <tr class="quo-item-row quo-item-row--{{ $rowIndex % 2 == 0 ? 'a' : 'b' }}">
-                <td class="quo-item-cell">
-                    <div class="quo-item-name">{{$detail['name']}}</div>
-                    <div class="quo-item-code">{{ __('pdf.code') }} {{$detail['code']}}</div>
+            <tr style="border-bottom: 1px solid #e5e7eb; background: {{$rowIndex % 2 == 0 ? '#ffffff' : '#f9fafb'}};">
+                <td style="padding: 5px; vertical-align: top;">
+                    <div style="font-weight: 600; font-size: 8.5pt; color: #1f2937; margin-bottom: 1px;">{{$detail['name']}}</div>
+                    <div style="font-size: 7pt; color: #6b7280;">{{ __('pdf.code') }} {{$detail['code']}}</div>
                     @if($detail['is_imei'] && $detail['imei_number'] !==null)
-                        <div class="quo-item-sn">{{ __('pdf.sn') }} {{$detail['imei_number']}}</div>
+                        <div style="font-size: 7pt; color: #3b82f6; margin-top: 1px;">{{ __('pdf.sn') }} {{$detail['imei_number']}}</div>
                     @endif
                 </td>
-                <td class="quo-num-cell">{{formatPrice((float)$detail['price'], 2, $priceFormat)}}</td>
-                <td class="quo-num-cell">{{$detail['quantity']}} {{$detail['unitSale']}}</td>
-                <td class="quo-num-cell quo-num-cell--disc">{{formatPrice((float)$detail['DiscountNet'], 2, $priceFormat)}}</td>
-                <td class="quo-num-cell">{{formatPrice((float)$detail['taxe'], 2, $priceFormat)}}</td>
-                <td class="quo-num-cell quo-num-cell--total">{{formatPrice((float)$detail['total'], 2, $priceFormat)}}</td>
+                <td style="padding: 5px; text-align: right; font-size: 8.5pt; color: #1f2937;">{{formatPrice((float)$detail['price'], 2, $priceFormat)}}</td>
+                <td style="padding: 5px; text-align: right; font-size: 8.5pt; color: #1f2937;">{{$detail['quantity']}} {{$detail['unitSale']}}</td>
+                <td style="padding: 5px; text-align: right; font-size: 8.5pt; color: #ef4444;">{{formatPrice((float)$detail['DiscountNet'], 2, $priceFormat)}}</td>
+                <td style="padding: 5px; text-align: right; font-size: 8.5pt; color: #1f2937;">{{formatPrice((float)$detail['taxe'], 2, $priceFormat)}}</td>
+                <td style="padding: 5px; text-align: right; font-size: 9pt; font-weight: bold; color: #1a56db;">{{formatPrice((float)$detail['total'], 2, $priceFormat)}}</td>
             </tr>
             @php $rowIndex++; @endphp
             @endforeach
         </tbody>
     </table>
 
-    <table class="quo-summary-outer" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    @php
+        $tdAmountLeft = 'padding: 5px 10px; font-size: 8.5pt; font-weight: 600; text-align: left; direction: ltr;';
+        $tdLabelRight = 'padding: 5px 10px; font-size: 8pt; font-weight: 600; text-align: right; direction: rtl;';
+    @endphp
+    <table style="width: 100%; margin-bottom: 10px;" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
         <tr>
-            <td class="quo-summary-spacer"></td>
-            <td class="quo-summary-wrap">
-                <table class="quo-sum-table" cellpadding="0" cellspacing="0">
+            <td style="width: 58%;"></td>
+            <td style="width: 42%; vertical-align: top; text-align: {{ $isRtl ? 'right' : 'left' }};">
+                <table style="width: 100%; border: 1px solid #e5e7eb; border-radius: 4px; border-collapse: collapse;" cellpadding="0" cellspacing="0">
                     @if($isRtl)
-                    <tr class="quo-sum-row quo-sum-row--alt">
-                        <td class="quo-sum-amt-rtl">{{$symbol}} {{formatPrice((float)($quote['GrandTotal'] - $quote['TaxNet'] + $quote['discount'] - $quote['shipping']), 2, $priceFormat)}}</td>
-                        <td class="quo-sum-lbl-rtl">{{ __('pdf.subtotal') }}{!! $rtlLabelSuffix !!}</td>
+                    <tr style="background: #f9fafb; border-bottom: 1px solid #e5e7eb;">
+                        <td style="{{ $tdAmountLeft }} color: #1f2937;">{{$symbol}} {{formatPrice((float)($quote['GrandTotal'] - $quote['TaxNet'] + $quote['discount'] - $quote['shipping']), 2, $priceFormat)}}</td>
+                        <td style="{{ $tdLabelRight }} color: #6b7280;">{{ __('pdf.subtotal') }}{!! $rtlLabelSuffix !!}</td>
                     </tr>
-                    <tr class="quo-sum-row quo-sum-row--plain">
-                        <td class="quo-sum-amt-rtl">{{$symbol}} {{formatPrice((float)$quote['TaxNet'], 2, $priceFormat)}}</td>
-                        <td class="quo-sum-lbl-rtl">{{ __('pdf.order_tax') }}{!! $rtlLabelSuffix !!}</td>
+                    <tr style="background: #ffffff; border-bottom: 1px solid #e5e7eb;">
+                        <td style="{{ $tdAmountLeft }} color: #1f2937;">{{$symbol}} {{formatPrice((float)$quote['TaxNet'], 2, $priceFormat)}}</td>
+                        <td style="{{ $tdLabelRight }} color: #6b7280;">{{ __('pdf.order_tax') }}{!! $rtlLabelSuffix !!}</td>
                     </tr>
-                    <tr class="quo-sum-row quo-sum-row--alt">
-                        <td class="quo-sum-amt-rtl quo-sum-amt-rtl--disc">- {{$symbol}} {{formatPrice((float)$quote['discount'], 2, $priceFormat)}}</td>
-                        <td class="quo-sum-lbl-rtl">{{ __('pdf.discount') }}{!! $rtlLabelSuffix !!}</td>
+                    <tr style="background: #f9fafb; border-bottom: 1px solid #e5e7eb;">
+                        <td style="{{ $tdAmountLeft }} color: #ef4444;">- {{$symbol}} {{formatPrice((float)$quote['discount'], 2, $priceFormat)}}</td>
+                        <td style="{{ $tdLabelRight }} color: #6b7280;">{{ __('pdf.discount') }}{!! $rtlLabelSuffix !!}</td>
                     </tr>
-                    <tr class="quo-sum-row quo-sum-row--plain">
-                        <td class="quo-sum-amt-rtl">{{$symbol}} {{formatPrice((float)$quote['shipping'], 2, $priceFormat)}}</td>
-                        <td class="quo-sum-lbl-rtl">{{ __('pdf.shipping') }}{!! $rtlLabelSuffix !!}</td>
+                    <tr style="background: #ffffff; border-bottom: 1px solid #e5e7eb;">
+                        <td style="{{ $tdAmountLeft }} color: #1f2937;">{{$symbol}} {{formatPrice((float)$quote['shipping'], 2, $priceFormat)}}</td>
+                        <td style="{{ $tdLabelRight }} color: #6b7280;">{{ __('pdf.shipping') }}{!! $rtlLabelSuffix !!}</td>
                     </tr>
-                    <tr class="quo-sum-row quo-sum-row--grand">
-                        <td class="quo-sum-grand-amt">{{$symbol}} {{formatPrice((float)$quote['GrandTotal'], 2, $priceFormat)}}</td>
-                        <td class="quo-sum-grand-lbl">{{ __('pdf.total_label') }}{!! $rtlLabelSuffix !!}</td>
+                    <tr style="background: #1a56db;">
+                        <td style="padding: 8px 10px; font-size: 11pt; font-weight: bold; color: #ffffff; text-align: left; direction: ltr;">{{$symbol}} {{formatPrice((float)$quote['GrandTotal'], 2, $priceFormat)}}</td>
+                        <td style="padding: 8px 10px; font-size: 10pt; font-weight: bold; color: #ffffff; text-align: right; direction: rtl;">{{ __('pdf.total_label') }}{!! $rtlLabelSuffix !!}</td>
                     </tr>
                     @else
-                    <tr class="quo-sum-row quo-sum-row--alt">
-                        <td class="quo-sum-lbl-ltr">{{ __('pdf.subtotal') }}</td>
-                        <td class="quo-sum-amt-ltr">{{$symbol}} {{formatPrice((float)($quote['GrandTotal'] - $quote['TaxNet'] + $quote['discount'] - $quote['shipping']), 2, $priceFormat)}}</td>
+                    <tr style="background: #f9fafb; border-bottom: 1px solid #e5e7eb;">
+                        <td style="padding: 5px 10px; font-size: 8pt; font-weight: 600; color: #6b7280;">{{ __('pdf.subtotal') }}</td>
+                        <td style="padding: 5px 10px; text-align: right; font-size: 8.5pt; font-weight: 600; color: #1f2937;">{{$symbol}} {{formatPrice((float)($quote['GrandTotal'] - $quote['TaxNet'] + $quote['discount'] - $quote['shipping']), 2, $priceFormat)}}</td>
                     </tr>
-                    <tr class="quo-sum-row quo-sum-row--plain">
-                        <td class="quo-sum-lbl-ltr">{{ __('pdf.order_tax') }}</td>
-                        <td class="quo-sum-amt-ltr">{{$symbol}} {{formatPrice((float)$quote['TaxNet'], 2, $priceFormat)}}</td>
+                    <tr style="background: #ffffff; border-bottom: 1px solid #e5e7eb;">
+                        <td style="padding: 5px 10px; font-size: 8pt; font-weight: 600; color: #6b7280;">{{ __('pdf.order_tax') }}</td>
+                        <td style="padding: 5px 10px; text-align: right; font-size: 8.5pt; font-weight: 600; color: #1f2937;">{{$symbol}} {{formatPrice((float)$quote['TaxNet'], 2, $priceFormat)}}</td>
                     </tr>
-                    <tr class="quo-sum-row quo-sum-row--alt">
-                        <td class="quo-sum-lbl-ltr">{{ __('pdf.discount') }}</td>
-                        <td class="quo-sum-amt-ltr quo-sum-amt-ltr--disc">- {{$symbol}} {{formatPrice((float)$quote['discount'], 2, $priceFormat)}}</td>
+                    <tr style="background: #f9fafb; border-bottom: 1px solid #e5e7eb;">
+                        <td style="padding: 5px 10px; font-size: 8pt; font-weight: 600; color: #6b7280;">{{ __('pdf.discount') }}</td>
+                        <td style="padding: 5px 10px; text-align: right; font-size: 8.5pt; font-weight: 600; color: #ef4444;">- {{$symbol}} {{formatPrice((float)$quote['discount'], 2, $priceFormat)}}</td>
                     </tr>
-                    <tr class="quo-sum-row quo-sum-row--plain">
-                        <td class="quo-sum-lbl-ltr">{{ __('pdf.shipping') }}</td>
-                        <td class="quo-sum-amt-ltr">{{$symbol}} {{formatPrice((float)$quote['shipping'], 2, $priceFormat)}}</td>
+                    <tr style="background: #ffffff; border-bottom: 1px solid #e5e7eb;">
+                        <td style="padding: 5px 10px; font-size: 8pt; font-weight: 600; color: #6b7280;">{{ __('pdf.shipping') }}</td>
+                        <td style="padding: 5px 10px; text-align: right; font-size: 8.5pt; font-weight: 600; color: #1f2937;">{{$symbol}} {{formatPrice((float)$quote['shipping'], 2, $priceFormat)}}</td>
                     </tr>
-                    <tr class="quo-sum-row quo-sum-row--grand">
-                        <td class="quo-sum-grand-lbl-ltr">{{ __('pdf.total_label') }}</td>
-                        <td class="quo-sum-grand-amt-ltr">{{$symbol}} {{formatPrice((float)$quote['GrandTotal'], 2, $priceFormat)}}</td>
+                    <tr style="background: #1a56db;">
+                        <td style="padding: 8px 10px; font-size: 10pt; font-weight: bold; color: #ffffff;">{{ __('pdf.total_label') }}</td>
+                        <td style="padding: 8px 10px; text-align: right; font-size: 11pt; font-weight: bold; color: #ffffff;">{{$symbol}} {{formatPrice((float)$quote['GrandTotal'], 2, $priceFormat)}}</td>
                     </tr>
                     @endif
                 </table>
@@ -243,13 +250,13 @@
         </tr>
     </table>
 
-    <div class="quo-footer">
+    <div style="margin-top: 15px; padding-top: 10px; border-top: 2px solid #e5e7eb; text-align: {{ $isRtl ? 'right' : 'left' }};">
         @if($setting['is_invoice_footer'] && $setting['invoice_footer'] !==null)
-            <div class="quo-footer-note {{ $isRtl ? 'quo-footer-note--rtl' : 'quo-footer-note--ltr' }}">
-                <p class="quo-footer-note-text">{{$setting['invoice_footer']}}</p>
+            <div style="padding: 8px 10px; background: #f9fafb; border-{{ $isRtl ? 'right' : 'left' }}: 3px solid #1a56db; border-radius: 3px; margin-bottom: 10px;">
+                <p style="font-size: 7.5pt; color: #6b7280; line-height: 1.5; margin: 0;">{{$setting['invoice_footer']}}</p>
             </div>
         @endif
-        <p class="quo-footer-thanks">{{ __('pdf.thank_you') }}</p>
+        <p style="font-size: 10pt; font-weight: bold; color: #1a56db; margin: 0; letter-spacing: 0.3px;">{{ __('pdf.thank_you') }}</p>
     </div>
 </body>
 </html>

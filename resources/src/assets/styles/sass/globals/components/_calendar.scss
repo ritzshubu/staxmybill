@@ -59,20 +59,16 @@ td.fc-head-container {
 }
 
 span.fa {
-    font-family: 'iconsmind' !important;
     speak: none;
     font-style: normal;
-    font-weight: normal;
-    font-variant: normal;
-    text-transform: none;
+    font-weight: bold;
     line-height: 1;
-    -webkit-font-smoothing: antialiased;
 }
 
 span.fa.fa-chevron-left:before {
-    content: "\f077";
+    content: "\2039"; // ‹
 }
 
 span.fa.fa-chevron-right:before {
-    content: "\f07d";
+    content: "\203A"; // ›
 }

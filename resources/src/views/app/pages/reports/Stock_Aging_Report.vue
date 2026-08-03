@@ -38,7 +38,7 @@
             @change="onBucketsChange"
             :placeholder="$t('e.g. 30,60,90')"
           />
-          <small class="text-muted d-block mt-0">
+          <small class="text-muted d-block" style="margin-top:0px">
             {{$t('Comma_separated_cutoffs_default')}}: 30,60,90
           </small>
         </div>
@@ -85,7 +85,7 @@
       >
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-            <i class="i-Printer"></i> {{ $t("print") }}
+            <lucide-icon name="printer" /> {{ $t("print") }}
           </b-button>
         </div>
         <template slot="table-row" slot-scope="props">

@@ -183,6 +183,25 @@ class LandingPageSeeder extends Seeder
             ]);
         }
 
+        // Terms & Conditions defaults
+        if ($central->getSchemaBuilder()->hasTable('landing_terms_conditions')
+            && ! $central->table('landing_terms_conditions')->exists()) {
+            $central->table('landing_terms_conditions')->insert([
+                'acceptance'            => __('landing.terms_acceptance_text'),
+                'use_license'           => __('landing.terms_license_text'),
+                'user_accounts'         => __('landing.terms_accounts_text'),
+                'payments'              => __('landing.terms_payments_text'),
+                'prohibited'            => __('landing.terms_prohibited_text'),
+                'intellectual_property' => __('landing.terms_ip_text'),
+                'liability'             => __('landing.terms_liability_text'),
+                'governing_law'         => __('landing.terms_law_text'),
+                'last_updated'          => $now->toDateString(),
+                'is_active'             => true,
+                'created_at'            => $now,
+                'updated_at'            => $now,
+            ]);
+        }
+
         // SEO defaults
         if (! $central->table('landing_seo')->exists()) {
             $central->table('landing_seo')->insert([

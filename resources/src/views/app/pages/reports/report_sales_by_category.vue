@@ -12,7 +12,7 @@
            @update="Submit_filter_dateRange"
           :locale-data="locale" > 
 
-          <template v-slot:input="picker">
+          <template v-slot:input="picker" style="min-width: 350px;">
               {{ fmt(picker.startDate) }} - {{ fmt(picker.endDate) }}
           </template>        
         </date-range-picker>
@@ -55,10 +55,10 @@
   
          <div slot="table-actions" class="mt-2 mb-3">
           <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-            <i class="i-Printer"></i> {{ $t("print") }}
+            <lucide-icon name="printer" /> {{ $t("print") }}
           </b-button>
             <b-button @click="report_pdf()" size="sm" variant="outline-success ripple m-1">
-              <i class="i-File-Copy"></i> PDF
+              <lucide-icon name="copy" /> PDF
             </b-button>
              <vue-excel-xlsx
                 class="btn btn-sm btn-outline-danger ripple m-1"
@@ -68,7 +68,7 @@
                 :file-type="'xlsx'"
                 :sheet-name="'sales_by_category_report'"
                 >
-                <i class="i-File-Excel"></i> EXCEL
+                <lucide-icon name="file-spreadsheet" /> EXCEL
             </vue-excel-xlsx>
           </div>
         </vue-good-table>
@@ -89,7 +89,8 @@
   import moment from 'moment'
   import {
     formatPriceDisplay as formatPriceDisplayHelper,
-    getPriceFormatSetting
+    getPriceFormatSetting,
+    getPriceDecimals
   } from "../../../../utils/priceFormat";
   
   export default {
@@ -149,6 +150,10 @@
   
     computed: {
       ...mapGetters(["currentUser"]),
+      // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+      priceDecimals() {
+        return getPriceDecimals({ store: this.$store });
+      },
       columns() {
         return [
           {
@@ -217,7 +222,7 @@
         
         let footer = [{
           category_name: self.$t("Total"),
-          total_sales: `${totalGrandTotal.toFixed(2)}`,
+          total_sales: `${totalGrandTotal.toFixed(this.priceDecimals)}`,
           
         }];
 
@@ -311,7 +316,7 @@
       // to the existing toLocaleString behavior to preserve current behavior.
       formatPriceDisplay(number, dec) {
         try {
-          const decimals = Number.isInteger(dec) ? dec : 2;
+          const decimals = this.priceDecimals;
           const n = Number(number || 0);
           const key = this.price_format_key || getPriceFormatSetting({ store: this.$store });
           if (key) {

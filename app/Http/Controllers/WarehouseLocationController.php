@@ -19,7 +19,7 @@ class WarehouseLocationController extends BaseController
         $pageStart = (int) ($request->get('page', 1));
         $offSet = ($pageStart * max($perPage, 1)) - max($perPage, 1);
         $order = $request->get('SortField', 'id');
-        $dir = $request->get('SortType', 'desc');
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $search = $request->get('search', '');
 
         // Assigned warehouses (user scope)

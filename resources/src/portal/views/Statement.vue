@@ -1,68 +1,100 @@
 <template>
   <div class="portal-page portal-statement">
-    <header class="page-header">
-      <h1 class="page-title">Account Statement</h1>
-      <p class="page-subtitle">View your account activity and balance</p>
-    </header>
-    <div class="page-card">
-      <div class="filters-bar">
-        <div class="filters-row">
-          <div class="filter-group">
-            <label>From</label>
-            <input v-model="fromDate" type="date" class="filter-input" />
-          </div>
-          <span class="filter-sep">to</span>
-          <div class="filter-group">
-            <label>To</label>
-            <input v-model="toDate" type="date" class="filter-input" />
-          </div>
-          <button type="button" class="btn-apply" @click="fetch">Apply</button>
-        </div>
+    <header class="pc-page-header">
+      <div>
+        <h1 class="pc-page-title">Account Statement</h1>
+        <p class="pc-page-sub">Your account activity and balance</p>
       </div>
-      <div v-if="data" class="statement-body">
-        <div class="statement-summary">
-          <div class="summary-item">
-            <span class="summary-label">Account</span>
-            <strong>{{ data.client && data.client.name }}</strong>
+    </header>
+
+    <div class="pc-card">
+      <div class="pc-filters">
+        <div class="pc-filter">
+          <label>From</label>
+          <input v-model="fromDate" type="date" />
+        </div>
+        <div class="pc-filter">
+          <label>To</label>
+          <input v-model="toDate" type="date" />
+        </div>
+        <button type="button" class="pc-btn-primary" @click="fetch">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+          Apply
+        </button>
+      </div>
+
+      <div v-if="data" class="pc-statement-body">
+        <!-- Summary pills -->
+        <div class="pc-summary">
+          <div class="pc-summary-card">
+            <span class="pc-summary-label">Account</span>
+            <strong class="pc-summary-value">{{ data.client && data.client.name }}</strong>
           </div>
-          <div class="summary-item">
-            <span class="summary-label">Opening balance</span>
-            <strong>{{ formatMoney(data.opening_balance) }}</strong>
+          <div class="pc-summary-card">
+            <span class="pc-summary-label">Opening balance</span>
+            <strong class="pc-summary-value">{{ formatMoney(data.current_opening_balance != null ? data.current_opening_balance : data.opening_balance) }}</strong>
+          </div>
+          <div class="pc-summary-card pc-summary-card-highlight">
+            <span class="pc-summary-label">Closing balance</span>
+            <strong class="pc-summary-value">{{ formatMoney(data.closing_balance) }}</strong>
           </div>
         </div>
-        <div class="table-wrap">
-          <table class="data-table">
+
+        <!-- Desktop table -->
+        <div class="pc-table-wrap pc-hide-mobile">
+          <table class="pc-table">
             <thead>
               <tr>
                 <th>Date</th>
                 <th>Type</th>
                 <th>Ref</th>
                 <th>Description</th>
-                <th>Debit</th>
-                <th>Credit</th>
-                <th>Balance</th>
+                <th class="pc-num">Debit</th>
+                <th class="pc-num">Credit</th>
+                <th class="pc-num">Balance</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="(e, i) in data.entries" :key="i">
                 <td>{{ e.date }}</td>
-                <td>{{ e.type }}</td>
+                <td><span class="pc-type-pill">{{ e.type }}</span></td>
                 <td>{{ e.ref }}</td>
-                <td>{{ e.description }}</td>
-                <td class="num">{{ e.debit ? formatMoney(e.debit) : '—' }}</td>
-                <td class="num credit">{{ e.credit ? formatMoney(e.credit) : '—' }}</td>
-                <td class="num balance">{{ formatMoney(e.balance) }}</td>
+                <td class="pc-desc">{{ e.description }}</td>
+                <td class="pc-num">{{ e.debit ? formatMoney(e.debit) : '—' }}</td>
+                <td class="pc-num pc-credit">{{ e.credit ? formatMoney(e.credit) : '—' }}</td>
+                <td class="pc-num pc-balance">{{ formatMoney(e.balance) }}</td>
+              </tr>
+              <tr v-if="!(data.entries && data.entries.length)">
+                <td colspan="7" class="pc-empty-cell">No entries in this period</td>
               </tr>
             </tbody>
           </table>
         </div>
-        <div class="closing-balance">
-          <span>Closing balance</span>
-          <strong>{{ formatMoney(data.closing_balance) }}</strong>
-        </div>
+
+        <!-- Mobile list -->
+        <ul class="pc-entry-list pc-show-mobile">
+          <li v-for="(e, i) in data.entries" :key="'m-' + i" class="pc-entry">
+            <div class="pc-entry-top">
+              <span class="pc-type-pill">{{ e.type }}</span>
+              <span class="pc-entry-date">{{ e.date }}</span>
+            </div>
+            <div class="pc-entry-desc">{{ e.description || e.ref }}</div>
+            <div class="pc-entry-foot">
+              <span v-if="e.debit" class="pc-debit">−{{ formatMoney(e.debit) }}</span>
+              <span v-if="e.credit" class="pc-credit">+{{ formatMoney(e.credit) }}</span>
+              <span class="pc-balance-m">Bal {{ formatMoney(e.balance) }}</span>
+            </div>
+          </li>
+          <li v-if="!(data.entries && data.entries.length)" class="pc-empty">
+            <div class="pc-empty-icon">📊</div>
+            <p>No entries in this period</p>
+          </li>
+        </ul>
       </div>
-      <div v-else class="empty-state">
-        <p>Select date range and click Apply to load your statement.</p>
+
+      <div v-else class="pc-empty">
+        <div class="pc-empty-icon">📊</div>
+        <p>Select date range and tap Apply to load your statement.</p>
       </div>
     </div>
   </div>
@@ -94,69 +126,194 @@ export default {
 </script>
 
 <style scoped>
-.portal-statement { padding-bottom: 2rem; }
-.page-header { margin-bottom: 1.5rem; }
-.page-title { font-size: 1.75rem; font-weight: 700; color: #0f172a; margin: 0 0 0.25rem 0; }
-.page-subtitle { font-size: 1rem; color: #64748b; margin: 0; }
-.page-card {
-  background: #fff;
-  border-radius: 12px;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+.portal-statement { padding-bottom: 1rem; }
+
+.pc-page-header { margin-bottom: 1.25rem; }
+.pc-page-title { font-size: 1.5rem; font-weight: 700; color: var(--pc-text); margin: 0 0 0.2rem; letter-spacing: -0.01em; }
+.pc-page-sub { font-size: 0.9rem; color: var(--pc-text-muted); margin: 0; }
+
+.pc-card {
+  background: var(--pc-surface);
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-radius);
+  box-shadow: var(--pc-shadow-sm);
   overflow: hidden;
 }
-.filters-bar { padding: 1rem 1.25rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
-.filters-row { display: flex; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
-.filter-group { display: flex; flex-direction: column; gap: 0.35rem; }
-.filter-group label { font-size: 0.8rem; font-weight: 500; color: #64748b; }
-.filter-input {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  font-size: 0.95rem;
-  min-width: 140px;
+
+.pc-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.85rem;
+  padding: 1rem 1.15rem;
+  border-bottom: 1px solid var(--pc-border);
+  background: var(--pc-surface);
 }
-.filter-input:focus { outline: none; border-color: #1e293b; }
-.filter-sep { color: #94a3b8; padding-bottom: 0.5rem; }
-.btn-apply {
-  padding: 0.5rem 1.25rem;
-  background: #1e293b;
+.pc-filter { display: flex; flex-direction: column; gap: 0.3rem; }
+.pc-filter label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--pc-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.pc-filter input {
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--pc-border-strong);
+  border-radius: 10px;
+  font-size: 0.9rem;
+  background: var(--pc-surface);
+  color: var(--pc-text);
+  min-width: 150px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.pc-filter input:focus {
+  outline: none;
+  border-color: var(--pc-primary);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+}
+
+.pc-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.6rem 1.1rem;
+  background: var(--pc-primary);
   color: #fff;
   border: none;
-  border-radius: 8px;
+  border-radius: 10px;
   font-size: 0.9rem;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background 0.15s, transform 0.15s;
+  box-shadow: 0 4px 10px -4px rgba(79, 70, 229, 0.5);
 }
-.btn-apply:hover { background: #334155; }
-.statement-body { padding: 1.25rem 1.5rem; }
-.statement-summary {
-  display: flex;
-  gap: 2rem;
-  margin-bottom: 1.25rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid #e2e8f0;
+.pc-btn-primary:hover { background: var(--pc-primary-600); transform: translateY(-1px); }
+
+.pc-statement-body { padding: 1.15rem 1.15rem 1rem; }
+
+.pc-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+  margin-bottom: 1.15rem;
 }
-.summary-item { display: flex; flex-direction: column; gap: 0.2rem; }
-.summary-label { font-size: 0.8rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.02em; }
-.table-wrap { overflow-x: auto; margin: 1rem 0; }
-.data-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-.data-table th, .data-table td { padding: 0.65rem 0.75rem; text-align: left; border-bottom: 1px solid #e2e8f0; }
-.data-table th { background: #f8fafc; font-weight: 600; color: #475569; }
-.data-table .num { text-align: right; }
-.data-table .credit { color: #059669; }
-.data-table .balance { font-weight: 500; }
-.closing-balance {
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 2px solid #e2e8f0;
+.pc-summary-card {
+  padding: 0.85rem 1rem;
+  background: var(--pc-surface-alt);
+  border: 1px solid var(--pc-border);
+  border-radius: var(--pc-radius-sm);
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.pc-summary-label {
+  font-size: 0.72rem;
+  color: var(--pc-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+.pc-summary-value {
   font-size: 1rem;
+  font-weight: 700;
+  color: var(--pc-text);
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.closing-balance span { color: #64748b; }
-.closing-balance strong { font-size: 1.1rem; color: #0f172a; }
-.empty-state { padding: 2rem; text-align: center; color: #94a3b8; }
+.pc-summary-card-highlight {
+  background: var(--pc-primary-50);
+  border-color: #c7d2fe;
+}
+.pc-summary-card-highlight .pc-summary-value { color: var(--pc-primary-600); }
+
+.pc-table-wrap { overflow-x: auto; }
+.pc-table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+.pc-table th, .pc-table td { padding: 0.65rem 0.8rem; text-align: left; border-bottom: 1px solid var(--pc-border); }
+.pc-table th {
+  background: var(--pc-surface-alt);
+  font-weight: 600;
+  color: var(--pc-text-muted);
+  font-size: 0.73rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.pc-table tbody tr:last-child td { border-bottom: none; }
+.pc-num { text-align: right; }
+.pc-credit { color: var(--pc-success); font-weight: 500; }
+.pc-balance { font-weight: 600; color: var(--pc-text); }
+.pc-desc { color: var(--pc-text-muted); }
+.pc-empty-cell { text-align: center !important; color: var(--pc-text-soft); padding: 1.5rem !important; font-style: italic; }
+
+.pc-type-pill {
+  display: inline-block;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background: var(--pc-primary-50);
+  color: var(--pc-primary);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+/* Mobile entry list */
+.pc-entry-list { list-style: none; margin: 0; padding: 0; }
+.pc-entry {
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--pc-border);
+}
+.pc-entry:last-child { border-bottom: none; }
+.pc-entry-top {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 0.4rem;
+}
+.pc-entry-date { font-size: 0.8rem; color: var(--pc-text-muted); }
+.pc-entry-desc {
+  font-size: 0.92rem;
+  color: var(--pc-text);
+  margin-bottom: 0.4rem;
+  word-break: break-word;
+}
+.pc-entry-foot {
+  display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap;
+  font-size: 0.85rem;
+}
+.pc-debit { color: var(--pc-danger); font-weight: 600; }
+.pc-balance-m {
+  margin-left: auto;
+  color: var(--pc-text-muted);
+  font-size: 0.82rem;
+  background: var(--pc-surface-alt);
+  padding: 0.18rem 0.6rem;
+  border-radius: 999px;
+  font-weight: 500;
+}
+
+.pc-empty { padding: 2.5rem 1rem; text-align: center; color: var(--pc-text-soft); }
+.pc-empty-icon { font-size: 2.25rem; opacity: 0.7; margin-bottom: 0.5rem; }
+.pc-empty p { margin: 0; font-size: 0.9rem; }
+
+.pc-show-mobile { display: none; }
+.pc-hide-mobile { display: block; }
+
+@media (max-width: 768px) {
+  .pc-page-title { font-size: 1.3rem; }
+  .pc-filters { padding: 0.85rem; }
+  .pc-filter input { min-width: 130px; font-size: 0.85rem; }
+  .pc-btn-primary { margin-left: auto; }
+  .pc-summary { grid-template-columns: 1fr; gap: 0.6rem; }
+  .pc-summary-card { flex-direction: row; align-items: center; justify-content: space-between; }
+  .pc-summary-label { letter-spacing: 0.03em; }
+  .pc-show-mobile { display: block; }
+  .pc-hide-mobile { display: none; }
+  .pc-statement-body { padding: 1rem 1.15rem; }
+}
+
+@media (max-width: 480px) {
+  .pc-filter { flex: 1; }
+  .pc-filter input { min-width: 0; width: 100%; }
+  .pc-btn-primary { width: 100%; justify-content: center; margin-left: 0; }
+}
 </style>

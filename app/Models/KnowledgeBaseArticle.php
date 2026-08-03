@@ -15,11 +15,13 @@ class KnowledgeBaseArticle extends Model
         'content',
         'is_internal',
         'sort_order',
+        'published_at',
     ];
 
     protected $casts = [
         'is_internal' => 'boolean',
         'sort_order' => 'integer',
+        'published_at' => 'date:Y-m-d',
     ];
 
     public function group()

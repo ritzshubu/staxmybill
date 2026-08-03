@@ -9,6 +9,14 @@
     <link rel="icon" href="{{ global_asset(upload_path('settings') . '/' . ($app_settings->favicon ?? 'favicon.ico')) }}">
     <title>{{ $app_settings->app_name ?? 'Stocky | Ultimate Inventory With POS' }}</title>
 
+    {{-- PWA --}}
+    <link rel="manifest" href="/pwa/app.webmanifest">
+    <meta name="theme-color" content="#2f3640">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="{{ $app_settings->app_name ?? 'Stocky' }}">
+    <link rel="apple-touch-icon" href="{{ pwa_icon_url(192) }}">
+
   </head>
 
   <body class="text-left">
@@ -35,11 +43,14 @@
     <script>
         window.__planSummary = @json($__planSummary);
         window.__uploadPath = '{{ upload_path() }}';
+        window.__appName = @json($app_settings->app_name ?? 'Stocky');
+        window.__pageTitleSuffix = @json($app_settings->page_title_suffix ?? 'Ultimate Inventory With POS');
     </script>
 
 
-    <script src="/js/main.min.js?v=1.0&v={{ time() }}"></script>
+    <script src="/js/main.min.js?v=1.3&v={{ time() }}"></script>
 
     @include('partials.plan-upgrade-modal')
+    @include('partials.subscription-reminder-banner')
   </body>
 </html>

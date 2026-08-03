@@ -23,7 +23,7 @@ class SubscriptionController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
 
         $subscription_data = Subscription::where(function ($query) use ($request) {
             return $query->when($request->filled('search'), function ($query) use ($request) {

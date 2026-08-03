@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page p-2 p-md-4">
+  <div class="main-content p-2 p-md-4">
     <breadcumb :page="$t('Stock_Transfer_Report')" :folder="$t('Reports')" />
 
     <!-- Toolbar -->
@@ -24,7 +24,7 @@
             <!-- Vue 2.6+ slot syntax; for Vue 2.5 use slot="input" slot-scope="picker" -->
             <template v-slot:input="picker">
               <b-button variant="light" class="btn-pill">
-                <i class="i-Calendar-4 mr-1"></i>
+                <lucide-icon class="mr-1" name="calendar-days" />
                 {{ isMobile
                     ? (fmtShort(picker.startDate) + ' - ' + fmtShort(picker.endDate))
                     : (fmt(picker.startDate)      + ' - ' + fmt(picker.endDate))
@@ -71,14 +71,14 @@
 
         <div class="ml-auto mb-2">
           <b-button variant="primary" class="btn-pill mr-2" @click="fetchReport">
-            <i class="i-Reload mr-1"></i>{{$t('Refresh')}}
+            <lucide-icon class="mr-1" name="refresh-cw" />{{$t('Refresh')}}
           </b-button>
           <b-button variant="outline-secondary" class="btn-pill mr-2" @click="printTableOnly()">
-            <i class="i-Printer mr-1"></i>{{$t('print')}}
+            <lucide-icon class="mr-1" name="printer" />{{$t('print')}}
           </b-button>
           <!-- Export PDF -->
           <b-button variant="danger" class="btn-pill" @click="exportPDF">
-            <i class="i-File-PDF mr-1"></i>{{$t('Export_PDF')}}
+            <lucide-icon class="mr-1" name="file-text" />{{$t('Export_PDF')}}
           </b-button>
         </div>
       </div>
@@ -98,23 +98,23 @@
       <!-- KPIs -->
       <b-row>
         <b-col md="3" sm="6" class="mb-3">
-          <StatTile icon="i-Left-Right-2" :label="$t('Transfers')" :value="num(kpis.transfers_count)" theme="blue" :sub="$t('Documents')" />
+          <StatTile icon="arrow-right-left" :label="$t('Transfers')" :value="num(kpis.transfers_count)" theme="blue" :sub="$t('Documents')" />
         </b-col>
         <b-col md="3" sm="6" class="mb-3">
-          <StatTile icon="i-File-HorizontalText" :label="$t('Lines')" :value="num(kpis.lines_count)" theme="teal" />
+          <StatTile icon="file-text" :label="$t('Lines')" :value="num(kpis.lines_count)" theme="teal" />
         </b-col>
         <b-col md="3" sm="6" class="mb-3">
-          <StatTile icon="i-Box" :label="$t('QtyMoved')" :value="formatQty(kpis.qty_sum)" theme="indigo" />
+          <StatTile icon="package" :label="$t('QtyMoved')" :value="formatQty(kpis.qty_sum)" theme="indigo" />
         </b-col>
         <b-col md="3" sm="6" class="mb-3">
-          <StatTile icon="i-Money-2" :label="$t('ValueMoved')" :value="money(kpis.value_sum)" theme="green" />
+          <StatTile icon="banknote" :label="$t('ValueMoved')" :value="money(kpis.value_sum)" theme="green" />
         </b-col>
 
         <b-col md="3" sm="6" class="mb-3">
-          <StatTile icon="i-Line-Chart" :label="$t('AvgItemsPerTransfer')" :value="formatQty(kpis.avg_items_per_transfer)" theme="orange" />
+          <StatTile icon="trending-up" :label="$t('AvgItemsPerTransfer')" :value="formatQty(kpis.avg_items_per_transfer)" theme="orange" />
         </b-col>
         <b-col md="3" sm="6" class="mb-3">
-          <StatTile icon="i-Coins" :label="$t('AvgValuePerTransfer')" :value="money(kpis.avg_value_per_transfer)" theme="purple" />
+          <StatTile icon="coins" :label="$t('AvgValuePerTransfer')" :value="money(kpis.avg_value_per_transfer)" theme="purple" />
         </b-col>
       </b-row>
 
@@ -191,7 +191,7 @@ const StatTile = {
   render(h,{props}) {
     return h('div',{class:['stat-card',`theme-${props.theme}`,'shadow-soft','rounded-xl','mb-2']},[
       h('div',{class:'stat-inner'},[
-        h('div',{class:'stat-icon'},[ h('i',{class:[props.icon]}) ]),
+        h('div',{class:'stat-icon'},[ h('lucide-icon', { props: { name: props.icon } }) ]),
         h('div',{class:'stat-content'},[
           h('div',{class:'stat-label'},props.label),
           props.sub ? h('div',{class:'stat-sub text-muted'},props.sub) : null,
@@ -716,3 +716,66 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.rounded-xl { border-radius: 1rem; }
+.shadow-soft { box-shadow: 0 12px 24px rgba(0,0,0,0.06), 0 2px 6px rgba(0,0,0,0.05); }
+.toolbar-card { background:#fff; }
+.btn-pill { border-radius:999px; }
+.w-280 { width:280px; }
+
+.stat-card {
+  background: linear-gradient(135deg, var(--gradA,#f7f9ff), var(--gradB,#ffffff));
+  padding:14px 16px; min-height:110px; position:relative;
+}
+.stat-inner { display:flex; align-items:center; }
+.stat-icon {
+  width:48px; height:48px; border-radius:12px; margin-right:12px;
+  display:flex; align-items:center; justify-content:center;
+  background: rgba(255,255,255,0.75);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 1px 2px rgba(0,0,0,0.05);
+}
+.stat-icon i { font-size:22px; }
+.stat-label { font-size:.85rem; font-weight:600; }
+.stat-sub { font-size:.75rem; margin-top:-2px; }
+.stat-value { font-size:1.35rem; font-weight:700; line-height:1.2; margin-top:2px; }
+
+.theme-blue   { --gradA:#e6f0ff; --gradB:#ffffff; color:#0b5fff; }
+.theme-teal   { --gradA:#e6fbf6; --gradB:#ffffff; color:#138f7a; }
+.theme-indigo { --gradA:#eef0ff; --gradB:#ffffff; color:#3949ab; }
+.theme-green  { --gradA:#edf9ee; --gradB:#ffffff; color:#2e7d32; }
+.theme-orange { --gradA:#fff4e6; --gradB:#ffffff; color:#cc6b00; }
+.theme-purple { --gradA:#f5e6ff; --gradB:#ffffff; color:#6a2ecc; }
+</style>
+
+<!-- Global (not scoped) styles for the daterangepicker popup -->
+<style>
+/* Keep popup above cards/modals */
+.daterangepicker { z-index: 2050 !important; }
+
+/* Phones: stretch + single calendar */
+@media (max-width: 575.98px) {
+  .daterangepicker {
+    left: 12px !important;
+    right: 12px !important;
+    width: calc(100% - 24px) !important;
+  }
+  .daterangepicker .drp-calendar.left,
+  .daterangepicker .drp-calendar.right {
+    float: none !important;
+    width: 100% !important;
+  }
+  .daterangepicker .drp-calendar.right {
+    display: none !important; /* hide 2nd calendar on small screens */
+  }
+  .daterangepicker .ranges {
+    float: none !important;
+    width: 100% !important;
+    margin: 8px 0 0 0 !important;
+  }
+
+  /* Wrap quick range buttons into two columns */
+  .quick-ranges { display:flex !important; flex-wrap:wrap; width:100%; }
+  .quick-ranges .btn { flex: 1 1 calc(50% - 6px); margin-bottom:6px; }
+}
+</style>

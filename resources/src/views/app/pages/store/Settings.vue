@@ -33,6 +33,19 @@
                 </b-form-group>
               </div>
 
+              <!-- Storefront Theme -->
+              <div class="col-md-4">
+                <b-form-group :label="$t('Store_Theme')">
+                  <b-form-select v-model="form.theme">
+                    <b-form-select-option value="default">{{ $t('Default_Store_Theme') }}</b-form-select-option>
+                    <b-form-select-option value="real_estate">{{ $t('Real_Estate_Theme') }}</b-form-select-option>
+                  </b-form-select>
+                  <small class="text-muted d-block mt-1">
+                    {{ $t('Store_Theme_Hint') }}
+                  </small>
+                </b-form-group>
+              </div>
+
 
              <b-col lg="4" md="4" sm="12">
               <b-form-group :label="$t('Currency')">
@@ -82,6 +95,62 @@
                 </b-form-group>
               </div>
 
+              <!-- Registration Access Control -->
+              <div class="col-md-12 mt-2">
+                <h6 class="text-muted border-bottom pb-2 mb-3"><lucide-icon class="mr-1" name="lock" /> {{ $t('Registration_Access_Control') }}</h6>
+              </div>
+              <div class="col-md-4">
+                <b-form-group :label="$t('Public_Registration')">
+                  <b-form-checkbox v-model="form.registration_enabled" switch>
+                    {{ form.registration_enabled ? $t('Enabled') : $t('Disabled') }}
+                  </b-form-checkbox>
+                  <small class="text-muted d-block mt-1">
+                    {{ $t('Public_Registration_Help') }}
+                  </small>
+                </b-form-group>
+              </div>
+              <div class="col-md-4">
+                <b-form-group :label="$t('Require_Invite_Code')">
+                  <b-form-checkbox v-model="form.require_invite_code" switch>
+                    {{ form.require_invite_code ? $t('Yes') : $t('No') }}
+                  </b-form-checkbox>
+                  <small class="text-muted d-block mt-1">
+                    {{ $t('Require_Invite_Code_Help') }}
+                  </small>
+                </b-form-group>
+              </div>
+              <div class="col-md-4">
+                <b-form-group :label="$t('Require_Admin_Approval')">
+                  <b-form-checkbox v-model="form.require_admin_approval" switch>
+                    {{ form.require_admin_approval ? $t('Yes') : $t('No') }}
+                  </b-form-checkbox>
+                  <small class="text-muted d-block mt-1">
+                    {{ $t('Require_Admin_Approval_Help') }}
+                  </small>
+                </b-form-group>
+              </div>
+              <div class="col-md-12" v-if="pendingCustomersCount > 0">
+                <div class="alert alert-warning d-flex align-items-center justify-content-between py-2 mb-3">
+                  <div>
+                    <lucide-icon class="mr-1" name="clock" />
+                    <strong>{{ pendingCustomersCount }}</strong> {{ $t('Pending_Customers_Awaiting_Approval') }}
+                  </div>
+                  <router-link :to="{name: 'StorePendingCustomers'}" class="btn btn-sm btn-outline-warning">
+                    {{ $t('Review') }}
+                  </router-link>
+                </div>
+              </div>
+              <div class="col-md-12" v-if="form.require_invite_code">
+                <div class="d-flex align-items-center justify-content-between bg-light rounded p-2 mb-3">
+                  <div class="small text-muted">
+                    <lucide-icon class="mr-1" name="ticket" /> {{ $t('Manage_invite_codes_from_dedicated_page') }}
+                  </div>
+                  <router-link :to="{name: 'StoreInviteCodes'}" class="btn btn-sm btn-outline-primary">
+                    {{ $t('Manage_Invite_Codes') }}
+                  </router-link>
+                </div>
+              </div>
+
               <!-- Allow overselling -->
               <div class="col-md-12">
                 <b-form-group :label="$t('Stock_behavior')">
@@ -109,6 +178,16 @@
                     </b-form-checkbox>
                     <small class="text-muted d-block mt-1">
                       {{ $t('Hide_prices_for_guests_help') }}
+                    </small>
+                  </b-form-group>
+                </div>
+                <div class="col-md-12">
+                  <b-form-group :label="$t('Show_stock')">
+                    <b-form-checkbox v-model="form.show_stock" switch>
+                      {{ form.show_stock ? $t('Yes') : $t('No') }}
+                    </b-form-checkbox>
+                    <small class="text-muted d-block mt-1">
+                      {{ $t('Show_stock_help') }}
                     </small>
                   </b-form-group>
                 </div>
@@ -272,7 +351,7 @@
             <small class="text-muted">{{ $t('Toggle_to_show_on_home_and_use_arrows_to_reorder') }}</small>
           </div>
           <div class="card-body">
-            <div v-if="!homeRows.length" class="store-empty-state store-empty-compact my-2">
+            <div v-if="!homeRows.length" class="empty-state my-2">
               <div class="emoji">🧩</div>
               <div class="title">{{ $t('No_items') }}</div>
             </div>
@@ -280,7 +359,7 @@
             <transition-group name="fade" tag="div">
               <div v-for="(row, idx) in homeRows" :key="row.key" class="simple-row">
                 <div class="left">
-                  <div class="d-flex align-items-center store-row-gap">
+                  <div class="d-flex align-items-center" style="gap:.4rem;">
                     <strong class="text-dark text-truncate" :title="row.title">{{ row.title }}</strong>
                     <b-badge pill :variant="badgeVariant(row.kind)">{{ labelFor(row.kind) }}</b-badge>
                     <b-badge v-if="row.kind==='collection' && row.products_count!=null" variant="light" pill>
@@ -312,7 +391,7 @@
             <small class="text-muted">{{ $t('Unsaved_changes_may_be_lost') }}</small>
             <b-button :disabled="saving" type="submit" variant="btn btn-primary">
               <span v-if="saving" class="spinner-border spinner-border-sm mr-2"/>
-              <i class="i-Yes"/> {{ $t('Save') }}
+              <lucide-icon name="check" /> {{ $t('Save') }}
             </b-button>
           </div>
         </div>
@@ -340,9 +419,15 @@ export default {
       warehouses: [],
       currencies: [],
 
+      pendingCustomersCount: 0,
+
       form: {
         enabled: true,
+        registration_enabled: true,
+        require_invite_code: false,
+        require_admin_approval: false,
         store_name: '',
+        theme: 'default',
         primary_color: '#6c5ce7',
         secondary_color: '#00c2ff',
         font_family: 'Arial, sans-serif',
@@ -365,6 +450,7 @@ export default {
         allow_overselling: true,
         hide_out_of_stock: false,
         hide_prices_for_guests: false,
+        show_stock: true,
         menus: { header: [], footer_shop: [], footer_support: [] },
         social_links: [],
         custom_css: '',
@@ -544,14 +630,19 @@ export default {
         this.settings = settings || {}
         this.warehouses = warehouses
         this.currencies = currencies
+        this.pendingCustomersCount = (payload && payload.pending_customers_count) || 0
 
         // build form (no spread / optional chaining)
         var merged = Object.assign({}, this.form, settings)
 
         merged.enabled        = this.normalizeBool(settings && settings.enabled)
+        merged.registration_enabled = this.normalizeBool(settings && (settings.registration_enabled ?? true))
+        merged.require_invite_code = this.normalizeBool(settings && (settings.require_invite_code ?? false))
+        merged.require_admin_approval = this.normalizeBool(settings && (settings.require_admin_approval ?? false))
         merged.menus          = this.normalizeMenus(settings && settings.menus)
         merged.social_links   = this.normalizeSocialLinks(settings && settings.social_links)
         merged.store_slug     = (settings && settings.store_slug) ? settings.store_slug : this.form.store_slug
+        merged.theme          = (settings && settings.theme) ? settings.theme : 'default'
 
         var lineupRaw = settings && settings.homepage_lineup
         merged.homepage_lineup = Array.isArray(lineupRaw)
@@ -562,6 +653,7 @@ export default {
         merged.allow_overselling = this.normalizeBool(settings && settings.allow_overselling)
         merged.hide_out_of_stock = this.normalizeBool(settings && settings.hide_out_of_stock)
         merged.hide_prices_for_guests = this.normalizeBool(settings && settings.hide_prices_for_guests)
+        merged.show_stock = this.normalizeBool(settings && (settings.show_stock ?? true))
 
         // Ensure default_warehouse_id is a Number; pick first if empty
         if (merged.default_warehouse_id != null) {
@@ -700,3 +792,64 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+/* Cards */
+.settings-card .card-header{
+  background: #f8fafc;
+  border-bottom: 1px solid #e5e7eb;
+}
+.settings-card .card-body{
+  background: #fff;
+}
+
+/* Social links row */
+.section-row {
+  background: #f8fafc;
+  border: 1px dashed #e2e8f0;
+  border-radius: .5rem;
+  padding: .5rem;
+}
+.pill-type {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  padding: .15rem .5rem;
+  font-size: .85rem;
+}
+
+/* Homepage blocks list */
+.empty-state {
+  border: 2px dashed #e2e8f0;
+  border-radius: 1rem;
+  padding: 1.25rem;
+  text-align: center;
+  background: #fafafa;
+  color: #6b7280;
+}
+.empty-state .emoji { font-size: 1.6rem; }
+.empty-state .title { font-weight: 700; margin-top: .2rem; }
+
+.simple-row{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:.75rem .8rem; background:#fff; border:1px solid #e5e7eb;
+  border-radius:.9rem; margin-bottom:.6rem;
+}
+.simple-row .left{ min-width:0; }
+.muted-row { color:#6b7280; font-size:.85rem; }
+.a-muted { color:#6b7280; }
+.a-muted:hover { color:#111827; text-decoration:none; }
+
+.fade-enter-active, .fade-leave-active { transition: all .15s ease; }
+.fade-enter, .fade-leave-to { opacity:0; transform: translateY(-4px); }
+
+/* Sticky Save Bar */
+.savebar{
+  position: sticky;
+  bottom: 0;
+  background: linear-gradient(180deg, rgba(255,255,255,.0), rgba(255,255,255,.95) 20%);
+  padding: .75rem 1rem;
+  border-top: 1px solid #e5e7eb;
+  border-radius: .75rem;
+}
+</style>

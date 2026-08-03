@@ -2,12 +2,6 @@
     $pdfLocale = app()->getLocale();
     $isRtl = $pdfLocale === 'ar';
     $rtlLabelSuffix = $isRtl ? '' : ':';
-    $statusKey = strtolower($transfer['statut'] ?? '');
-    $transferStatusClass = [
-        'completed' => 'trf-status--completed',
-        'sent' => 'trf-status--sent',
-        'pending' => 'trf-status--pending',
-    ][$statusKey] ?? 'trf-status--default';
 @endphp
 <!DOCTYPE html>
 <html lang="{{ $pdfLocale }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
@@ -15,19 +9,31 @@
     <meta charset="utf-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <title>Stock Transfer - {{$transfer['Ref']}}</title>
-    @php $transferPdfCssPath = public_path('css/transfer_pdf.css'); @endphp
-    @if (is_file($transferPdfCssPath) && is_readable($transferPdfCssPath))
-        <style>{!! file_get_contents($transferPdfCssPath) !!}</style>
-    @endif
+    <style>
+        @page { 
+            size: A4;
+            margin: 10mm 15mm; 
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, body * { font-family: 'DejaVu Sans', sans-serif !important; }
+        body { font-size: 9pt; color: #1f2937; line-height: 1.4; padding: 15px 20px; max-width: 100%; }
+        body.rtl { direction: rtl; text-align: right; }
+        body.rtl table { direction: rtl; }
+    </style>
 </head>
 <body class="{{ $isRtl ? 'rtl' : '' }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
-    <table class="trf-header-table" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    <table style="width: 100%; margin-bottom: 12px;" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
         <tr>
-            <td class="trf-cell-logo">
+            <td style="width: 30%; vertical-align: top;">
                 @php
                     $logoSrc = null;
                     if (!empty($setting['logo'])) {
-                        $logoPath = public_path(upload_path('settings').'/'.$setting['logo']);
+                        // Tenant-aware upload location (images/tenants/{id}/settings or images/super/settings),
+                        // falling back to the legacy shared path for old files like logo-default.png.
+                        $logoPath = upload_public_path('settings/'.$setting['logo']);
+                        if (!is_file($logoPath)) {
+                            $logoPath = public_path('images/'.$setting['logo']);
+                        }
                         if (file_exists($logoPath) && is_readable($logoPath)) {
                             $logoData = @file_get_contents($logoPath);
                             if ($logoData !== false) {
@@ -41,23 +47,25 @@
                     }
                 @endphp
                 @if($logoSrc)
-                    <img src="{{ $logoSrc }}" alt="Logo" class="trf-logo">
+                    <img src="{{ $logoSrc }}" alt="Logo" style="max-height: 60px; max-width: 180px;">
                 @endif
             </td>
-            <td class="trf-cell-header">
-                <div class="trf-title">{{ __('pdf.stock_transfer') }}</div>
-                <div class="trf-ref-badge">{{$transfer['Ref']}}</div>
-                <table class="trf-meta-table" cellpadding="3" cellspacing="0">
+            <td style="width: 70%; vertical-align: top; text-align: {{ $isRtl ? 'right' : 'right' }};">
+                <div style="font-size: 18pt; font-weight: bold; color: #1a56db; margin-bottom: 6px; letter-spacing: 0.5px;">{{ __('pdf.stock_transfer') }}</div>
+                <div style="display: inline-block; background: #f3f4f6; padding: 5px 12px; border-radius: 4px; font-size: 10pt; font-weight: bold; color: #4b5563; margin-bottom: 8px;">{{$transfer['Ref']}}</div>
+                <table style="width: 100%; font-size: 8pt; margin-top: 6px;" cellpadding="3" cellspacing="0">
                     <tr>
-                        <td class="trf-meta-label">{{ __('pdf.date') }}{{ $isRtl ? '' : ':' }}</td>
-                        <td class="trf-meta-value">
+                        <td style="text-align: right; color: #6b7280; font-weight: 600;">{{ __('pdf.date') }}{{ $isRtl ? '' : ':' }}</td>
+                        <td style="text-align: right; color: #1f2937; font-weight: 500;">
                             @php
                                 $dateFormat = $setting['date_format'] ?? 'YYYY-MM-DD';
                                 $dateTime = \Carbon\Carbon::parse($transfer['date']);
                                 $phpDateFormat = str_replace(['YYYY', 'MM', 'DD'], ['Y', 'm', 'd'], $dateFormat);
+                                // Check if original date string contains time
                                 $hasTime = strpos($transfer['date'], ' ') !== false && preg_match('/\d{1,2}:\d{2}/', $transfer['date']);
                                 if ($hasTime) {
                                     $formattedDate = $dateTime->format($phpDateFormat . ' H:i');
+                                    // Preserve seconds if they exist
                                     if (preg_match('/:\d{2}:\d{2}/', $transfer['date'])) {
                                         $formattedDate = $dateTime->format($phpDateFormat . ' H:i:s');
                                     }
@@ -69,13 +77,22 @@
                         </td>
                     </tr>
                     <tr>
-                        <td class="trf-meta-label">{{ __('pdf.transfer_no') }}{{ $isRtl ? '' : ':' }}</td>
-                        <td class="trf-meta-value">{{$transfer['Ref']}}</td>
+                        <td style="text-align: right; color: #6b7280; font-weight: 600;">{{ __('pdf.transfer_no') }}{{ $isRtl ? '' : ':' }}</td>
+                        <td style="text-align: right; color: #1f2937; font-weight: 500;">{{$transfer['Ref']}}</td>
                     </tr>
                     <tr>
-                        <td class="trf-meta-label">{{ __('pdf.status') }}{{ $isRtl ? '' : ':' }}</td>
-                        <td class="trf-meta-value">
-                            <span class="trf-status-badge {{ $transferStatusClass }}">{{$transfer['statut']}}</span>
+                        <td style="text-align: right; color: #6b7280; font-weight: 600;">{{ __('pdf.status') }}{{ $isRtl ? '' : ':' }}</td>
+                        <td style="text-align: right;">
+                            @php
+                                $statusColors = [
+                                    'completed' => ['bg' => '#d1fae5', 'color' => '#065f46'],
+                                    'sent' => ['bg' => '#d1fae5', 'color' => '#065f46'],
+                                    'pending' => ['bg' => '#fef3c7', 'color' => '#92400e'],
+                                ];
+                                $statusKey = strtolower($transfer['statut']);
+                                $statusStyle = $statusColors[$statusKey] ?? ['bg' => '#e5e7eb', 'color' => '#374151'];
+                            @endphp
+                            <span style="background: {{$statusStyle['bg']}}; color: {{$statusStyle['color']}}; padding: 3px 8px; border-radius: 3px; font-size: 7pt; font-weight: bold; text-transform: uppercase;">{{$transfer['statut']}}</span>
                         </td>
                     </tr>
                 </table>
@@ -83,85 +100,167 @@
         </tr>
     </table>
 
-    <div class="trf-divider"></div>
+    <!-- Divider -->
+    <div style="height: 2px; background: #1a56db; margin: 8px 0 10px 0;"></div>
 
-    <table class="trf-wh-table" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    <table style="width: 100%; margin-bottom: 12px;" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
         <tr>
-            <td class="trf-wh-cell">
-                <div class="trf-wh-card">
-                    <div class="trf-wh-hd">
-                        <div class="trf-wh-hd-inner">
-                            <div class="trf-wh-hd-title">{{ __('pdf.from_warehouse') }}</div>
-                        </div>
+            <td style="width: 48%; vertical-align: top;">
+                <div style="border: 1px solid #e5e7eb; border-radius: 4px; overflow: hidden;">
+                    <div style="background: #1a56db; padding: 5px 10px; border-bottom: 1px solid #3b82f6; text-align: {{ $isRtl ? 'right' : 'left' }};">
+                        <div style="color: #ffffff; font-size: 9pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px;">{{ __('pdf.from_warehouse') }}</div>
                     </div>
-                    <div class="trf-wh-body">
-                        <div class="trf-wh-name">{{$transfer['from_warehouse']}}</div>
+                    <div style="padding: 8px 10px; background: #f9fafb;">
+                        <div style="font-size: 10pt; font-weight: bold; color: #1f2937; margin-bottom: 4px; text-align: {{ $isRtl ? 'right' : 'left' }};">{{$transfer['from_warehouse']}}</div>
                     </div>
                 </div>
             </td>
-            <td class="trf-wh-gap"></td>
-            <td class="trf-wh-cell">
-                <div class="trf-wh-card">
-                    <div class="trf-wh-hd">
-                        <div class="trf-wh-hd-inner">
-                            <div class="trf-wh-hd-title">{{ __('pdf.to_warehouse') }}</div>
-                        </div>
+            <td style="width: 4%;"></td>
+            <td style="width: 48%; vertical-align: top;">
+                <div style="border: 1px solid #e5e7eb; border-radius: 4px; overflow: hidden;">
+                    <div style="background: #1a56db; padding: 5px 10px; border-bottom: 1px solid #3b82f6; text-align: {{ $isRtl ? 'right' : 'left' }};">
+                        <div style="color: #ffffff; font-size: 9pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px;">{{ __('pdf.to_warehouse') }}</div>
                     </div>
-                    <div class="trf-wh-body">
-                        <div class="trf-wh-name">{{$transfer['to_warehouse']}}</div>
+                    <div style="padding: 8px 10px; background: #f9fafb;">
+                        <div style="font-size: 10pt; font-weight: bold; color: #1f2937; margin-bottom: 4px; text-align: {{ $isRtl ? 'right' : 'left' }};">{{$transfer['to_warehouse']}}</div>
                     </div>
                 </div>
             </td>
         </tr>
     </table>
 
-    <table class="trf-items-table" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px; border: 1px solid #e5e7eb;" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
         <thead>
-            <tr class="trf-items-thead-row">
-                <th class="trf-th-product">{{ __('pdf.product') }}</th>
-                <th class="trf-th-qty">{{ __('pdf.quantity') }}</th>
+            <tr style="background: #1a56db;">
+                <th style="padding: 6px 5px; text-align: {{ $isRtl ? 'right' : 'left' }}; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; border-right: 1px solid rgba(255,255,255,0.2);">{{ __('pdf.product') }}</th>
+                <th style="padding: 6px 5px; text-align: right; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase;">{{ __('pdf.quantity') }}</th>
             </tr>
         </thead>
         <tbody>
-            @php $rowIndex = 0; $totalQty = 0; @endphp
+            @php
+                $rowIndex = 0;
+                $totalQty = 0;
+                $pdfDateFormat = $setting['date_format'] ?? 'YYYY-MM-DD';
+                $phpBatchDateFormat = str_replace(['YYYY', 'MM', 'DD'], ['Y', 'm', 'd'], $pdfDateFormat);
+                $formatBatchDate = function ($d) use ($phpBatchDateFormat) {
+                    if (empty($d)) return null;
+                    try { return \Carbon\Carbon::parse($d)->format($phpBatchDateFormat); }
+                    catch (\Exception $e) { return (string) $d; }
+                };
+            @endphp
             @foreach ($details as $detail)
-            @php 
+            @php
                 $rowIndex++;
                 $totalQty += (int)$detail['quantity'];
             @endphp
-            <tr>
-                <td class="trf-item-name-cell">
-                    <div class="trf-item-name">{{$detail['name']}}</div>
-                    <div class="trf-item-code">{{ __('pdf.code') }} {{$detail['code']}}</div>
+            <tr style="border-bottom: 1px solid #e5e7eb; background: {{$rowIndex % 2 == 0 ? '#ffffff' : '#f9fafb'}};">
+                <td style="padding: 5px; vertical-align: top;">
+                    <div style="font-weight: 600; font-size: 8.5pt; color: #1f2937; margin-bottom: 1px;">{{$detail['name']}}</div>
+                    <div style="font-size: 7pt; color: #6b7280;">{{ __('pdf.code') }} {{$detail['code']}}</div>
                 </td>
-                <td class="trf-item-qty">{{$detail['quantity']}} {{$detail['unit_purchase']}}</td>
+                <td style="padding: 5px; text-align: right; font-size: 9pt; font-weight: bold; color: #1a56db;">{{$detail['quantity']}} {{$detail['unit_purchase']}}</td>
             </tr>
+            @if(!empty($detail['is_batch_tracked']) && !empty($detail['batches']))
+            <tr style="background: #ffffff;">
+                <td colspan="2" style="padding: 0; background: #ffffff;">
+                    <div style="margin: 4px 6px 8px 6px; border: 1px solid #e0e7ff; border-radius: 5px; overflow: hidden; background: #f8faff;">
+                        <table style="width: 100%; border-collapse: collapse;" cellpadding="0" cellspacing="0">
+                            <tr style="background: #4f46e5;">
+                                <td style="padding: 5px 10px; text-align: {{ $isRtl ? 'right' : 'left' }}; color: #ffffff; font-size: 8pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px;">{{ __('pdf.batches') }}</td>
+                                <td style="padding: 5px 10px; text-align: {{ $isRtl ? 'left' : 'right' }};">
+                                    <span style="display: inline-block; background: #6d6ff2; color: #ffffff; font-size: 7pt; font-weight: bold; padding: 1px 8px; border-radius: 8px;">{{ count($detail['batches']) }}</span>
+                                </td>
+                            </tr>
+                        </table>
+                        <table style="width: 100%; border-collapse: collapse; font-size: 7.5pt;" cellpadding="0" cellspacing="0">
+                            <thead>
+                                <tr style="background: #eef2ff;">
+                                    <th style="padding: 5px 8px; text-align: {{ $isRtl ? 'right' : 'left' }}; color: #3730a3; font-weight: bold; text-transform: uppercase; font-size: 7pt; letter-spacing: 0.3px; border-bottom: 1px solid #c7d2fe;">{{ __('pdf.batch_no') }}</th>
+                                    <th style="padding: 5px 8px; text-align: {{ $isRtl ? 'right' : 'left' }}; color: #3730a3; font-weight: bold; text-transform: uppercase; font-size: 7pt; letter-spacing: 0.3px; border-bottom: 1px solid #c7d2fe;">{{ __('pdf.mfg') }}</th>
+                                    <th style="padding: 5px 8px; text-align: {{ $isRtl ? 'right' : 'left' }}; color: #3730a3; font-weight: bold; text-transform: uppercase; font-size: 7pt; letter-spacing: 0.3px; border-bottom: 1px solid #c7d2fe;">{{ __('pdf.exp') }}</th>
+                                    <th style="padding: 5px 8px; text-align: right; color: #3730a3; font-weight: bold; text-transform: uppercase; font-size: 7pt; letter-spacing: 0.3px; border-bottom: 1px solid #c7d2fe;">{{ __('pdf.qty') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($detail['batches'] as $bIdx => $b)
+                                    @php
+                                        $expiryStyle = 'background: #f3f4f6; color: #6b7280;';
+                                        if (!empty($b['expiry_date'])) {
+                                            try {
+                                                $expDate = \Carbon\Carbon::parse($b['expiry_date'])->startOfDay();
+                                                $today = \Carbon\Carbon::now()->startOfDay();
+                                                $diffDays = $today->diffInDays($expDate, false);
+                                                if ($diffDays < 0) { $expiryStyle = 'background: #fee2e2; color: #991b1b;'; }
+                                                elseif ($diffDays <= 30) { $expiryStyle = 'background: #fef3c7; color: #92400e;'; }
+                                                else { $expiryStyle = 'background: #d1fae5; color: #065f46;'; }
+                                            } catch (\Exception $e) {}
+                                        }
+                                        $qtyStr = number_format((float)($b['qty'] ?? 0), 2, '.', '');
+                                        $rowBg = $bIdx % 2 === 1 ? '#f8faff' : '#ffffff';
+                                        $mfgFormatted = $formatBatchDate($b['mfg_date'] ?? null);
+                                        $expFormatted = $formatBatchDate($b['expiry_date'] ?? null);
+                                    @endphp
+                                    <tr style="background: {{ $rowBg }}; border-top: 1px solid #e0e7ff;">
+                                        <td style="padding: 5px 8px; text-align: {{ $isRtl ? 'right' : 'left' }}; font-weight: bold; color: #1f2937;">
+                                            @if(!empty($b['batch_no']))
+                                                {{ $b['batch_no'] }}
+                                            @else
+                                                <span style="color: #9ca3af; font-style: italic;">—</span>
+                                            @endif
+                                        </td>
+                                        <td style="padding: 5px 8px; text-align: {{ $isRtl ? 'right' : 'left' }}; color: #374151;">
+                                            @if($mfgFormatted)
+                                                {{ $mfgFormatted }}
+                                            @else
+                                                <span style="color: #9ca3af;">—</span>
+                                            @endif
+                                        </td>
+                                        <td style="padding: 5px 8px; text-align: {{ $isRtl ? 'right' : 'left' }};">
+                                            @if($expFormatted)
+                                                <span style="display: inline-block; padding: 2px 8px; border-radius: 8px; font-size: 7pt; font-weight: bold; {{ $expiryStyle }}">{{ $expFormatted }}</span>
+                                            @else
+                                                <span style="color: #9ca3af;">—</span>
+                                            @endif
+                                        </td>
+                                        <td style="padding: 5px 8px; text-align: right; color: #1f2937; font-weight: bold;">{{ $qtyStr }} {{ $detail['unit_purchase'] }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </td>
+            </tr>
+            @endif
             @endforeach
         </tbody>
     </table>
 
-    <table class="trf-summary-outer" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    @php
+        $tdAmountLeft = 'padding: 5px 10px; font-size: 8.5pt; font-weight: 600; text-align: left; direction: ltr;';
+        $tdLabelRight = 'padding: 5px 10px; font-size: 8pt; font-weight: 600; text-align: right; direction: rtl;';
+    @endphp
+    <table style="width: 100%; margin-bottom: 10px;" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
         <tr>
-            <td class="trf-summary-spacer"></td>
-            <td class="trf-summary-wrap">
-                <table class="trf-summary-box" cellpadding="0" cellspacing="0">
+            <td style="width: 58%;"></td>
+            <td style="width: 42%; vertical-align: top; text-align: {{ $isRtl ? 'right' : 'left' }};">
+                <table style="width: 100%; border: 1px solid #e5e7eb; border-radius: 4px; border-collapse: collapse;" cellpadding="0" cellspacing="0">
                     @if($isRtl)
-                    <tr class="trf-summary-row">
-                        <td class="trf-summary-val-ltr">{{$rowIndex}}</td>
-                        <td class="trf-summary-label-rtl">{{ __('pdf.total_items') }}{!! $rtlLabelSuffix !!}</td>
+                    <tr style="background: #f9fafb; border-bottom: 1px solid #e5e7eb;">
+                        <td style="{{ $tdAmountLeft }} color: #1f2937;">{{$rowIndex}}</td>
+                        <td style="{{ $tdLabelRight }} color: #6b7280;">{{ __('pdf.total_items') }}{!! $rtlLabelSuffix !!}</td>
                     </tr>
-                    <tr class="trf-summary-total-row">
-                        <td class="trf-summary-total-val-ltr">{{$totalQty}}</td>
-                        <td class="trf-summary-total-label-rtl">{{ __('pdf.total_quantity') }}{!! $rtlLabelSuffix !!}</td>
+                    <tr style="background: #1a56db;">
+                        <td style="padding: 8px 10px; font-size: 11pt; font-weight: bold; color: #ffffff; text-align: left; direction: ltr;">{{$totalQty}}</td>
+                        <td style="padding: 8px 10px; font-size: 10pt; font-weight: bold; color: #ffffff; text-align: right; direction: rtl;">{{ __('pdf.total_quantity') }}{!! $rtlLabelSuffix !!}</td>
                     </tr>
                     @else
-                    <tr class="trf-summary-row">
-                        <td class="trf-summary-label-ltr">{{ __('pdf.total_items') }}</td>
-                        <td class="trf-summary-val-rtl">{{$rowIndex}}</td>
+                    <tr style="background: #f9fafb; border-bottom: 1px solid #e5e7eb;">
+                        <td style="padding: 5px 10px; font-size: 8pt; font-weight: 600; color: #6b7280;">{{ __('pdf.total_items') }}</td>
+                        <td style="padding: 5px 10px; text-align: right; font-size: 8.5pt; font-weight: 600; color: #1f2937;">{{$rowIndex}}</td>
                     </tr>
-                    <tr class="trf-summary-total-row">
-                        <td class="trf-summary-total-label-ltr">{{ __('pdf.total_quantity') }}</td>
-                        <td class="trf-summary-total-val-rtl">{{$totalQty}}</td>
+                    <tr style="background: #1a56db;">
+                        <td style="padding: 8px 10px; font-size: 10pt; font-weight: bold; color: #ffffff;">{{ __('pdf.total_quantity') }}</td>
+                        <td style="padding: 8px 10px; text-align: right; font-size: 11pt; font-weight: bold; color: #ffffff;">{{$totalQty}}</td>
                     </tr>
                     @endif
                 </table>
@@ -169,13 +268,13 @@
         </tr>
     </table>
 
-    <div class="trf-footer">
+    <div style="margin-top: 15px; padding-top: 10px; border-top: 2px solid #e5e7eb; text-align: {{ $isRtl ? 'right' : 'left' }};">
         @if($setting['is_invoice_footer'] && $setting['invoice_footer'] !==null)
-            <div class="trf-footer-note {{ $isRtl ? 'trf-footer-note--rtl' : 'trf-footer-note--ltr' }}">
-                <p class="trf-footer-note-text">{{$setting['invoice_footer']}}</p>
+            <div style="padding: 8px 10px; background: #f9fafb; border-{{ $isRtl ? 'right' : 'left' }}: 3px solid #1a56db; border-radius: 3px; margin-bottom: 10px;">
+                <p style="font-size: 7.5pt; color: #6b7280; line-height: 1.5; margin: 0;">{{$setting['invoice_footer']}}</p>
             </div>
         @endif
-        <p class="trf-footer-done">{{ __('pdf.transfer_completed') }}</p>
+        <p style="font-size: 10pt; font-weight: bold; color: #1a56db; margin: 0; letter-spacing: 0.3px;">{{ __('pdf.transfer_completed') }}</p>
     </div>
 </body>
 </html>

@@ -3,116 +3,65 @@
     height: 100%;
     overflow: hidden;
     background: #fff;
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 9999;
   }
 
   .loader_logo {
-    height: 80px;
-    width: 80px;
-    position: absolute;
-    left: calc(50% - 50px);
-    top: 38%;
-  }
-
-  .loader_logo img {
-    height: 100%;
-    width: 100%;
+    display: none;
   }
 
   .loading {
-    border: 3px solid rgba(102, 51, 153, 0.45);
-    position: absolute;
-    left: calc(50% - 40px);
-    top: 50%;
-    width: 55px;
-    height: 55px;
-    border-radius: 50%;
-    border-top-color: #8b5cf6;
-    animation: loader 1s ease-in-out infinite;
-    -webkit-animation: loader 1s ease-in-out infinite;
-  }
-
-  @keyframes loader {
-    to {
-      -webkit-transform: rotate(360deg);
-    }
-  }
-
-  @-webkit-keyframes loader {
-    to {
-      -webkit-transform: rotate(360deg);
-    }
-  }
-
-/* ── Plan Upgrade Modal ──────────────────────────────────── */
-#upgrade-prompt-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(0,0,0,.45);
-    backdrop-filter: blur(4px);
-}
-.upgrade-modal-box {
-    background: #fff;
-    border-radius: 16px;
-    max-width: 460px;
-    width: 90%;
-    padding: 2.5rem;
-    text-align: center;
-    box-shadow: 0 25px 50px -12px rgba(0,0,0,.25);
-}
-.upgrade-modal-icon {
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    background: #fef3c7;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 0 auto 1.25rem;
-}
-.upgrade-modal-title {
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: #1e293b;
-    margin: 0 0 .5rem;
-}
-.upgrade-modal-message {
-    color: #64748b;
-    font-size: .9rem;
-    line-height: 1.5;
-    margin: 0 0 1.5rem;
-}
-.upgrade-modal-actions {
-    display: flex;
-    gap: .75rem;
-    justify-content: center;
-}
-.upgrade-modal-btn-primary {
     display: inline-flex;
     align-items: center;
-    gap: .5rem;
-    padding: .625rem 1.5rem;
-    background: #6366f1;
-    color: #fff;
-    border-radius: 8px;
-    font-weight: 600;
-    font-size: .875rem;
-    text-decoration: none;
-    transition: background .2s;
-}
-.upgrade-modal-btn-dismiss {
-    padding: .625rem 1.5rem;
-    background: #f1f5f9;
-    color: #475569;
+    gap: 8px;
     border: none;
-    border-radius: 8px;
-    font-weight: 600;
-    font-size: .875rem;
-    cursor: pointer;
-    transition: background .2s;
-}
+    background: transparent;
+    width: auto;
+    height: auto;
+    position: static;
+  }
+
+  .loading span {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #8b5cf6;
+    display: inline-block;
+    animation: loader-dots 1.2s ease-in-out infinite;
+    -webkit-animation: loader-dots 1.2s ease-in-out infinite;
+  }
+
+  .loading span:nth-child(1) { animation-delay: 0s;    -webkit-animation-delay: 0s; }
+  .loading span:nth-child(2) { animation-delay: 0.15s; -webkit-animation-delay: 0.15s; }
+  .loading span:nth-child(3) { animation-delay: 0.3s;  -webkit-animation-delay: 0.3s; }
+
+  @keyframes loader-dots {
+    0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+    40%           { transform: scale(1);   opacity: 1;   }
+  }
+
+  @-webkit-keyframes loader-dots {
+    0%, 80%, 100% { -webkit-transform: scale(0.6); opacity: 0.4; }
+    40%           { -webkit-transform: scale(1);   opacity: 1;   }
+  }
+
+  #app {
+    animation: app-fade-in 0.5s ease-out both;
+    -webkit-animation: app-fade-in 0.5s ease-out both;
+  }
+
+  @keyframes app-fade-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0);  }
+  }
+
+  @-webkit-keyframes app-fade-in {
+    from { opacity: 0; -webkit-transform: translateY(8px); }
+    to   { opacity: 1; -webkit-transform: translateY(0);  }
+  }

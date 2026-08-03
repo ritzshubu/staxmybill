@@ -149,18 +149,41 @@
         <table class="logs-table">
             <thead>
                 <tr>
+                    <th class="action-cell action-cell-start"></th>
                     <th>{{ __('super.logs_health.col_severity') }}</th>
                     <th>{{ __('super.logs_health.col_type') }}</th>
                     <th>{{ __('super.logs_health.col_tenant') }}</th>
                     <th>{{ __('super.logs_health.col_message') }}</th>
                     <th>{{ __('super.logs_health.col_occurred_at') }}</th>
                     <th>{{ __('super.logs_health.col_status') }}</th>
-                    <th class="action-cell"></th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($logs as $log)
                     <tr class="log-row log-row-{{ $log->severity }}">
+                        <td class="action-cell action-cell-start">
+                            <div class="dropdown">
+                                <button class="btn-icon" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="bi bi-three-dots-vertical"></i>
+                                </button>
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" href="{{ route('super.logs-health.show', $log) }}"><i class="bi bi-eye"></i> {{ __('super.logs_health.view_details') }}</a></li>
+                                    @if(! $log->isResolved())
+                                        <li><button type="button" class="dropdown-item btn-log-action" data-action="resolve" data-url="{{ route('super.logs-health.resolve', $log) }}"><i class="bi bi-check2"></i> {{ __('super.logs_health.mark_resolved') }}</button></li>
+                                        @if(in_array($log->type, ['dns', 'ssl', 'database', 'provisioning']))
+                                            <li><button type="button" class="dropdown-item btn-log-action" data-action="recheck" data-url="{{ route('super.logs-health.recheck', $log) }}"><i class="bi bi-arrow-repeat"></i> {{ __('super.logs_health.recheck') }}</button></li>
+                                        @endif
+                                    @else
+                                        <li><button type="button" class="dropdown-item btn-log-action" data-action="reopen" data-url="{{ route('super.logs-health.reopen', $log) }}"><i class="bi bi-arrow-counterclockwise"></i> {{ __('super.logs_health.reopen') }}</button></li>
+                                    @endif
+                                    @if($log->tenant_id)
+                                        <li><a class="dropdown-item" href="{{ route('super.logs-health.tenant', $log->tenant_id) }}"><i class="bi bi-clock-history"></i> {{ __('super.logs_health.tenant_history') }}</a></li>
+                                    @endif
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><button type="button" class="dropdown-item text-danger btn-log-action" data-action="delete" data-url="{{ route('super.logs-health.destroy', $log) }}"><i class="bi bi-trash"></i> {{ __('super.logs_health.delete') }}</button></li>
+                                </ul>
+                            </div>
+                        </td>
                         <td>
                             <span class="severity-dot severity-dot-{{ $log->severity }}" title="{{ ucfirst($log->severity) }}"></span>
                             <span class="small text-muted">{{ __('super.logs_health.severity_' . $log->severity) }}</span>
@@ -199,29 +222,6 @@
                                 </span>
                             @endif
                         </td>
-                        <td class="action-cell">
-                            <div class="dropdown">
-                                <button class="btn-icon" data-bs-toggle="dropdown" aria-expanded="false">
-                                    <i class="bi bi-three-dots-vertical"></i>
-                                </button>
-                                <ul class="dropdown-menu dropdown-menu-end">
-                                    <li><a class="dropdown-item" href="{{ route('super.logs-health.show', $log) }}"><i class="bi bi-eye"></i> {{ __('super.logs_health.view_details') }}</a></li>
-                                    @if(! $log->isResolved())
-                                        <li><button type="button" class="dropdown-item btn-log-action" data-action="resolve" data-url="{{ route('super.logs-health.resolve', $log) }}"><i class="bi bi-check2"></i> {{ __('super.logs_health.mark_resolved') }}</button></li>
-                                        @if(in_array($log->type, ['dns', 'ssl', 'database', 'provisioning']))
-                                            <li><button type="button" class="dropdown-item btn-log-action" data-action="recheck" data-url="{{ route('super.logs-health.recheck', $log) }}"><i class="bi bi-arrow-repeat"></i> {{ __('super.logs_health.recheck') }}</button></li>
-                                        @endif
-                                    @else
-                                        <li><button type="button" class="dropdown-item btn-log-action" data-action="reopen" data-url="{{ route('super.logs-health.reopen', $log) }}"><i class="bi bi-arrow-counterclockwise"></i> {{ __('super.logs_health.reopen') }}</button></li>
-                                    @endif
-                                    @if($log->tenant_id)
-                                        <li><a class="dropdown-item" href="{{ route('super.logs-health.tenant', $log->tenant_id) }}"><i class="bi bi-clock-history"></i> {{ __('super.logs_health.tenant_history') }}</a></li>
-                                    @endif
-                                    <li><hr class="dropdown-divider"></li>
-                                    <li><button type="button" class="dropdown-item text-danger btn-log-action" data-action="delete" data-url="{{ route('super.logs-health.destroy', $log) }}"><i class="bi bi-trash"></i> {{ __('super.logs_health.delete') }}</button></li>
-                                </ul>
-                            </div>
-                        </td>
                     </tr>
                 @empty
                     <tr>
@@ -237,7 +237,7 @@
     </div>
 
     @if($logs->hasPages())
-        <div class="p-3">{{ $logs->links() }}</div>
+        <div class="p-3">{{ $logs->links('vendor.pagination.bootstrap-5') }}</div>
     @endif
 </div>
 @endsection

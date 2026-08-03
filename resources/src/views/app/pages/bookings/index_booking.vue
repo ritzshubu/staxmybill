@@ -25,7 +25,7 @@
         </div>
         <div class="control-right">
           <button class="action-btn filter-btn" v-b-toggle.booking-filter-sidebar>
-            <i class="i-Filter-2"></i>
+            <lucide-icon name="filter" />
             <span>{{ $t('Filter') }}</span>
           </button>
 
@@ -33,12 +33,12 @@
             :to="{ name: 'calendar_booking' }"
             class="action-btn"
           >
-            <i class="i-Calendar-4"></i>
+            <lucide-icon name="calendar-days" />
             <span>{{ $t('Calendar_View') || 'Calendar' }}</span>
           </router-link>
 
           <router-link to="/app/bookings/store" class="action-btn add-btn">
-            <i class="i-Add"></i>
+            <lucide-icon name="plus" />
             <span>{{ $t('Add') }}</span>
           </router-link>
         </div>
@@ -77,7 +77,7 @@
                   :title="$t('Details')"
                   @click="showBookingDetails(props.row)"
                 >
-                  <i class="i-Eye"></i>
+                  <lucide-icon name="eye" />
                 </a>
 
                 <router-link
@@ -86,7 +86,7 @@
                   :to="`/app/bookings/edit/${props.row.id}`"
                   class="action-icon edit"
                 >
-                  <i class="i-Edit"></i>
+                  <lucide-icon name="pencil" />
                 </router-link>
 
                 <a
@@ -95,7 +95,7 @@
                   :title="$t('Send_Email') || 'Send Email'"
                   @click="sendBookingEmail(props.row)"
                 >
-                  <i class="i-Envelope-2"></i>
+                  <lucide-icon name="mail" />
                 </a>
 
                 <a
@@ -104,7 +104,7 @@
                   :title="$t('Delete')"
                   @click="removeBooking(props.row.id)"
                 >
-                  <i class="i-Close-Window"></i>
+                  <lucide-icon name="x" />
                 </a>
               </div>
             </span>
@@ -176,7 +176,7 @@
               block
               class="modern-btn"
             >
-              <i class="i-Filter-2"></i>
+              <lucide-icon name="filter" />
               {{ $t('Filter') }}
             </b-button>
           </b-col>
@@ -188,7 +188,7 @@
               block
               class="modern-btn"
             >
-              <i class="i-Power-2"></i>
+              <lucide-icon name="power" />
               {{ $t('Reset') }}
             </b-button>
           </b-col>
@@ -211,7 +211,7 @@
         <div class="booking-header">
           <div class="header-content">
             <div class="header-icon">
-              <i class="i-Calendar-4"></i>
+              <lucide-icon name="calendar-days" />
             </div>
             <div class="header-text">
               <h2 class="booking-title">{{ $t('Booking_Details') || 'Booking Details' }}</h2>
@@ -220,13 +220,13 @@
           </div>
           <div class="header-actions">
             <button @click="Booking_PDF(selectedBooking.id)" class="action-btn pdf-btn" title="Download PDF">
-              <i class="i-File-TXT"></i>
+              <lucide-icon name="file-text" />
             </button>
             <button @click="printBooking()" class="action-btn print-btn" title="Print">
-              <i class="i-Billing"></i>
+              <lucide-icon name="receipt" />
             </button>
             <button @click="$bvModal.hide('booking-detail-modal')" class="action-btn close-btn" title="Close">
-              <i class="i-Close"></i>
+              <lucide-icon name="x" />
             </button>
           </div>
         </div>
@@ -238,7 +238,7 @@
             <div class="info-card customer-card">
               <div class="card-header">
                 <div class="card-icon customer-icon">
-                  <i class="i-Administrator"></i>
+                  <lucide-icon name="shield-check" />
                 </div>
                 <h3 class="card-title">{{ $t('Customer') || 'Customer' }}</h3>
               </div>
@@ -251,7 +251,7 @@
             <div class="info-card service-card">
               <div class="card-header">
                 <div class="card-icon service-icon">
-                  <i class="i-Box-Full"></i>
+                  <lucide-icon name="package" />
                 </div>
                 <h3 class="card-title">{{ $t('Service') || 'Service' }}</h3>
               </div>
@@ -264,7 +264,7 @@
             <div class="info-card price-card">
               <div class="card-header">
                 <div class="card-icon price-icon">
-                  <i class="i-Money-Bag"></i>
+                  <lucide-icon name="wallet" />
                 </div>
                 <h3 class="card-title">{{ $t('Price') || 'Price' }}</h3>
               </div>
@@ -280,7 +280,7 @@
             <div class="info-card reference-card">
               <div class="card-header">
                 <div class="card-icon reference-icon">
-                  <i class="i-Tag"></i>
+                  <lucide-icon name="tag" />
                 </div>
                 <h3 class="card-title">{{ $t('Reference') || 'Reference' }}</h3>
               </div>
@@ -293,7 +293,7 @@
             <div class="info-card status-card">
               <div class="card-header">
                 <div class="card-icon status-icon">
-                  <i class="i-Flag"></i>
+                  <lucide-icon name="flag" />
                 </div>
                 <h3 class="card-title">{{ $t('Status') || 'Status' }}</h3>
               </div>
@@ -312,7 +312,7 @@
             <div class="info-card datetime-card">
               <div class="card-header">
                 <div class="card-icon datetime-icon">
-                  <i class="i-Calendar"></i>
+                  <lucide-icon name="calendar" />
             </div>
                 <h3 class="card-title">{{ $t('Date_Time') || 'Date & Time' }}</h3>
               </div>
@@ -338,7 +338,7 @@
             <div class="info-card notes-card" v-if="selectedBooking.notes">
               <div class="card-header">
                 <div class="card-icon notes-icon">
-                  <i class="i-File-Clipboard-File--Text"></i>
+                  <lucide-icon name="file-text" />
                 </div>
                 <h3 class="card-title">{{ $t('Details') || 'Notes' }}</h3>
               </div>
@@ -350,22 +350,22 @@
         </div>
 
         <!-- Print View (Hidden) -->
-        <div id="print_Booking" class="print-export-hidden">
+        <div id="print_Booking" style="display: none;">
           <div class="invoice-print">
-            <div class="booking-print-header">
-              <h2 class="booking-print-title">{{ $t('Booking_Details') || 'Booking Details' }}</h2>
-              <p class="booking-print-ref">{{ selectedBooking.Ref || '#' + selectedBooking.id }}</p>
+            <div style="text-align: center; margin-bottom: 30px; padding-bottom: 20px; border-bottom: 3px solid #667eea;">
+              <h2 style="color: #667eea; margin: 0 0 10px 0; font-weight: 700;">{{ $t('Booking_Details') || 'Booking Details' }}</h2>
+              <p style="color: #64748b; margin: 0; font-size: 16px; font-weight: 600;">{{ selectedBooking.Ref || '#' + selectedBooking.id }}</p>
             </div>
             
-            <div class="booking-print-grid">
-              <div class="booking-print-info-box">
-                <h3 class="booking-print-section-title">{{ $t('Customer_Info') || 'Customer Information' }}</h3>
-                <p class="booking-print-customer-name">{{ selectedBooking.customer_name || '-' }}</p>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 30px;">
+              <div style="background: #f8f9fc; padding: 20px; border-radius: 12px; border-left: 4px solid #667eea;">
+                <h3 style="color: #667eea; margin: 0 0 15px 0; font-size: 14px; text-transform: uppercase; letter-spacing: 1px;">{{ $t('Customer_Info') || 'Customer Information' }}</h3>
+                <p style="margin: 0; font-size: 16px; font-weight: 600; color: #1e293b;">{{ selectedBooking.customer_name || '-' }}</p>
               </div>
               
-              <div class="booking-print-info-box booking-info">
-                <h3 class="booking-print-section-title">{{ $t('Booking_Info') || 'Booking Information' }}</h3>
-                <div class="booking-print-info-text">
+              <div style="background: #f8f9fc; padding: 20px; border-radius: 12px; border-left: 4px solid #764ba2;">
+                <h3 style="color: #764ba2; margin: 0 0 15px 0; font-size: 14px; text-transform: uppercase; letter-spacing: 1px;">{{ $t('Booking_Info') || 'Booking Information' }}</h3>
+                <div style="font-size: 14px; color: #475569; line-height: 1.8;">
                   <div><strong>Reference:</strong> #{{ selectedBooking.id }}</div>
                   <div><strong>Date:</strong> {{ selectedBooking.booking_date }}</div>
                   <div><strong>Status:</strong> {{ statusLabel(selectedBooking.status) }}</div>
@@ -373,34 +373,34 @@
               </div>
             </div>
             
-            <div class="booking-print-service-card">
-              <h3 class="booking-print-service-title">{{ $t('Service_Details') || 'Service Details' }}</h3>
-              <table class="booking-print-table">
+            <div style="background: white; border: 2px solid #e2e8f0; border-radius: 12px; padding: 25px; margin-bottom: 30px;">
+              <h3 style="color: #1e293b; margin: 0 0 20px 0; font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; border-bottom: 2px solid #f1f5f9; padding-bottom: 10px;">{{ $t('Service_Details') || 'Service Details' }}</h3>
+              <table style="width: 100%; border-collapse: collapse;">
                 <tbody>
-                  <tr class="booking-print-row">
-                    <td class="booking-print-td-label">{{ $t('Service') || 'Service' }}</td>
-                    <td class="booking-print-td-value">{{ selectedBooking.product_name || $t('Not_Applicable') || '-' }}</td>
+                  <tr style="border-bottom: 1px solid #f1f5f9;">
+                    <td style="padding: 12px 0; font-weight: 600; color: #64748b; width: 40%;">{{ $t('Service') || 'Service' }}</td>
+                    <td style="padding: 12px 0; color: #1e293b; font-weight: 600;">{{ selectedBooking.product_name || $t('Not_Applicable') || '-' }}</td>
                   </tr>
-                  <tr class="booking-print-row">
-                    <td class="booking-print-td-label">{{ $t('Price') }}</td>
-                    <td class="booking-print-price">${{ formatPrice(selectedBooking.price) }}</td>
+                  <tr style="border-bottom: 1px solid #f1f5f9;">
+                    <td style="padding: 12px 0; font-weight: 600; color: #64748b;">{{ $t('Price') }}</td>
+                    <td style="padding: 12px 0; color: #667eea; font-size: 18px; font-weight: 700;">${{ formatPrice(selectedBooking.price) }}</td>
                   </tr>
-                  <tr class="booking-print-row">
-                    <td class="booking-print-td-label">{{ $t('Date') }}</td>
-                    <td class="booking-print-td-value">{{ selectedBooking.booking_date }}</td>
+                  <tr style="border-bottom: 1px solid #f1f5f9;">
+                    <td style="padding: 12px 0; font-weight: 600; color: #64748b;">{{ $t('Date') }}</td>
+                    <td style="padding: 12px 0; color: #1e293b; font-weight: 600;">{{ selectedBooking.booking_date }}</td>
                   </tr>
-                  <tr class="booking-print-row">
-                    <td class="booking-print-td-label">{{ $t('Start_Time') || 'Start Time' }}</td>
-                    <td class="booking-print-td-value">{{ selectedBooking.booking_time }}</td>
+                  <tr style="border-bottom: 1px solid #f1f5f9;">
+                    <td style="padding: 12px 0; font-weight: 600; color: #64748b;">{{ $t('Start_Time') || 'Start Time' }}</td>
+                    <td style="padding: 12px 0; color: #1e293b; font-weight: 600;">{{ selectedBooking.booking_time }}</td>
                   </tr>
-                  <tr v-if="selectedBooking.booking_end_time" class="booking-print-row">
-                    <td class="booking-print-td-label">{{ $t('End_Time') || 'End Time' }}</td>
-                    <td class="booking-print-td-value">{{ selectedBooking.booking_end_time }}</td>
+                  <tr v-if="selectedBooking.booking_end_time" style="border-bottom: 1px solid #f1f5f9;">
+                    <td style="padding: 12px 0; font-weight: 600; color: #64748b;">{{ $t('End_Time') || 'End Time' }}</td>
+                    <td style="padding: 12px 0; color: #1e293b; font-weight: 600;">{{ selectedBooking.booking_end_time }}</td>
                   </tr>
                   <tr>
-                    <td class="booking-print-td-label">{{ $t('Status') }}</td>
-                    <td class="booking-print-td-value">
-                      <span class="booking-print-status-badge" :class="'status-' + selectedBooking.status">
+                    <td style="padding: 12px 0; font-weight: 600; color: #64748b;">{{ $t('Status') }}</td>
+                    <td style="padding: 12px 0;">
+                      <span style="display: inline-block; padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;" :class="'status-' + selectedBooking.status">
                         {{ statusLabel(selectedBooking.status) }}
                       </span>
                     </td>
@@ -409,9 +409,9 @@
               </table>
             </div>
             
-            <div v-if="selectedBooking.notes" class="booking-print-notes">
-              <h3 class="booking-print-notes-title">{{ $t('Details') || 'Notes' }}</h3>
-              <p class="booking-print-notes-text">{{ selectedBooking.notes }}</p>
+            <div v-if="selectedBooking.notes" style="background: #f8f9fc; border-left: 4px solid #667eea; padding: 20px; border-radius: 12px;">
+              <h3 style="color: #667eea; margin: 0 0 15px 0; font-size: 14px; text-transform: uppercase; letter-spacing: 1px;">{{ $t('Details') || 'Notes' }}</h3>
+              <p style="margin: 0; color: #475569; line-height: 1.8; white-space: pre-line;">{{ selectedBooking.notes }}</p>
             </div>
           </div>
         </div>
@@ -508,8 +508,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];
@@ -729,3 +729,1011 @@ export default {
   }
 };
 </script>
+
+<style scoped lang="scss">
+/* ========================================
+   BOOKING DETAIL MODAL
+   ======================================== */
+
+::v-deep .booking-detail-modal-wrapper {
+  .modal-dialog {
+    max-width: 900px !important;
+    margin: 0.5rem !important;
+    
+    @media (max-width: 768px) {
+      max-width: 100% !important;
+      margin: 0 !important;
+      width: 100% !important;
+    }
+  }
+
+  .modal-content {
+    border: none !important;
+    border-radius: 20px !important;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15) !important;
+    overflow: hidden !important;
+    
+    @media (max-width: 768px) {
+      border-radius: 0 !important;
+      min-height: 100vh !important;
+      height: 100vh !important;
+      display: flex !important;
+      flex-direction: column !important;
+    }
+  }
+  
+  .modal-body {
+    @media (max-width: 768px) {
+      padding: 0 !important;
+      overflow-y: auto !important;
+      flex: 1 !important;
+    }
+  }
+}
+
+.booking-detail-container {
+  background: #ffffff;
+  min-height: 500px;
+  
+  @media (max-width: 768px) {
+    min-height: auto;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+}
+
+/* Header */
+.booking-header {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  padding: 20px 28px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -10%;
+    width: 400px;
+    height: 400px;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
+    border-radius: 50%;
+  }
+
+  .header-content {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    z-index: 1;
+  }
+
+  .header-icon {
+    width: 48px;
+    height: 48px;
+    background: rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(10px);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    color: white;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+  }
+
+  .header-text {
+    .booking-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      color: white;
+      letter-spacing: -0.5px;
+    }
+
+    .booking-id {
+      margin: 4px 0 0 0;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.9);
+      font-weight: 500;
+    }
+  }
+
+  .header-actions {
+    display: flex;
+    gap: 8px;
+    z-index: 1;
+  }
+
+  .action-btn {
+    width: 40px;
+    height: 40px;
+    background: rgba(255, 255, 255, 0.15);
+    backdrop-filter: blur(10px);
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    color: white;
+    font-size: 18px;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.25);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    }
+
+    &.pdf-btn:hover {
+      background: rgba(239, 68, 68, 0.9);
+      border-color: rgba(239, 68, 68, 0.9);
+    }
+
+    &.print-btn:hover {
+      background: rgba(59, 130, 246, 0.9);
+      border-color: rgba(59, 130, 246, 0.9);
+    }
+
+    &.close-btn:hover {
+      background: rgba(239, 68, 68, 0.9);
+      border-color: rgba(239, 68, 68, 0.9);
+      transform: rotate(90deg);
+    }
+  }
+}
+
+/* Content */
+.booking-content {
+  padding: 28px;
+  background: #f8f9fc;
+}
+
+.booking-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+/* Info Cards */
+.info-card {
+  background: white;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(0, 0, 0, 0.04);
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+    transform: scaleX(0);
+    transition: transform 0.3s ease;
+  }
+
+  &:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1);
+
+    &::before {
+      transform: scaleX(1);
+    }
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #f1f5f9;
+  }
+
+  .card-icon {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    color: #667eea;
+    flex-shrink: 0;
+  }
+
+  .customer-icon {
+    color: #667eea;
+  }
+
+  .service-icon {
+    color: #f5576c;
+  }
+
+  .price-icon {
+    color: #4facfe;
+  }
+
+  .status-icon {
+    color: #43e97b;
+  }
+
+  .datetime-icon {
+    color: #fa709a;
+  }
+
+  .notes-icon {
+    color: #30cfd0;
+  }
+
+  .reference-icon {
+    color: #8b5cf6;
+  }
+
+  .card-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .card-body {
+    .info-value {
+      font-size: 16px;
+      font-weight: 600;
+      color: #1e293b;
+      line-height: 1.5;
+    }
+
+    .price-value {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+
+      .currency-symbol {
+        font-size: 18px;
+        font-weight: 600;
+        color: #64748b;
+      }
+
+      .price-amount {
+        font-size: 28px;
+        font-weight: 700;
+        color: #667eea;
+        line-height: 1;
+      }
+    }
+
+    .status-badge-modern {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        animation: pulse 2s ease infinite;
+      }
+
+      &.pending {
+        background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+        color: #92400e;
+        
+        .status-dot {
+          background: #f59e0b;
+        }
+      }
+
+      &.confirmed {
+        background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+        color: #065f46;
+        
+        .status-dot {
+          background: #10b981;
+        }
+      }
+
+      &.cancelled {
+        background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+        color: #991b1b;
+        
+        .status-dot {
+          background: #ef4444;
+        }
+      }
+
+      &.completed {
+        background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+        color: #1e40af;
+        
+        .status-dot {
+          background: #3b82f6;
+        }
+      }
+    }
+
+    .datetime-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .datetime-item {
+      .datetime-label {
+        font-size: 11px;
+        font-weight: 600;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 4px;
+      }
+
+      .datetime-value {
+        font-size: 15px;
+        font-weight: 600;
+        color: #1e293b;
+      }
+    }
+
+    .notes-content {
+      font-size: 14px;
+      color: #475569;
+      line-height: 1.6;
+      padding: 12px;
+      background: #f8fafc;
+      border-radius: 8px;
+      border-left: 3px solid #667eea;
+    }
+  }
+}
+
+/* Full width cards */
+.datetime-card,
+.notes-card {
+  grid-column: 1 / -1;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .booking-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .booking-header {
+    padding: 16px 20px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+
+    .header-content {
+      width: 100%;
+      gap: 12px;
+    }
+
+    .header-icon {
+      width: 40px;
+      height: 40px;
+      font-size: 20px;
+      border-radius: 10px;
+    }
+
+    .header-text {
+      flex: 1;
+      min-width: 0;
+
+      .booking-title {
+        font-size: 18px;
+        line-height: 1.3;
+      }
+
+      .booking-id {
+        font-size: 12px;
+        margin-top: 2px;
+      }
+    }
+
+    .header-actions {
+      width: 100%;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .action-btn {
+      width: 36px;
+      height: 36px;
+      font-size: 16px;
+      border-radius: 8px;
+    }
+  }
+
+  .booking-content {
+    padding: 16px;
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  .info-card {
+    padding: 16px;
+    border-radius: 12px;
+
+    .card-header {
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+    }
+
+    .card-icon {
+      width: 36px;
+      height: 36px;
+      font-size: 18px;
+    }
+
+    .card-title {
+      font-size: 12px;
+    }
+
+    .card-body {
+      .info-value {
+        font-size: 14px;
+      }
+
+      .price-value {
+        .currency-symbol {
+          font-size: 16px;
+        }
+
+        .price-amount {
+          font-size: 24px;
+        }
+      }
+
+      .status-badge-modern {
+        padding: 6px 12px;
+        font-size: 11px;
+        gap: 6px;
+
+        .status-dot {
+          width: 6px;
+          height: 6px;
+        }
+      }
+
+      .datetime-item {
+        .datetime-label {
+          font-size: 10px;
+        }
+
+        .datetime-value {
+          font-size: 14px;
+        }
+      }
+
+      .notes-content {
+        font-size: 13px;
+        padding: 10px;
+      }
+    }
+  }
+}
+
+@media (max-width: 480px) {
+  .booking-header {
+    padding: 12px 16px;
+
+    .header-icon {
+      width: 36px;
+      height: 36px;
+      font-size: 18px;
+    }
+
+    .header-text {
+      .booking-title {
+        font-size: 16px;
+      }
+
+      .booking-id {
+        font-size: 11px;
+      }
+    }
+
+    .action-btn {
+      width: 32px;
+      height: 32px;
+      font-size: 14px;
+    }
+  }
+
+  .booking-content {
+    padding: 12px;
+  }
+
+  .booking-grid {
+    gap: 12px;
+  }
+
+  .info-card {
+    padding: 12px;
+
+    .card-header {
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+    }
+
+    .card-icon {
+      width: 32px;
+      height: 32px;
+      font-size: 16px;
+    }
+
+    .card-title {
+      font-size: 11px;
+    }
+
+    .card-body {
+      .info-value {
+        font-size: 13px;
+      }
+
+      .price-value {
+        .currency-symbol {
+          font-size: 14px;
+        }
+
+        .price-amount {
+          font-size: 20px;
+        }
+      }
+    }
+  }
+}
+
+/* ========================================
+   PDF LOADING OVERLAY
+   ======================================== */
+
+.pdf-loading-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(8px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: fadeIn 0.3s ease;
+}
+
+.pdf-loading-content {
+  text-align: center;
+  background: white;
+  padding: 40px 50px;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  max-width: 400px;
+  width: 90%;
+  animation: slideUp 0.4s ease;
+}
+
+.pdf-spinner-wrapper {
+  margin-bottom: 24px;
+  display: flex;
+  justify-content: center;
+}
+
+.pdf-spinner {
+  width: 60px;
+  height: 60px;
+  border: 5px solid #f1f5f9;
+  border-top: 5px solid #667eea;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin: 0 auto;
+}
+
+.pdf-loading-title {
+  margin: 0 0 12px 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #1e293b;
+  letter-spacing: -0.5px;
+}
+
+.pdf-loading-message {
+  margin: 0;
+  font-size: 14px;
+  color: #64748b;
+  line-height: 1.6;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.bookings-page-modern {
+  padding: 1.5rem;
+  background: linear-gradient(135deg, #f5f7fa 0%, #e8ecf1 100%);
+  min-height: 100vh;
+}
+
+.page-wrapper {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.control-bar {
+  background: white;
+  border-radius: 16px;
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.page-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.control-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.control-right {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.action-btn {
+  background: white;
+  border: 2px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.4rem 0.875rem;
+  font-weight: 600;
+  font-size: 0.75rem;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  text-decoration: none;
+
+  i {
+    font-size: 0.875rem;
+  }
+
+  span {
+    font-size: 0.75rem;
+  }
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  }
+
+  &.filter-btn:hover {
+    border-color: #3b82f6;
+    color: #3b82f6;
+    background: #eff6ff;
+  }
+
+  &.add-btn {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: none;
+
+    &:hover {
+      box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4);
+    }
+  }
+}
+
+.table-card {
+  background: white;
+  border-radius: 16px;
+  padding: 1.5rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+}
+
+.modern-table {
+  ::v-deep {
+    .vgt-table {
+      border: none;
+
+      thead {
+        background: #f8fafc;
+
+        th {
+          border: none;
+          padding: 1rem;
+          font-weight: 700;
+          color: #334155;
+          text-transform: uppercase;
+          font-size: 0.75rem;
+          letter-spacing: 0.05em;
+        }
+      }
+
+      tbody {
+        tr {
+          border-bottom: 1px solid #f1f5f9;
+          transition: all 0.2s ease;
+
+          &:hover {
+            background: #f8fafc;
+          }
+
+          td {
+            padding: 1rem;
+            color: #475569;
+            font-size: 0.9rem;
+          }
+        }
+      }
+    }
+  }
+}
+
+.action-buttons-cell {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.action-icon {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  text-decoration: none;
+
+  &.view {
+    color: #0ea5e9;
+    background: #e0f2fe;
+
+    &:hover {
+      background: #0ea5e9;
+      color: white;
+      transform: scale(1.05);
+    }
+  }
+
+  &.edit {
+    color: #10b981;
+    background: #d1fae5;
+
+    &:hover {
+      background: #10b981;
+      color: white;
+      transform: scale(1.05);
+    }
+  }
+
+  &.email {
+    color: #6366f1;
+    background: #e0e7ff;
+
+    &:hover {
+      background: #6366f1;
+      color: white;
+      transform: scale(1.05);
+    }
+  }
+
+  &.delete {
+    color: #ef4444;
+    background: #fee2e2;
+
+    &:hover {
+      background: #ef4444;
+      color: white;
+      transform: scale(1.05);
+    }
+  }
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+
+  &.pending {
+    background: #fed7aa; /* soft orange */
+    color: #9a3412;
+  }
+
+  &.confirmed {
+    background: #dbeafe; /* blue */
+    color: #1d4ed8;
+  }
+
+  &.cancelled {
+    background: #fee2e2; /* red */
+    color: #b91c1c;
+  }
+
+  &.completed {
+    background: #bbf7d0; /* green */
+    color: #15803d;
+  }
+}
+
+.modern-sidebar {
+  ::v-deep {
+    .b-sidebar-header {
+      padding: 1.5rem;
+      border-bottom: 2px solid #f1f5f9;
+    }
+  }
+}
+
+.sidebar-content {
+  padding: 1.5rem;
+}
+
+.modern-form-group {
+  margin-bottom: 1.5rem;
+
+  ::v-deep {
+    label {
+      font-weight: 600;
+      color: #334155;
+      font-size: 0.875rem;
+      margin-bottom: 0.5rem;
+    }
+  }
+}
+
+.modern-input {
+  border-radius: 10px;
+  border: 2px solid #e2e8f0;
+  padding: 0.75rem 1rem;
+  transition: all 0.3s ease;
+
+  &:focus {
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  }
+}
+
+.modern-select {
+  ::v-deep {
+    .vs__dropdown-toggle {
+      border-radius: 10px;
+      border: 2px solid #e2e8f0;
+      padding: 0.5rem 1rem;
+    }
+
+    &.vs--open .vs__dropdown-toggle {
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+  }
+}
+
+.modern-btn {
+  border-radius: 10px;
+  font-weight: 600;
+  padding: 0.75rem 1.5rem;
+  transition: all 0.3s ease;
+  border: none;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  }
+
+  i {
+    margin-right: 0.5rem;
+  }
+}
+
+.white-space-preline {
+  white-space: pre-line;
+}
+
+@media (max-width: 991px) {
+  .bookings-page-modern {
+    padding: 1rem;
+  }
+
+  .control-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .control-left,
+  .control-right {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .control-right {
+    flex-direction: column;
+
+    .action-btn {
+      width: 100%;
+      justify-content: center;
+    }
+  }
+}
+</style>
+
+

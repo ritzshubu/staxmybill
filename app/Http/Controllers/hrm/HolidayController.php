@@ -22,7 +22,7 @@ class HolidayController extends Controller
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
 
         $holidays = Holiday::with('company')->where('deleted_at', '=', null)
 
@@ -41,6 +41,7 @@ class HolidayController extends Controller
             ->orderBy($order, $dir)
             ->get();
 
+        $data = [];
         foreach ($holidays as $holiday) {
 
             $item['id'] = $holiday->id;

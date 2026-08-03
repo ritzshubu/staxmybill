@@ -32,6 +32,7 @@
     <script src="{{ asset('assets_super/js/iconify-icon.min.js') }}"></script>
     <link href="{{ asset('assets_super/css/bootstrap-icons.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets_super/css/landing-three-page.css') }}" rel="stylesheet">
+    @include('central.partials.landing-font')
 </head>
 @php
     $l3HeroVisible = $hero && ($hero->is_active ?? true);
@@ -62,7 +63,9 @@
                         <iconify-icon icon="solar:box-minimalistic-linear" class="text-xl"></iconify-icon>
                     @endif
                 </span>
-                <span class="text-xl tracking-tighter font-semibold text-slate-900">{{ $appName }}</span>
+                @if($generalSettings->show_site_name ?? true)
+                    <span class="text-xl tracking-tighter font-semibold text-slate-900">{{ $appName }}</span>
+                @endif
             </a>
 
             <nav class="hidden lg:flex items-center gap-8 text-sm font-medium text-slate-500" aria-label="{{ __('landing.quick_links') }}">
@@ -633,7 +636,9 @@
                             <iconify-icon icon="solar:box-minimalistic-linear" class="text-sm"></iconify-icon>
                         @endif
                     </span>
-                    <span class="text-lg tracking-tighter font-semibold text-slate-900">{{ $appName }}</span>
+                    @if($generalSettings->show_site_name ?? true)
+                        <span class="text-lg tracking-tighter font-semibold text-slate-900">{{ $appName }}</span>
+                    @endif
                 </a>
                 @if($footer && $footer->footer_about)
                     <p class="text-sm text-slate-500 max-w-xs mb-6">{{ $footer->footer_about }}</p>
@@ -683,6 +688,7 @@
                         <li><a href="{{ route('central.login') }}" class="hover:text-slate-900 transition">{{ __('landing.admin_login') }}</a></li>
                     @endif
                     <li><a href="{{ route('central.privacy-policy') }}" class="hover:text-slate-900 transition">{{ __('landing.privacy_policy') }}</a></li>
+                    <li><a href="{{ route('central.terms-conditions') }}" class="hover:text-slate-900 transition">{{ __('landing.terms_and_conditions') }}</a></li>
                     <li><a href="#" id="cookiePreferencesLink" class="hover:text-slate-900 transition">{{ __('landing.cookie_preferences_link') }}</a></li>
                 </ul>
             </div>

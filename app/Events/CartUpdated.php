@@ -8,6 +8,12 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
+// ShouldBroadcastNow (not ShouldBroadcast): this is a real-time POS → customer
+// display event, so it must broadcast in-process. Queuing it (ShouldBroadcast)
+// pushed a BroadcastEvent job onto the database queue, which failed because the
+// `jobs` table only exists in tenant DBs — crashing every cart update. Broadcast
+// is best-effort here anyway; the display's load-bearing path is the cached
+// last-cart that polling clients read.
 class CartUpdated implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;

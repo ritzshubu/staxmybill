@@ -38,6 +38,15 @@ class Plan extends Model
     /**
      * All configurable usage limits with their metadata.
      * Each key maps to a tenant-side Eloquent model for counting.
+     *
+     * `limits` vs `features` — the contract:
+     *  - `limits` is a map of numeric quotas: ['max_products' => 500, ...].
+     *    -1 (or a missing key) means unlimited. Anything countable or
+     *    meterable belongs here (see getLimit()/hasReachedLimit()).
+     *  - `features` is a flat list of enabled boolean flags: ['pos', 'hrm'].
+     *    On/off capabilities belong there (see hasFeature()).
+     *  WhatsApp is deliberately a quota (max_whatsapp_messages), not a
+     *  feature flag: every plan may send, the plan only caps volume.
      */
     public const AVAILABLE_LIMITS = [
         'max_products'    => ['label' => 'Products',       'icon' => 'bi-box-seam',        'model' => \App\Models\Product::class],
@@ -45,6 +54,9 @@ class Plan extends Model
         'max_warehouses'  => ['label' => 'Warehouses',     'icon' => 'bi-building',        'model' => \App\Models\Warehouse::class],
         'max_customers'   => ['label' => 'Customers',      'icon' => 'bi-person-lines-fill', 'model' => \App\Models\Client::class],
         'max_suppliers'   => ['label' => 'Suppliers',      'icon' => 'bi-truck',           'model' => \App\Models\Provider::class],
+        // Monthly-reset counter (not an all-time row count) — usage is tracked
+        // via whatsapp_usages, so 'monthly' => true and no backing 'model'.
+        'max_whatsapp_messages' => ['label' => 'WhatsApp Messages / month', 'icon' => 'bi-whatsapp', 'model' => null, 'monthly' => true],
     ];
 
     public const AVAILABLE_FEATURES = [
@@ -53,9 +65,24 @@ class Plan extends Model
         'hrm'                => ['label' => 'HR Management',          'icon' => 'bi-person-badge',     'description' => 'Employees, attendance, payroll'],
         'accounting'         => ['label' => 'Accounting',             'icon' => 'bi-calculator',       'description' => 'Financial accounting & bookkeeping'],
         'woocommerce'        => ['label' => 'WooCommerce',            'icon' => 'bi-bag-check',        'description' => 'WooCommerce store integration'],
+        'shopify'            => ['label' => 'Shopify',                'icon' => 'bi-bag',              'description' => 'Shopify store integration'],
         'transfers'          => ['label' => 'Transfers',              'icon' => 'bi-arrow-left-right', 'description' => 'Stock transfers between warehouses'],
         'service_maintenance'=> ['label' => 'Service & Maintenance',  'icon' => 'bi-wrench',           'description' => 'Service & maintenance management'],
         'ai_reports'         => ['label' => 'AI Reports',             'icon' => 'bi-robot',            'description' => 'AI-powered analytics & reports'],
+        'promotions'         => ['label' => 'Promotions',             'icon' => 'bi-tag',              'description' => 'Discounts, promo codes & offers'],
+        'contracts'          => ['label' => 'Contracts',              'icon' => 'bi-file-earmark-text','description' => 'Contracts, templates & renewals'],
+        'projects'           => ['label' => 'Projects & Tasks',       'icon' => 'bi-kanban',           'description' => 'Projects, tasks & kanban boards'],
+        'bookings'           => ['label' => 'Bookings',               'icon' => 'bi-calendar-check',   'description' => 'Appointments & booking calendar'],
+        'assets'             => ['label' => 'Assets',                 'icon' => 'bi-pc-display',       'description' => 'Company assets tracking & maintenance'],
+        'quotations'         => ['label' => 'Quotations',             'icon' => 'bi-file-earmark-ruled','description' => 'Customer quotations & estimates'],
+        'commissions'        => ['label' => 'Commissions',            'icon' => 'bi-percent',          'description' => 'Sales agents & commission programs'],
+        'recruitment'        => ['label' => 'Recruitment',            'icon' => 'bi-person-plus',      'description' => 'Jobs, candidates & interviews'],
+        'meetings'           => ['label' => 'Meetings',               'icon' => 'bi-camera-video',     'description' => 'Meetings, calendar & attendance'],
+        'marketing'          => ['label' => 'Marketing',              'icon' => 'bi-megaphone',        'description' => 'Campaigns, segments & activity'],
+        'knowledge_base'     => ['label' => 'Knowledge Base',         'icon' => 'bi-journal-text',     'description' => 'Help articles & documentation'],
+        'quickbooks'         => ['label' => 'QuickBooks',             'icon' => 'bi-cloud-arrow-up',   'description' => 'QuickBooks accounting sync'],
+        'zatca'              => ['label' => 'ZATCA E-Invoicing',      'icon' => 'bi-qr-code',          'description' => 'ZATCA Phase 2 (Fatoora) e-invoicing'],
+        'webhooks'           => ['label' => 'Webhooks',               'icon' => 'bi-broadcast',        'description' => 'Outgoing webhooks & integrations'],
     ];
 
     public function tenantSubscriptions()
@@ -125,13 +152,24 @@ class Plan extends Model
     }
 
     /**
-     * Check if a feature is enabled on this plan.
+     * Check if a boolean feature flag is enabled on this plan.
+     *
+     * Canonical storage is a flat list of enabled keys (['pos', 'hrm']),
+     * which is what the seeder and the super-admin plan form produce. The
+     * map form (['pos' => true]) is tolerated so a manually edited or
+     * imported row degrades gracefully instead of silently disabling
+     * every feature. Numeric quotas do NOT belong here — use getLimit().
      */
     public function hasFeature(string $key): bool
     {
         $features = $this->features ?? [];
 
-        return in_array($key, $features, true);
+        if (in_array($key, $features, true)) {
+            return true;
+        }
+
+        return array_key_exists($key, $features)
+            && filter_var($features[$key], FILTER_VALIDATE_BOOLEAN);
     }
 
     /**
@@ -167,11 +205,10 @@ class Plan extends Model
      */
     public function getActiveFeatures(): array
     {
-        $features = $this->features ?? [];
         $result = [];
 
         foreach (self::AVAILABLE_FEATURES as $key => $meta) {
-            if (in_array($key, $features, true)) {
+            if ($this->hasFeature($key)) {
                 $result[$key] = $meta;
             }
         }

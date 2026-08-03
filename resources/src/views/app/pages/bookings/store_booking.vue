@@ -190,7 +190,7 @@
                       type="submit"
                       :disabled="submitProcessing"
                     >
-                      <i class="i-Yes me-2 font-weight-bold"></i>
+                      <lucide-icon class="me-2 font-weight-bold" name="check" />
                       {{ $t('submit') }}
                     </b-button>
                     <div v-once class="typo__p" v-if="submitProcessing">

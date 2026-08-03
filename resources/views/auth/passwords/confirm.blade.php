@@ -19,7 +19,7 @@
     <div class="auth-wrapper auth-card-narrow">
       <div class="auth-card">
         <div class="auth-brand">
-          <img src="{{ global_asset(upload_path('settings') . '/' . ($app_settings->logo ?? 'logo.png')) }}" alt="logo" />
+          <img src="{{ global_asset(upload_path('settings') . '/' . ($app_settings->logo ?? 'logo-default.png')) }}" alt="logo" />
         </div>
         @if ($errors->any())
         <div class="auth-alert error">

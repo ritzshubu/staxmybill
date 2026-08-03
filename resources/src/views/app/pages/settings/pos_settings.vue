@@ -123,6 +123,36 @@
                     </small>
                   </b-col>
 
+                  <!-- Allow Overselling: when ON, POS lets cashiers add and complete sales
+                       even when stock is zero or negative. Default OFF preserves the
+                       existing strict stock-check behavior. -->
+                  <b-col md="4" class="mt-3 mb-3">
+                    <label class="switch switch-primary mr-3">
+                      {{$t('Allow_Overselling') || 'Allow Overselling'}}
+                      <input type="checkbox" v-model="pos_settings.allow_overselling">
+                      <span class="slider"></span>
+                    </label>
+                    <small class="text-muted d-block mt-2">
+                      {{$t('Allow_Overselling_Help') || 'When enabled, the POS allows selling products even when stock is zero or negative. Stock can go negative after the sale.'}}
+                    </small>
+                  </b-col>
+
+                  <!-- Enable Keyboard Shortcuts in POS (per-device, stored in localStorage) -->
+                  <b-col md="4" class="mt-3 mb-3">
+                    <label class="switch switch-primary mr-3">
+                      {{$t('Enable_Keyboard_Shortcuts') || 'Enable Keyboard Shortcuts'}}
+                      <input type="checkbox" v-model="enable_keyboard_shortcuts" @change="onToggleKeyboardShortcuts">
+                      <span class="slider"></span>
+                    </label>
+                    <small class="text-muted d-block mt-2">
+                      {{$t('Enable_Keyboard_Shortcuts_Help') || 'Per-device setting. In the POS press Shift + ? at any time to view shortcuts.'}}
+                      <a href="#" class="ml-1" @click.prevent="$bvModal.show('pos-shortcuts-guide')">
+                        <lucide-icon name="info" />
+                        {{$t('View_Shortcuts') || 'View shortcuts'}}
+                      </a>
+                    </small>
+                  </b-col>
+
                   <!-- Cash drawer auto-open (QZ Tray + ESC/POS) -->
                   <b-col md="12" class="mt-4 mb-2">
                     <hr class="my-4">
@@ -209,12 +239,41 @@
       </b-form>
     </validation-observer>
 
+    <!-- POS Keyboard Shortcuts Guide (read-only reference) -->
+    <b-modal
+      id="pos-shortcuts-guide"
+      :title="$t('POS_Keyboard_Shortcuts') || 'POS Keyboard Shortcuts'"
+      size="md"
+      ok-only
+      :ok-title="$t('Close') || 'Close'"
+      ok-variant="secondary"
+    >
+      <p class="text-muted small mb-3">
+        {{$t('Shortcuts_Guide_Intro') || 'These shortcuts are available on the POS screen when “Enable Keyboard Shortcuts” is ON. They are ignored while typing in form fields (except F-keys and Esc).'}}
+      </p>
+      <table class="table table-sm table-striped mb-0">
+        <thead>
+          <tr>
+            <th style="width:45%">{{$t('Shortcut') || 'Shortcut'}}</th>
+            <th>{{$t('Action') || 'Action'}}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="s in posShortcutsList" :key="s.id">
+            <td><kbd>{{ s.keys }}</kbd></td>
+            <td>{{ $t(s.descriptionKey) || s.descriptionFallback }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </b-modal>
+
   </div>
 </template>
 
 <script>
 import { mapActions, mapGetters } from "vuex";
 import NProgress from "nprogress";
+import { posShortcutsEnabled, setPosShortcutsEnabled, POS_SHORTCUTS } from "../../../../mixins/posKeyboardShortcuts";
 
 export default {
   metaInfo: {
@@ -259,6 +318,7 @@ export default {
         enable_customer_points: false,
         show_categories: false,
         show_brands: false,
+        allow_overselling: false,
         cash_drawer_auto_open: false,
         cash_drawer_printer_name: "",
       },
@@ -269,6 +329,10 @@ export default {
         { value: "thermal", textKey: "Invoice_Thermal" },
         { value: "a4", textKey: "Invoice_A4" },
       ],
+
+      // Per-device toggle for POS keyboard shortcuts (stored in localStorage,
+      // not in the backend pos_settings table — fully additive feature).
+      enable_keyboard_shortcuts: false,
 
     };
   },
@@ -283,6 +347,11 @@ export default {
         : 1;
       const n = Number(raw) || 1;
       return [1, 2, 3].includes(n) ? n : 1;
+    },
+
+    // List of POS keyboard shortcuts shown in the help modal
+    posShortcutsList() {
+      return POS_SHORTCUTS;
     },
   },
 
@@ -315,6 +384,13 @@ export default {
 
     getValidationState({ dirty, validated, valid = null }) {
       return dirty || validated ? valid : null;
+    },
+
+    // Persist the keyboard-shortcuts toggle to localStorage. Does not touch
+    // the backend pos_settings payload, so existing customers / installations
+    // are unaffected by this feature.
+    onToggleKeyboardShortcuts() {
+      setPosShortcutsEnabled(this.enable_keyboard_shortcuts);
     },
 
     //---------------------------------- Update_Pos_Settings ----------------\\
@@ -356,6 +432,7 @@ export default {
           enable_customer_points: this.pos_settings.enable_customer_points,
           show_categories: this.pos_settings.show_categories,
           show_brands: this.pos_settings.show_brands,
+          allow_overselling: this.pos_settings.allow_overselling ? 1 : 0,
           cash_drawer_auto_open: this.pos_settings.cash_drawer_auto_open ? 1 : 0,
           cash_drawer_printer_name: this.pos_settings.cash_drawer_printer_name || null,
           invoice_format: this.invoice_format,
@@ -437,6 +514,9 @@ export default {
     this.get_pos_Settings();
     this.Get_Settings();
 
+    // Load per-device keyboard shortcuts preference from localStorage
+    this.enable_keyboard_shortcuts = posShortcutsEnabled();
+
     Fire.$on("Event_Pos_Settings", () => {
       this.get_pos_Settings();
       this.Get_Settings();
@@ -445,3 +525,24 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.pos-receipt-demo {
+  /* Approximate 88mm receipt width at 96dpi: ~332px */
+  width: 330px;
+  max-width: 100%;
+  margin: 0 auto;
+  background: #ffffff;
+  padding: 10px;
+  border: 1px dashed #dee2e6;
+  font-size: 11px;
+}
+
+.pos-receipt-demo .info {
+  text-align: center;
+}
+
+.pos-receipt-demo .table_data {
+  width: 100%;
+}
+</style>

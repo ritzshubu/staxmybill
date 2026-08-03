@@ -14,6 +14,7 @@ class AuthServiceProvider extends ServiceProvider
      */
     protected $policies = [
         'App\Models\WooCommerceSetting' => 'App\Policies\WooCommerceSettingPolicy',
+        'App\Models\ShopifyStore' => 'App\Policies\ShopifyStorePolicy',
         'App\Models\OnlineOrder' => 'App\Policies\OnlineOrderPolicy',
         'App\Models\StoreBanner' => 'App\Policies\StoreBannerPolicy',
         'App\Models\StoreSetting' => 'App\Policies\StoreSettingPolicy',
@@ -23,6 +24,9 @@ class AuthServiceProvider extends ServiceProvider
 
         'App\Models\PaymentMethod' => 'App\Policies\PaymentMethodPolicy',
         'App\Models\ErrorLog' => 'App\Policies\ErrorLogPolicy',
+        'App\Models\WhatsappSetting' => 'App\Policies\WhatsappSettingPolicy',
+        'App\Models\WhatsappTemplate' => 'App\Policies\WhatsappTemplatePolicy',
+        'App\Models\WhatsappLog' => 'App\Policies\WhatsappLogPolicy',
         'App\Models\Subscription' => 'App\Policies\SubscriptionPolicy',
         'App\Models\ExpenseCategory' => 'App\Policies\ExpenseCategoryPolicy',
         'App\Models\Purchase' => 'App\Policies\PurchasePolicy',
@@ -50,6 +54,7 @@ class AuthServiceProvider extends ServiceProvider
         'App\Models\Transfer' => 'App\Policies\TransferPolicy',
         'App\Models\Unit' => 'App\Policies\UnitPolicy',
         'App\Models\Sale' => 'App\Policies\SalePolicy',
+        'App\Models\Promotion' => 'App\Policies\PromotionPolicy',
         'App\Models\User' => 'App\Policies\UserPolicy',
         'App\Models\Shipment' => 'App\Policies\ShipmentPolicy',
         'App\Models\Account' => 'App\Policies\AccountPolicy',
@@ -71,6 +76,7 @@ class AuthServiceProvider extends ServiceProvider
         'App\Models\Payroll' => 'App\Policies\PayrollPolicy',
         'App\Models\Project' => 'App\Policies\ProjectPolicy',
         'App\Models\Contract' => 'App\Policies\ContractPolicy',
+        'App\Models\Central\SupportTicket' => 'App\Policies\SupportTicketPolicy',
         'App\Models\KnowledgeBaseArticleGroup' => 'App\Policies\KnowledgeBaseArticleGroupPolicy',
         'App\Models\KnowledgeBaseArticle' => 'App\Policies\KnowledgeBaseArticlePolicy',
         'App\Models\Task' => 'App\Policies\TaskPolicy',
@@ -79,6 +85,33 @@ class AuthServiceProvider extends ServiceProvider
 
         // Commission module
         'App\Models\CommissionProgram' => 'App\Policies\CommissionProgramPolicy',
+
+        // Recruit module
+        'App\Models\RecruitJob' => 'App\Policies\RecruitJobPolicy',
+        'App\Models\RecruitJobCategory' => 'App\Policies\RecruitJobCategoryPolicy',
+        'App\Models\RecruitCandidate' => 'App\Policies\RecruitCandidatePolicy',
+        'App\Models\RecruitApplication' => 'App\Policies\RecruitApplicationPolicy',
+        'App\Models\RecruitInterview' => 'App\Policies\RecruitInterviewPolicy',
+
+        // Meeting module
+        'App\Models\Meeting' => 'App\Policies\MeetingPolicy',
+
+        // Marketing module
+        'App\Models\MarketingCampaign' => 'App\Policies\MarketingCampaignPolicy',
+        'App\Models\MarketingSegment' => 'App\Policies\MarketingSegmentPolicy',
+        'App\Models\MarketingTemplate' => 'App\Policies\MarketingTemplatePolicy',
+        'App\Models\MarketingSetting' => 'App\Policies\MarketingSettingPolicy',
+
+        // Real Estate module
+        'App\Models\Property' => 'App\Policies\PropertyPolicy',
+        'App\Models\PropertyCategory' => 'App\Policies\PropertyCategoryPolicy',
+        'App\Models\PropertyInquiry' => 'App\Policies\PropertyInquiryPolicy',
+
+        // Serial / IMEI tracking module
+        'App\Models\ProductSerial' => 'App\Policies\ProductSerialPolicy',
+
+        // Kitchen display module
+        'App\Models\KitchenOrder' => 'App\Policies\KitchenOrderPolicy',
 
     ];
 

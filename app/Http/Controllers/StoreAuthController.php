@@ -3,8 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Client;
-use App\Models\EcommerceClient;            // <- remove if you don't want to link POS clients
-use App\Models\StoreSetting;      // <- only for passing $s to views
+use App\Models\EcommerceClient;
+use App\Models\InviteCode;
+use App\Models\StoreSetting;
 use DB;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,20 +20,17 @@ class StoreAuthController extends Controller
      */
     protected function safeRedirect(Request $request): string
     {
-        // 1) explicit redirect param (path only)
         $redir = (string) $request->input('redirect', '');
         if ($redir && Str::startsWith($redir, ['/']) && ! Str::startsWith($redir, ['//'])) {
             return $redir;
         }
 
-        // 2) intended URL (from auth middleware)
         if ($intended = (string) session('url.intended')) {
             if (Str::startsWith($intended, ['/']) && ! Str::startsWith($intended, ['//'])) {
                 return $intended;
             }
         }
 
-        // 3) fallback → checkout
         return route('checkout');
     }
 
@@ -55,7 +53,16 @@ class StoreAuthController extends Controller
             'redirect' => ['nullable', 'string'],
         ]);
 
-        // Require active customer
+        $ecomClient = EcommerceClient::where('email', $cred['email'])->first();
+
+        if ($ecomClient && Hash::check($cred['password'], $ecomClient->password)) {
+            if ((int) $ecomClient->status === 0) {
+                return back()
+                    ->withErrors(['email' => __('messages.AccountPendingApproval')])
+                    ->onlyInput('email');
+            }
+        }
+
         $attempt = [
             'email' => $cred['email'],
             'password' => $cred['password'],
@@ -79,30 +86,58 @@ class StoreAuthController extends Controller
         $s = StoreSetting::first();
         $redirect = $this->safeRedirect($request);
 
-        return view('store.auth.register', compact('s', 'redirect'));
+        $registrationEnabled = $s->registration_enabled ?? true;
+        $requireInviteCode = $s->require_invite_code ?? false;
+
+        return view('store.auth.register', compact(
+            's', 'redirect', 'registrationEnabled', 'requireInviteCode'
+        ));
     }
 
     /** POST /store/register */
     public function register(Request $request)
     {
-        $data = $request->validate([
+        $s = StoreSetting::first();
+
+        if (! ($s->registration_enabled ?? true)) {
+            return back()->withErrors(['registration' => __('messages.RegistrationDisabled')]);
+        }
+
+        $rules = [
             'name' => ['required', 'string', 'max:120'],
             'email' => [
                 'required',
                 'email',
                 'max:190',
-                // Ensure email is unique in clients table (exclude soft-deleted)
                 Rule::unique('clients', 'email')->whereNull('deleted_at'),
-                // Ensure email is unique in ecommerce_clients table (exclude soft-deleted)
                 Rule::unique('ecommerce_clients', 'email')->whereNull('deleted_at'),
             ],
             'phone' => ['required', 'string', 'max:30'],
             'address' => ['required', 'string', 'max:190'],
             'password' => ['required', 'confirmed', 'min:6'],
-        ]);
+        ];
 
-        $user = DB::transaction(function () use ($data) {
-            // Create or reuse a Client row, assigning a new sequential code if creating
+        if ($s->require_invite_code ?? false) {
+            $rules['invite_code'] = ['required', 'string', 'max:64'];
+        }
+
+        $data = $request->validate($rules);
+
+        $inviteCode = null;
+        if ($s->require_invite_code ?? false) {
+            $inviteCode = InviteCode::where('code', $data['invite_code'])->first();
+
+            if (! $inviteCode || ! $inviteCode->isValid()) {
+                return back()
+                    ->withErrors(['invite_code' => __('messages.InvalidInviteCode')])
+                    ->withInput($request->except('password', 'password_confirmation'));
+            }
+        }
+
+        $requireApproval = $s->require_admin_approval ?? false;
+        $initialStatus = $requireApproval ? 0 : 1;
+
+        $user = DB::transaction(function () use ($data, $initialStatus, $inviteCode) {
             $client = Client::firstOrCreate(
                 ['email' => $data['email']],
                 [
@@ -110,19 +145,29 @@ class StoreAuthController extends Controller
                     'code' => $this->getNumberOrder(),
                     'phone' => $data['phone'],
                     'adresse' => $data['address'],
-                    // add any other required Client columns here with sensible defaults
                 ]
             );
 
-            // Create the ecommerce user linked to that client
-            return EcommerceClient::create([
+            $ecomClient = EcommerceClient::create([
                 'client_id' => $client->id,
                 'username' => Str::slug(Str::before($data['email'], '@')),
                 'email' => $data['email'],
-                'status' => 1,
-                'password' => Hash::make($data['password']), // hash explicitly
+                'status' => $initialStatus,
+                'password' => Hash::make($data['password']),
+                'invite_code_id' => $inviteCode?->id,
             ]);
+
+            if ($inviteCode) {
+                $inviteCode->redeem();
+            }
+
+            return $ecomClient;
         });
+
+        if ($requireApproval) {
+            return redirect()->route('store.login.show', ['redirect' => $this->safeRedirect($request)])
+                ->with('pending_approval', true);
+        }
 
         Auth::guard('store')->login($user);
         $request->session()->regenerate();
@@ -135,8 +180,7 @@ class StoreAuthController extends Controller
     {
         Auth::guard('store')->logout();
 
-        // Only flush the store guard, not the entire session
-        $request->session()->forget('guard_store'); // optional, depends on your guard key
+        $request->session()->forget('guard_store');
         $request->session()->regenerateToken();
 
         return redirect()->route('store.login.show');

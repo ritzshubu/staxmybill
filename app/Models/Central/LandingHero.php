@@ -15,6 +15,9 @@ class LandingHero extends Model
 
     protected array $translatable = ['title', 'subtitle', 'description', 'primary_button_text', 'secondary_button_text'];
 
+    /** Image-path fields that can differ per language (stored in the translations JSON). */
+    protected array $translatableImages = ['hero_image', 'background_image'];
+
     protected $fillable = [
         'title',
         'subtitle',

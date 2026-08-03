@@ -21,61 +21,64 @@
       >
         <!-- selected actions -->
         <div slot="selected-row-actions" v-if="can('products_delete')">
-          <button class="btn btn-danger" @click="delete_by_selected()">{{$t('Del')}}</button>
+          <button class="btn btn-sm btn-outline-danger" @click="delete_by_selected()">
+            <lucide-icon name="trash-2" /> {{$t('Del')}}
+          </button>
         </div>
 
         <!-- table actions -->
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button variant="outline-info m-1" size="sm" v-b-toggle.sidebar-right>
-            <i class="i-Filter-2"></i>
+            <lucide-icon name="filter" />
             {{ $t("Filter") }}
           </b-button>
 
           <b-button @click="Product_PDF()" size="sm" variant="outline-success m-1">
-            <i class="i-File-Copy"></i> PDF
+            <lucide-icon name="copy" /> PDF
           </b-button>
 
           <vue-excel-xlsx
-            class="btn btn-sm btn-outline-danger ripple m-1"
+            class="btn btn-sm btn-outline-danger m-1"
             :data="products"
             :columns="excelColumns"
             :file-name="'products'"
             :file-type="'xlsx'"
             :sheet-name="'products'"
           >
-            <i class="i-File-Excel"></i> EXCEL
+            <lucide-icon name="file-spreadsheet" /> EXCEL
           </vue-excel-xlsx>
 
           <router-link
             v-if="currentUserPermissions && currentUserPermissions.includes('product_import')"
             :to="{ name: 'import_products' }"
-            class="btn btn-info btn-sm m-1"
+            class="btn btn-sm btn-outline-info m-1"
           >
-            <i class="i-Download"></i>
+            <lucide-icon name="download" />
             {{ $t("import_products") }}
           </router-link>
 
           <router-link
-            class="btn-sm btn btn-primary btn-icon m-1"
+            class="btn btn-sm btn-primary m-1"
             v-if="currentUserPermissions && currentUserPermissions.includes('products_add')"
             to="/app/products/store"
           >
-            <span class="ul-btn__icon"><i class="i-Add"></i></span>
-            <span class="ul-btn__text ml-1">{{$t('Add')}}</span>
+            <lucide-icon name="plus" />
+            {{$t('Add')}}
           </router-link>
         </div>
 
         <!-- SAFE rendering: never v-html for user text -->
         <template slot="table-row" slot-scope="props">
           <!-- actions -->
-          <span v-if="props.column.field === 'actions'">
+          <span v-if="props.column.field === 'actions'" class="action-cell">
             <router-link
               v-if="can('products_view')"
               v-b-tooltip.hover
               title="View"
               :to="{ name:'detail_product', params: { id: props.row.id} }"
+              class="btn btn-sm btn-outline-info action-btn"
             >
-              <i class="i-Eye text-25 text-info"></i>
+              <lucide-icon class="text-info" name="eye" />
             </router-link>
 
             <router-link
@@ -83,8 +86,9 @@
               v-b-tooltip.hover
               title="Edit"
               :to="{ name:'edit_product', params: { id: props.row.id } }"
+              class="btn btn-sm btn-outline-success action-btn"
             >
-              <i class="i-Edit text-25 text-success"></i>
+              <lucide-icon class="text-success" name="pencil" />
             </router-link>
 
             <a
@@ -92,9 +96,9 @@
               @click="Duplicate_Product(props.row.id)"
               v-b-tooltip.hover
               title="Duplicate"
-              class="cursor-pointer"
+              class="btn btn-sm btn-outline-warning action-btn"
             >
-              <i class="i-File-Copy text-25 text-warning"></i>
+              <lucide-icon class="text-warning" name="copy" />
             </a>
 
             <a
@@ -102,9 +106,9 @@
               @click="Remove_Product(props.row.id)"
               v-b-tooltip.hover
               title="Delete"
-              class="cursor-pointer"
+              class="btn btn-sm btn-outline-danger action-btn"
             >
-              <i class="i-Close-Window text-25 text-danger"></i>
+              <lucide-icon class="text-danger" name="x" />
             </a>
           </span>
 
@@ -122,6 +126,7 @@
 
           <!-- multi-line text rendered safely -->
           <span v-else-if="props.column.field === 'name'" class="pre">{{ props.row.name }}</span>
+          <span v-else-if="props.column.field === 'category'" class="pre">{{ props.row.categories_display || props.row.category }}</span>
           <span
             v-else-if="props.column.field === 'cost'"
             :class="{'pre': props.row.type === 'Variable'}"
@@ -197,13 +202,13 @@
 
             <b-col md="12">
               <b-button @click="Get_Products(serverParams.page)" variant="primary m-1" size="sm" block>
-                <i class="i-Filter-2"></i> {{ $t("Filter") }}
+                <lucide-icon name="filter" /> {{ $t("Filter") }}
               </b-button>
             </b-col>
 
             <b-col md="6" sm="12">
               <b-button @click="Reset_Filter()" variant="danger m-1" size="sm" block>
-                <i class="i-Power-2"></i> {{ $t("Reset") }}
+                <lucide-icon name="power" /> {{ $t("Reset") }}
               </b-button>
             </b-col>
           </b-row>
@@ -254,7 +259,8 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
@@ -286,6 +292,10 @@ export default {
   },
   computed: {
     ...mapGetters(["currentUserPermissions", "currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     columns() {
       return [
         { label: this.$t("image"), field: "image", tdClass: "text-left", thClass: "text-left" },
@@ -293,12 +303,12 @@ export default {
         { label: this.$t("Name_product"), field: "name", tdClass: "text-left pre", thClass: "text-left" },
         { label: this.$t("Code"), field: "code", tdClass: "text-left", thClass: "text-left" },
         { label: this.$t("Brand"), field: "brand", tdClass: "text-left", thClass: "text-left" },
-        { label: this.$t("Categorie"), field: "category", tdClass: "text-left", thClass: "text-left" },
+        { label: this.$t("Categorie"), field: "category", tdClass: "text-left pre", thClass: "text-left" },
         { label: this.$t("Cost"), field: "cost", tdClass: "text-left pre", thClass: "text-left" },
         { label: this.$t("Price"), field: "price", tdClass: "text-left pre", thClass: "text-left" },
         { label: this.$t("Unit"), field: "unit", tdClass: "text-left", thClass: "text-left" },
         { label: this.$t("Quantity"), field: "quantity", tdClass: "text-left", thClass: "text-left" },
-        { label: this.$t("Action"), field: "actions", tdClass: "text-right", thClass: "text-right", sortable: false }
+        { label: this.$t("Action"), field: "actions", tdClass: "text-left", thClass: "text-left", sortable: false }
       ];
     },
     excelColumns() {
@@ -306,7 +316,7 @@ export default {
         { label: this.$t("type"), field: "type" },
         { label: this.$t("Name_product"), field: "name" },
         { label: this.$t("Code"), field: "code" },
-        { label: this.$t("Categorie"), field: "category" },
+        { label: this.$t("Categorie"), field: "categories_display" },
         { label: this.$t("Cost"), field: "cost" },
         { label: this.$t("Price"), field: "price" },
         { label: this.$t("Unit"), field: "unit" },
@@ -343,7 +353,8 @@ export default {
     // to the existing formatNumber helper to preserve current behavior.
     formatPriceDisplay(number, dec) {
       try {
-        const decimals = Number.isInteger(dec) ? dec : 2;
+        // Money formatter: always honour the configured price precision (2 or 3).
+        const decimals = this.priceDecimals;
         const key = this.price_format_key || getPriceFormatSetting({ store: this.$store });
         if (key) {
           this.price_format_key = key;
@@ -385,13 +396,14 @@ export default {
         item.name  = String(item.name || '').replace(/\r?\n/g, '\n');
         item.cost  = String(item.cost || '').replace(/\r?\n/g, '\n');
         item.price = String(item.price || '').replace(/\r?\n/g, '\n');
+        item.categories_display = String(item.categories_display || '').replace(/\r?\n/g, '\n');
       });
 
       const body = products_pdf.map(p => ([
         p.type,
         p.name,
         p.code,
-        p.category,
+        p.categories_display || p.category,
         p.cost,
         p.price,
         p.unit,
@@ -660,3 +672,8 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.pre { white-space: pre-line; }
+</style>
+

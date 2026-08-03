@@ -48,7 +48,7 @@
 
 <div class="row g-3">
     <div class="col-lg-8">
-        <div class="content-card">
+        <div class="content-card log-detail-card">
             <div class="log-detail-section">
                 <h3 class="log-detail-heading">{{ __('super.logs_health.error_message') }}</h3>
                 <div class="log-detail-message log-detail-message-{{ $log->severity }}">
@@ -87,7 +87,7 @@
     </div>
 
     <div class="col-lg-4">
-        <div class="content-card">
+        <div class="content-card log-detail-card">
             <h3 class="log-detail-heading">{{ __('super.logs_health.metadata') }}</h3>
             <dl class="log-meta-list">
                 <dt>{{ __('super.logs_health.meta_id') }}</dt>
@@ -125,7 +125,7 @@
         </div>
 
         @if($tenantHistory->isNotEmpty())
-        <div class="content-card mt-3">
+        <div class="content-card log-detail-card mt-3">
             <div class="d-flex align-items-center justify-content-between mb-2">
                 <h3 class="log-detail-heading mb-0">{{ __('super.logs_health.recent_tenant_logs') }}</h3>
                 @if($log->tenant_id)

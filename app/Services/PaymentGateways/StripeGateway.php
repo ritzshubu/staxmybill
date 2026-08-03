@@ -184,18 +184,16 @@ class StripeGateway implements PaymentGatewayInterface
     }
 
     /**
-     * Override to handle legacy DB field name (public_key -> publishable_key)
-     * and fall back to .env config values.
+     * Override to handle legacy DB field name (public_key -> publishable_key).
+     * Credentials come exclusively from the central payment_gateway_settings
+     * table — no .env fallback.
      */
     protected function resolveCredentials(array $dbCreds): array
     {
         return [
-            'publishable_key' => $this->decryptIfNeeded($dbCreds['public_key'] ?? $dbCreds['publishable_key'] ?? '')
-                ?: config('services.stripe.key', ''),
-            'secret_key' => $this->decryptIfNeeded($dbCreds['secret_key'] ?? '')
-                ?: config('services.stripe.secret', ''),
-            'webhook_secret' => $this->decryptIfNeeded($dbCreds['webhook_secret'] ?? '')
-                ?: config('services.stripe.webhook_secret', ''),
+            'publishable_key' => $this->decryptIfNeeded($dbCreds['public_key'] ?? $dbCreds['publishable_key'] ?? ''),
+            'secret_key' => $this->decryptIfNeeded($dbCreds['secret_key'] ?? ''),
+            'webhook_secret' => $this->decryptIfNeeded($dbCreds['webhook_secret'] ?? ''),
         ];
     }
 }

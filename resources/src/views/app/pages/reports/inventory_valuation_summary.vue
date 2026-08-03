@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page">
+  <div class="main-content">
     <breadcumb :page="$t('Inventory_Valuation')" :folder="$t('Reports')" />
 
     <div v-if="isLoading" class="loading_page spinner spinner-primary mr-3"></div>
@@ -42,10 +42,10 @@
 
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-            <i class="i-Printer"></i> {{ $t("print") }}
+            <lucide-icon name="printer" /> {{ $t("print") }}
           </b-button>
           <b-button @click="stock_report_PDF()" size="sm" variant="outline-success ripple m-1">
-            <i class="i-File-Copy"></i> PDF
+            <lucide-icon name="copy" /> PDF
           </b-button>
         </div>
 
@@ -53,6 +53,9 @@
         <template slot="table-row" slot-scope="props">
           <span v-if="props.column.field === 'variant_name'" class="pre">{{ props.row.variant_name }}</span>
           <span v-else-if="props.column.field === 'stock_hand'" class="pre">{{ props.row.stock_hand }}</span>
+          <span v-else-if="props.column.field === 'cost'" class="pre">
+            {{ formatInventoryValue(props.row.cost) }}
+          </span>
           <span v-else-if="props.column.field === 'inventory_value'" class="pre">
             {{ formatInventoryValue(props.row.inventory_value) }}
           </span>
@@ -72,7 +75,8 @@ import autoTable from "jspdf-autotable";
 import { mapGetters } from "vuex";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
@@ -99,13 +103,18 @@ export default {
 
   computed: {
     ...mapGetters(["currentUser"]),
-    
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
+
     columns() {
       return [
         { label: this.$t("ITEM_NAME"), field: "name", tdClass: "text-left", thClass: "text-left", sortable: false },
         { label: this.$t("SKU"),       field: "code", tdClass: "text-left", thClass: "text-left", sortable: false },
         { label: this.$t("Variant_NAME"), field: "variant_name", tdClass: "text-left pre", thClass: "text-left", sortable: false },
         { label: this.$t("STOCK_ON_HAND"), field: "stock_hand", headerField: this.sumStockHand, tdClass: "text-left pre", thClass: "text-left", sortable: false },
+        { label: this.$t("Cost"), field: "cost", tdClass: "text-left pre", thClass: "text-left", sortable: false },
         { label: this.$t("ASSET_VALUE"), field: "inventory_value", headerField: this.sumInventoryValue, tdClass: "text-left pre", thClass: "text-left", sortable: false },
       ];
     }
@@ -132,6 +141,7 @@ export default {
         { header: this.$t("SKU"), dataKey: "code" },
         { header: this.$t("Variant_NAME"), dataKey: "variant_name" },
         { header: this.$t("STOCK_ON_HAND"), dataKey: "stock_hand" },
+        { header: this.$t("Cost"), dataKey: "cost" },
         { header: this.$t("ASSET_VALUE"), dataKey: "inventory_value" },
       ];
 
@@ -158,7 +168,8 @@ export default {
         code: '',
         variant_name: '',
         stock_hand: totalStock.toFixed(2),
-        inventory_value: totalValue.toFixed(2),
+        cost: '',
+        inventory_value: totalValue.toFixed(this.priceDecimals),
       }];
 
       autoTable(pdf, {
@@ -172,10 +183,10 @@ export default {
         headStyles: { font: 'Vazirmatn', fontStyle: 'bold', fillColor: [26,86,219], textColor: 255 },
         footStyles: { font: 'Vazirmatn', fontStyle: 'bold', fillColor: [26,86,219], textColor: 255, halign: rtl ? 'right' : 'left' },
         // ensure numeric columns are right-aligned in all sections (by index)
-        columnStyles: { 3: { halign: 'right' }, 4: { halign: 'right' } },
+        columnStyles: { 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } },
         didParseCell: (data) => {
           if (data.section === 'foot') {
-            if (data.column.index === 3 || data.column.index === 4) {
+            if (data.column.index === 3 || data.column.index === 4 || data.column.index === 5) {
               data.cell.styles.halign = 'right';
             } else {
               data.cell.styles.halign = rtl ? 'right' : 'left';
@@ -212,7 +223,7 @@ export default {
     // to the existing behavior to preserve current behavior.
     formatPriceDisplay(number, dec) {
       try {
-        const decimals = Number.isInteger(dec) ? dec : 2;
+        const decimals = this.priceDecimals;
         const n = Number(number || 0);
         const key = this.price_format_key || getPriceFormatSetting({ store: this.$store });
         if (key) {
@@ -255,11 +266,11 @@ export default {
       const reports = Array.isArray(this.rows[0]?.children) ? this.rows[0].children : [];
       
       // Build table header with all columns
-      let tableHTML = '<table class="report-html-export-table">';
+      let tableHTML = '<table style="width: 100%; border-collapse: collapse; font-size: 10px;">';
       tableHTML += '<thead><tr>';
       
       this.columns.forEach(col => {
-        tableHTML += `<th class="report-html-export-th">${col.label}</th>`;
+        tableHTML += `<th style="border: 1px solid #ddd; padding: 6px 8px; background-color: #f5f5f5; font-weight: bold; text-align: left;">${col.label}</th>`;
       });
       tableHTML += '</tr></thead><tbody>';
       
@@ -279,6 +290,10 @@ export default {
           } else if (col.field === 'stock_hand') {
             // Stock hand may contain newlines
             cellValue = (item.stock_hand || '').replace(/\n/g, '<br>');
+          } else if (col.field === 'cost') {
+            // Cost may contain newlines - format like inventory_value
+            const formattedCost = this.formatInventoryValue(item.cost || '');
+            cellValue = formattedCost.replace(/\n/g, '<br>');
           } else if (col.field === 'inventory_value') {
             // Inventory value may contain newlines - format using formatInventoryValue
             const formatted = this.formatInventoryValue(item.inventory_value || '');
@@ -288,7 +303,7 @@ export default {
             cellValue = item[col.field] || '';
           }
           
-          tableHTML += `<td class="report-html-export-td">${cellValue}</td>`;
+          tableHTML += `<td style="border: 1px solid #ddd; padding: 6px 8px; text-align: left;">${cellValue}</td>`;
         });
         tableHTML += '</tr>';
       });
@@ -449,3 +464,7 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.pre { white-space: pre-line; }
+</style>

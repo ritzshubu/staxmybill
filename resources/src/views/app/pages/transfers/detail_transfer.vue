@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content detail-transfer-page">
+  <div class="main-content">
     <breadcumb :page="$t('TransferDetail')" :folder="$t('ListTransfers')"/>
     <div v-if="isLoading" class="loading_page spinner spinner-primary mr-3"></div>
 
@@ -10,7 +10,7 @@
             :to="{ name: 'index_transfer' }"
             class="btn btn-secondary btn-icon ripple btn-sm mr-2"
           >
-            <i class="i-Back"></i>
+            <lucide-icon name="arrow-left" />
             <span>{{$t('Back')}}</span>
           </router-link>
           <router-link
@@ -19,15 +19,15 @@
             class="btn btn-success btn-icon ripple btn-sm mr-2"
             :to="{ name:'edit_transfer', params: { id: $route.params.id } }"
           >
-            <i class="i-Edit"></i>
+            <lucide-icon name="pencil" />
             <span>{{$t('Edit')}}</span>
           </router-link>
           <button @click="Print_Transfer_PDF()" class="btn btn-primary btn-icon ripple btn-sm mr-2">
-            <i class="i-File-TXT"></i>
+            <lucide-icon name="file-text" />
             {{$t('PDF')}}
           </button>
           <button @click="print()" class="btn btn-warning btn-icon ripple btn-sm mr-2">
-            <i class="i-Billing"></i>
+            <lucide-icon name="receipt" />
             {{$t('print')}}
           </button>
           <button
@@ -35,7 +35,7 @@
             @click="Approve_Transfer()"
             class="btn btn-info btn-icon ripple btn-sm mr-2"
           >
-            <i class="i-Check"></i>
+            <lucide-icon name="check" />
             {{$t('Approve')}}
           </button>
           <button
@@ -43,7 +43,7 @@
             @click="Delete_Transfer()"
             class="btn btn-danger btn-icon ripple btn-sm"
           >
-            <i class="i-Close-Window"></i>
+            <lucide-icon name="x" />
             {{$t('Del')}}
           </button>
         </b-col>
@@ -60,7 +60,7 @@
             <b-col lg="4" md="6" sm="12" class="mb-4">
               <b-card class="h-100 shadow-sm">
                 <h5 class="font-weight-bold mb-3 text-primary">
-                  <i class="i-Home1 mr-2"></i>{{$t('FromWarehouse')}}
+                  <lucide-icon class="mr-2" name="home" />{{$t('FromWarehouse')}}
                 </h5>
                 <div class="transfer-info">
                   <p class="mb-2"><strong>{{transfer.from_warehouse}}</strong></p>
@@ -70,7 +70,7 @@
             <b-col lg="4" md="6" sm="12" class="mb-4">
               <b-card class="h-100 shadow-sm">
                 <h5 class="font-weight-bold mb-3 text-success">
-                  <i class="i-Home1 mr-2"></i>{{$t('ToWarehouse')}}
+                  <lucide-icon class="mr-2" name="home" />{{$t('ToWarehouse')}}
                 </h5>
                 <div class="transfer-info">
                   <p class="mb-2"><strong>{{transfer.to_warehouse}}</strong></p>
@@ -80,7 +80,7 @@
             <b-col lg="4" md="6" sm="12" class="mb-4">
               <b-card class="h-100 shadow-sm">
                 <h5 class="font-weight-bold mb-3 text-info">
-                  <i class="i-File-Clipboard-File--Text mr-2"></i>{{$t('Transfer_Info')}}
+                  <lucide-icon class="mr-2" name="file-text" />{{$t('Transfer_Info')}}
                 </h5>
                 <div class="transfer-info">
                   <p class="mb-2">
@@ -124,7 +124,7 @@
           <b-row class="mt-4">
             <b-col md="12">
               <h5 class="font-weight-bold mb-3">
-                <i class="i-Box-Full mr-2"></i>{{$t('Order_Summary')}}
+                <lucide-icon class="mr-2" name="package" />{{$t('Order_Summary')}}
               </h5>
               <div class="table-responsive">
                 <table class="table table-hover table-bordered">
@@ -137,18 +137,72 @@
                     </tr>
                   </thead>
                   <tbody>
-                    <tr v-for="(detail, index) in details" :key="index">
-                      <td class="text-left">
-                        <span class="font-weight-bold">{{detail.name}}</span>
-                      </td>
-                      <td class="text-center">{{detail.code}}</td>
-                      <td class="text-center">
-                        <span class="badge badge-primary">{{formatNumber(detail.quantity, 2)}} {{detail.unit}}</span>
-                      </td>
-                      <td class="text-right font-weight-bold">
-                        {{currentUser.currency}} {{formatNumber(detail.total, 2)}}
-                      </td>
-                    </tr>
+                    <template v-for="(detail, index) in details">
+                      <tr :key="'r-' + index">
+                        <td class="text-left">
+                          <span class="font-weight-bold">{{detail.name}}</span>
+                          <span v-if="detail.is_batch_tracked" class="badge ml-1" style="background:#eef2ff; color:#4f46e5; font-weight:600; letter-spacing:0.3px;">
+                            <lucide-icon name="package" style="margin-right:3px;" />{{ $t('Batches') || 'Batches' }}
+                          </span>
+                        </td>
+                        <td class="text-center">{{detail.code}}</td>
+                        <td class="text-center">
+                          <span class="badge badge-primary">{{formatNumber(detail.quantity, 2)}} {{detail.unit}}</span>
+                        </td>
+                        <td class="text-right font-weight-bold">
+                          {{currentUser.currency}} {{formatNumber(detail.total, priceDecimals)}}
+                        </td>
+                      </tr>
+                      <tr v-if="detail.is_batch_tracked && (detail.batches || []).length" :key="'b-' + index" style="background:#ffffff;">
+                        <td colspan="4" style="padding:0; border-top:0;">
+                          <div style="margin:6px 4px 12px 4px; border:1px solid #e0e7ff; border-radius:8px; overflow:hidden; background:#f8faff;">
+                            <div style="display:flex; align-items:center; justify-content:space-between; padding:6px 12px; background:#4f46e5; color:#fff;">
+                              <div style="display:flex; align-items:center; gap:8px;">
+                                <lucide-icon name="package" />
+                                <span style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.3px;">{{ $t('Batches') || 'Batches' }}</span>
+                              </div>
+                              <span style="font-size:11px; font-weight:600; background:rgba(255,255,255,0.22); padding:1px 8px; border-radius:10px;">
+                                {{ detail.batches.length }} {{ $t('items') || 'items' }}
+                              </span>
+                            </div>
+                            <table style="width:100%; border-collapse:collapse; font-size:12px;">
+                              <thead>
+                                <tr style="background:#eef2ff;">
+                                  <th style="padding:6px 10px; text-align:left; color:#3730a3; font-weight:700; text-transform:uppercase; font-size:10px; letter-spacing:0.3px;">{{ $t('Batch_No') || 'Batch No' }}</th>
+                                  <th style="padding:6px 10px; text-align:left; color:#3730a3; font-weight:700; text-transform:uppercase; font-size:10px; letter-spacing:0.3px;">{{ $t('Mfg_Date') || 'Mfg Date' }}</th>
+                                  <th style="padding:6px 10px; text-align:left; color:#3730a3; font-weight:700; text-transform:uppercase; font-size:10px; letter-spacing:0.3px;">{{ $t('Expiry_Date') || 'Expiry Date' }}</th>
+                                  <th style="padding:6px 10px; text-align:right; color:#3730a3; font-weight:700; text-transform:uppercase; font-size:10px; letter-spacing:0.3px;">{{ $t('Quantity') || 'Quantity' }}</th>
+                                  <th style="padding:6px 10px; text-align:right; color:#3730a3; font-weight:700; text-transform:uppercase; font-size:10px; letter-spacing:0.3px;">{{ $t('Cost') || 'Cost' }}</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                <tr v-for="(b, bIdx) in detail.batches" :key="'tb-' + index + '-' + bIdx" :style="{ background: bIdx % 2 === 1 ? '#f8faff' : '#ffffff', borderTop: '1px solid #e0e7ff' }">
+                                  <td style="padding:6px 10px; font-weight:600; color:#1f2937;">
+                                    <span v-if="b.batch_no">{{ b.batch_no }}</span>
+                                    <span v-else style="color:#9ca3af; font-style:italic;">—</span>
+                                  </td>
+                                  <td style="padding:6px 10px; color:#374151;">
+                                    <span v-if="b.mfg_date">{{ b.mfg_date }}</span>
+                                    <span v-else style="color:#9ca3af;">—</span>
+                                  </td>
+                                  <td style="padding:6px 10px;">
+                                    <span v-if="b.expiry_date" :style="expiry_pill_style(b.expiry_date)">{{ b.expiry_date }}</span>
+                                    <span v-else style="color:#9ca3af;">—</span>
+                                  </td>
+                                  <td style="padding:6px 10px; text-align:right; color:#1f2937; font-weight:600;">
+                                    {{ formatNumber(b.qty, 2) }} {{ detail.unit }}
+                                  </td>
+                                  <td style="padding:6px 10px; text-align:right; color:#4f46e5; font-weight:600;">
+                                    <span v-if="b.unit_cost != null">{{ currentUser.currency }} {{ formatNumber(b.unit_cost, priceDecimals) }}</span>
+                                    <span v-else style="color:#9ca3af;">—</span>
+                                  </td>
+                                </tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        </td>
+                      </tr>
+                    </template>
                   </tbody>
                 </table>
               </div>
@@ -167,7 +221,7 @@
                     <tr>
                       <td class="font-weight-bold">{{$t('Total')}}:</td>
                       <td class="text-right">
-                        <span class="font-weight-bold text-primary transfer-detail-qty-value">
+                        <span class="font-weight-bold text-primary" style="font-size: 1.2em">
                           {{currentUser.currency}} {{formatNumber(transfer.GrandTotal, 2)}}
                         </span>
                       </td>
@@ -182,7 +236,7 @@
           <b-row v-if="transfer.note" class="mt-4">
             <b-col md="12">
               <h5 class="font-weight-bold mb-2">
-                <i class="i-Notes mr-2"></i>{{$t('Note')}}
+                <lucide-icon class="mr-2" name="sticky-note" />{{$t('Note')}}
               </h5>
               <div class="p-3 bg-light rounded">
                 <p class="mb-0">{{transfer.note}}</p>
@@ -199,9 +253,16 @@
 import { mapActions, mapGetters } from "vuex";
 import NProgress from "nprogress";
 import Util from '../../../../utils';
+import { getPriceDecimals } from "../../../../utils/priceFormat";
 
 export default {
-  computed: mapGetters(["currentUserPermissions", "currentUser"]),
+  computed: {
+    ...mapGetters(["currentUserPermissions", "currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
+  },
   metaInfo: {
     title: "Transfer Detail"
   },
@@ -264,6 +325,25 @@ export default {
         return `${value[0]}.${formated.substr(0, dec)}`;
       while (formated.length < dec) formated += "0";
       return `${value[0]}.${formated}`;
+    },
+
+    expiry_pill_style(dateStr) {
+      const base = {
+        display: "inline-block",
+        padding: "2px 8px",
+        borderRadius: "10px",
+        fontSize: "11px",
+        fontWeight: "600",
+      };
+      if (!dateStr) return Object.assign({}, base, { background: "#f3f4f6", color: "#6b7280" });
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const exp = new Date(dateStr);
+      if (isNaN(exp.getTime())) return Object.assign({}, base, { background: "#f3f4f6", color: "#6b7280" });
+      exp.setHours(0, 0, 0, 0);
+      const diffDays = Math.round((exp - today) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) return Object.assign({}, base, { background: "#fee2e2", color: "#991b1b" });
+      if (diffDays <= 30) return Object.assign({}, base, { background: "#fef3c7", color: "#92400e" });
+      return Object.assign({}, base, { background: "#dcfce7", color: "#166534" });
     },
 
     //----------------------------------------- Format Display Date -------------------------------\\
@@ -390,4 +470,32 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.transfer-info p {
+  margin-bottom: 0.5rem;
+}
+
+.invoice {
+  background: #fff;
+  padding: 20px;
+}
+
+.invoice-print {
+  background: #fff;
+}
+
+.table th {
+  border-top: 1px solid #dee2e6;
+  font-weight: 600;
+}
+
+.bg-light {
+  background-color: #f8f9fa !important;
+}
+
+.shadow-sm {
+  box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075) !important;
+}
+</style>
 

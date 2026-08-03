@@ -30,7 +30,7 @@
                 <p class="mb-2 text-muted">{{ __('billing.PendingPaymentDescription') }}</p>
                 <div class="d-flex flex-wrap gap-3 mb-3 billing-pending-meta">
                     <span><strong>{{ __('billing.Gateway') }}:</strong> {{ $pendingPayment->gateway_label }}</span>
-                    <span><strong>{{ __('billing.Amount') }}:</strong> ${{ number_format($pendingPayment->amount, 2) }}</span>
+                    <span><strong>{{ __('billing.Amount') }}:</strong> {{ $currencySymbol }}{{ number_format($pendingPayment->amount, 2) }}</span>
                     <span><strong>{{ __('billing.Submitted') }}:</strong> {{ $pendingPayment->created_at->diffForHumans() }}</span>
                 </div>
                 <div class="d-flex gap-2">

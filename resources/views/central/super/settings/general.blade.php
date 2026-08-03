@@ -36,6 +36,14 @@
                     <i class="bi bi-building"></i>
                     <span>{{ __('super.general_settings.tab_company') }}</span>
                 </button>
+                <button type="button" class="settings-nav-item" role="tab" data-tab="tenant" aria-selected="false" aria-controls="panel-tenant">
+                    <i class="bi bi-buildings"></i>
+                    <span>{{ __('super.general_settings.tab_tenant') }}</span>
+                </button>
+                <button type="button" class="settings-nav-item" role="tab" data-tab="reminders" aria-selected="false" aria-controls="panel-reminders">
+                    <i class="bi bi-alarm"></i>
+                    <span>{{ __('super.general_settings.tab_reminders') }}</span>
+                </button>
                 <button type="button" class="settings-nav-item" role="tab" data-tab="landing" aria-selected="false" aria-controls="panel-landing">
                     <i class="bi bi-globe"></i>
                     <span>{{ __('super.general_settings.tab_landing') }}</span>
@@ -151,6 +159,40 @@
                         <div class="invalid-feedback">{{ $message }}</div>
                     @enderror
                 </div>
+
+                {{-- Enable / disable languages shown in the language selector --}}
+                <div class="form-group mt-4">
+                    <label class="form-label">{{ __('super.general_settings.manage_languages') }}</label>
+                    <p class="form-hint mb-2">{{ __('super.general_settings.manage_languages_hint') }}</p>
+                    @php $oldActive = old('languages_active'); @endphp
+                    <div class="d-flex flex-wrap gap-3">
+                        @foreach($allLanguages as $language)
+                            @php
+                                $isDefault = $language->locale === $defaultLocale;
+                                $checked = $oldActive !== null
+                                    ? in_array($language->locale, $oldActive, true)
+                                    : $language->is_active;
+                            @endphp
+                            <label class="form-switch-label d-flex align-items-center gap-2" @if($isDefault) title="{{ __('super.general_settings.language_default_badge') }}" @endif>
+                                <input type="checkbox" name="languages_active[]" value="{{ $language->locale }}"
+                                       class="form-check-input"
+                                       {{ $checked || $isDefault ? 'checked' : '' }}
+                                       {{ $isDefault ? 'disabled' : '' }}>
+                                @if($language->flag)
+                                    <img src="{{ asset('flags/' . $language->flag) }}" alt="" width="18" height="13" style="border-radius:2px;object-fit:cover;">
+                                @endif
+                                <span>{{ $language->name }} ({{ strtoupper($language->locale) }})</span>
+                                @if($isDefault)
+                                    <span class="badge bg-secondary">{{ __('super.general_settings.language_default_badge') }}</span>
+                                @endif
+                            </label>
+                            @if($isDefault)
+                                {{-- Default stays active even though its checkbox is disabled --}}
+                                <input type="hidden" name="languages_active[]" value="{{ $language->locale }}">
+                            @endif
+                        @endforeach
+                    </div>
+                </div>
             </section>
 
             {{-- ── Panel: Branding ────────────────────────────────── --}}
@@ -256,6 +298,86 @@
                     @enderror
                     <p class="form-hint mt-1">{{ __('super.general_settings.dashboard_footer_text_hint') }}</p>
                 </div>
+
+                {{-- Landing fonts (applied across all landing layouts) --}}
+                @php
+                    $fontOptions = \App\Models\Central\GeneralSetting::landingFontOptions();
+                    // When a custom font is uploaded, offer it in both dropdowns.
+                    if ($setting->landing_custom_font_path && $setting->landing_custom_font_name) {
+                        $fontOptions = [$setting->landing_custom_font_name => __('super.general_settings.custom_font_prefix') . ': ' . $setting->landing_custom_font_name] + $fontOptions;
+                    }
+                @endphp
+                <div class="form-row mt-4">
+                    <div class="form-group">
+                        <label class="form-label" for="landing_font">
+                            <i class="bi bi-fonts me-1"></i>{{ __('super.general_settings.landing_font') }}
+                        </label>
+                        <select id="landing_font" name="landing_font" class="form-select @error('landing_font') is-invalid @enderror">
+                            <option value="">{{ __('super.general_settings.landing_font_default') }}</option>
+                            @foreach($fontOptions as $value => $label)
+                                <option value="{{ $value }}" {{ old('landing_font', $setting->landing_font) === $value ? 'selected' : '' }}>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        @error('landing_font')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                        <p class="form-hint mt-1">{{ __('super.general_settings.landing_font_hint') }}</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="landing_heading_font">
+                            <i class="bi bi-type-h1 me-1"></i>{{ __('super.general_settings.landing_heading_font') }}
+                        </label>
+                        <select id="landing_heading_font" name="landing_heading_font" class="form-select @error('landing_heading_font') is-invalid @enderror">
+                            <option value="">{{ __('super.general_settings.landing_heading_font_default') }}</option>
+                            @foreach($fontOptions as $value => $label)
+                                <option value="{{ $value }}" {{ old('landing_heading_font', $setting->landing_heading_font) === $value ? 'selected' : '' }}>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        @error('landing_heading_font')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                        <p class="form-hint mt-1">{{ __('super.general_settings.landing_heading_font_hint') }}</p>
+                    </div>
+                </div>
+
+                {{-- Upload a custom font --}}
+                <div class="form-row mt-3">
+                    <div class="form-group">
+                        <label class="form-label" for="landing_custom_font_name">
+                            <i class="bi bi-cloud-arrow-up me-1"></i>{{ __('super.general_settings.custom_font_name') }}
+                        </label>
+                        <input
+                            type="text"
+                            id="landing_custom_font_name"
+                            name="landing_custom_font_name"
+                            class="form-control @error('landing_custom_font_name') is-invalid @enderror"
+                            value="{{ old('landing_custom_font_name', $setting->landing_custom_font_name) }}"
+                            maxlength="50"
+                            placeholder="{{ __('super.general_settings.custom_font_name_placeholder') }}"
+                        >
+                        @error('landing_custom_font_name')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="custom_font_file">{{ __('super.general_settings.custom_font_file') }}</label>
+                        <input type="file" id="custom_font_file" name="custom_font_file" class="form-control @error('custom_font_file') is-invalid @enderror" accept=".woff2,.woff,.ttf,.otf">
+                        @error('custom_font_file')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                        @if($setting->landing_custom_font_path)
+                            <p class="form-hint mt-1">
+                                {{ __('super.common.current') }}:
+                                <a href="{{ asset($setting->landing_custom_font_path) }}" target="_blank">{{ $setting->landing_custom_font_name }}</a>
+                            </p>
+                            <label class="form-switch-label mt-1">
+                                <input type="checkbox" name="remove_custom_font" value="1" class="form-check-input">
+                                <span class="text-danger">{{ __('super.general_settings.custom_font_remove') }}</span>
+                            </label>
+                        @endif
+                    </div>
+                </div>
+                <p class="form-hint mt-1">{{ __('super.general_settings.custom_font_hint') }}</p>
             </section>
 
             {{-- ── Panel: Company Info ────────────────────────────── --}}
@@ -341,6 +463,473 @@
                         <div class="invalid-feedback">{{ $message }}</div>
                     @enderror
                 </div>
+            </section>
+
+            {{-- ── Panel: Tenant Settings ─────────────────────────── --}}
+            <section class="settings-panel" id="panel-tenant" role="tabpanel" data-panel="tenant"
+                     data-title="{{ __('super.general_settings.tab_tenant') }}"
+                     data-desc="{{ __('super.general_settings.tab_tenant_desc') }}">
+
+                <div class="settings-callout mb-4">
+                    <div class="settings-callout-icon">
+                        <i class="bi bi-info-circle"></i>
+                    </div>
+                    <div class="settings-callout-body">
+                        <h3 class="settings-callout-title">{{ __('super.general_settings.tenant_intro_title') }}</h3>
+                        <p class="settings-callout-text">{{ __('super.general_settings.tenant_intro_text') }}</p>
+                    </div>
+                </div>
+
+                {{-- Tenant Application Name --}}
+                <div class="form-group mb-4">
+                    <label class="form-label">{{ __('super.general_settings.tenant_app_name') }}</label>
+                    <input
+                        type="text"
+                        name="tenant_app_name"
+                        class="form-control @error('tenant_app_name') is-invalid @enderror"
+                        value="{{ old('tenant_app_name', $setting->tenant_app_name) }}"
+                        placeholder="e.g. Acme Inventory"
+                        maxlength="255"
+                    >
+                    <p class="form-hint mt-1">{{ __('super.general_settings.tenant_app_name_hint') }}</p>
+                    @error('tenant_app_name')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                {{-- Tenant Logo --}}
+                <div class="form-group mb-4">
+                    <label class="form-label">{{ __('super.general_settings.tenant_logo') }}</label>
+                    <p class="form-hint mb-2">{{ __('super.general_settings.tenant_logo_hint') }}</p>
+                    <div class="upload-area" id="tenantLogoUploadArea">
+                        <div class="upload-preview" id="tenantLogoPreview" style="{{ $setting->getTenantLogoUrl() ? '' : 'display:none;' }}">
+                            <img src="{{ $setting->getTenantLogoUrl() }}" alt="{{ __('super.general_settings.tenant_logo') }}" id="tenantLogoPreviewImg">
+                            <div class="upload-preview-actions">
+                                <label for="tenantLogoInput" class="btn btn-sm btn-outline" title="{{ __('super.general_settings.change') }}">
+                                    <i class="bi bi-pencil"></i> {{ __('super.general_settings.change') }}
+                                </label>
+                                @if($setting->tenant_logo_path)
+                                <button type="button" class="btn btn-sm btn-outline-danger" id="removeTenantLogoBtn" title="{{ __('super.general_settings.remove') }}">
+                                    <i class="bi bi-trash"></i> {{ __('super.general_settings.remove') }}
+                                </button>
+                                @endif
+                            </div>
+                        </div>
+                        <div class="upload-placeholder" id="tenantLogoPlaceholder" style="{{ $setting->getTenantLogoUrl() ? 'display:none;' : '' }}">
+                            <i class="bi bi-image upload-icon-lg"></i>
+                            <p class="mb-1 fw-600 fs-sm4">{{ __('super.general_settings.upload_tenant_logo') }}</p>
+                            <p class="text-muted mb-0 fs-xs3">{{ __('super.general_settings.logo_formats') }}</p>
+                        </div>
+                        <input type="file" name="tenant_logo" id="tenantLogoInput" accept="image/png,image/jpeg,image/svg+xml,image/webp" class="d-none">
+                    </div>
+                    @error('tenant_logo')
+                        <div class="text-danger mt-1 fs-sm2">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                {{-- Tenant Favicon --}}
+                <div class="form-group mb-4">
+                    <label class="form-label">{{ __('super.general_settings.tenant_favicon') }}</label>
+                    <p class="form-hint mb-2">{{ __('super.general_settings.tenant_favicon_hint') }}</p>
+                    <div class="upload-area upload-area-sm" id="tenantFaviconUploadArea">
+                        <div class="upload-preview upload-preview-sm" id="tenantFaviconPreview" style="{{ $setting->getTenantFaviconUrl() ? '' : 'display:none;' }}">
+                            <img src="{{ $setting->getTenantFaviconUrl() }}" alt="{{ __('super.general_settings.tenant_favicon') }}" id="tenantFaviconPreviewImg">
+                            <div class="upload-preview-actions">
+                                <label for="tenantFaviconInput" class="btn btn-sm btn-outline" title="{{ __('super.general_settings.change') }}">
+                                    <i class="bi bi-pencil"></i> {{ __('super.general_settings.change') }}
+                                </label>
+                                @if($setting->tenant_favicon_path)
+                                <button type="button" class="btn btn-sm btn-outline-danger" id="removeTenantFaviconBtn" title="{{ __('super.general_settings.remove') }}">
+                                    <i class="bi bi-trash"></i> {{ __('super.general_settings.remove') }}
+                                </button>
+                                @endif
+                            </div>
+                        </div>
+                        <div class="upload-placeholder" id="tenantFaviconPlaceholder" style="{{ $setting->getTenantFaviconUrl() ? 'display:none;' : '' }}">
+                            <i class="bi bi-app upload-icon-md"></i>
+                            <p class="mb-1 fw-600 fs-sm4">{{ __('super.general_settings.upload_tenant_favicon') }}</p>
+                            <p class="text-muted mb-0 fs-xs3">{{ __('super.general_settings.favicon_formats') }}</p>
+                        </div>
+                        <input type="file" name="tenant_favicon" id="tenantFaviconInput" accept="image/png,image/x-icon,image/jpeg,image/svg+xml" class="d-none">
+                    </div>
+                    @error('tenant_favicon')
+                        <div class="text-danger mt-1 fs-sm2">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <hr class="settings-divider">
+
+                {{-- Company info --}}
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label class="form-label">{{ __('super.general_settings.tenant_company_name') }}</label>
+                            <input
+                                type="text"
+                                name="tenant_company_name"
+                                class="form-control @error('tenant_company_name') is-invalid @enderror"
+                                value="{{ old('tenant_company_name', $setting->tenant_company_name) }}"
+                                placeholder="e.g. Acme Inc."
+                            >
+                            <p class="form-hint mt-1">{{ __('super.general_settings.tenant_company_name_hint') }}</p>
+                            @error('tenant_company_name')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label class="form-label">{{ __('super.general_settings.tenant_email') }}</label>
+                            <input
+                                type="email"
+                                name="tenant_email"
+                                class="form-control @error('tenant_email') is-invalid @enderror"
+                                value="{{ old('tenant_email', $setting->tenant_email) }}"
+                                placeholder="e.g. admin@company.com"
+                            >
+                            <p class="form-hint mt-1">{{ __('super.general_settings.tenant_email_hint') }}</p>
+                            @error('tenant_email')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label class="form-label">{{ __('super.general_settings.tenant_phone') }}</label>
+                            <input
+                                type="text"
+                                name="tenant_phone"
+                                class="form-control @error('tenant_phone') is-invalid @enderror"
+                                value="{{ old('tenant_phone', $setting->tenant_phone) }}"
+                                placeholder="e.g. +1 (555) 123-4567"
+                            >
+                            @error('tenant_phone')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label class="form-label">{{ __('super.general_settings.tenant_address') }}</label>
+                            <input
+                                type="text"
+                                name="tenant_address"
+                                class="form-control @error('tenant_address') is-invalid @enderror"
+                                value="{{ old('tenant_address', $setting->tenant_address) }}"
+                                placeholder="e.g. 123 Main Street, New York"
+                            >
+                            @error('tenant_address')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="settings-divider">
+
+                {{-- Currency & language --}}
+                <div class="row g-3 mb-4">
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label class="form-label">{{ __('super.general_settings.tenant_currency_code') }}</label>
+                            <input
+                                type="text"
+                                name="tenant_currency_code"
+                                class="form-control text-upper-currency @error('tenant_currency_code') is-invalid @enderror"
+                                value="{{ old('tenant_currency_code', $setting->tenant_currency_code) }}"
+                                placeholder="e.g. USD"
+                                maxlength="3"
+                            >
+                            <p class="form-hint mt-1">{{ __('super.general_settings.tenant_currency_code_hint') }}</p>
+                            @error('tenant_currency_code')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label class="form-label">{{ __('super.general_settings.tenant_currency_symbol') }}</label>
+                            <input
+                                type="text"
+                                name="tenant_currency_symbol"
+                                class="form-control @error('tenant_currency_symbol') is-invalid @enderror"
+                                value="{{ old('tenant_currency_symbol', $setting->tenant_currency_symbol) }}"
+                                placeholder="e.g. $, €, ₦"
+                                maxlength="5"
+                            >
+                            @error('tenant_currency_symbol')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label class="form-label">{{ __('super.general_settings.tenant_default_language') }}</label>
+                            <select
+                                name="tenant_default_language"
+                                class="form-select @error('tenant_default_language') is-invalid @enderror"
+                            >
+                                <option value="">—</option>
+                                @foreach($languages as $language)
+                                    <option
+                                        value="{{ $language->locale }}"
+                                        {{ old('tenant_default_language', $setting->tenant_default_language) === $language->locale ? 'selected' : '' }}
+                                    >
+                                        {{ $language->name }} ({{ strtoupper($language->locale) }})
+                                    </option>
+                                @endforeach
+                            </select>
+                            <p class="form-hint mt-1">{{ __('super.general_settings.tenant_default_language_hint') }}</p>
+                            @error('tenant_default_language')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="settings-divider">
+
+                {{-- Footer / suffix / developed by --}}
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label class="form-label">{{ __('super.general_settings.tenant_footer_text') }}</label>
+                            <input
+                                type="text"
+                                name="tenant_footer_text"
+                                class="form-control @error('tenant_footer_text') is-invalid @enderror"
+                                value="{{ old('tenant_footer_text', $setting->tenant_footer_text) }}"
+                                placeholder="e.g. Stocky - Ultimate Inventory With POS"
+                            >
+                            <p class="form-hint mt-1">{{ __('super.general_settings.tenant_footer_text_hint') }}</p>
+                            @error('tenant_footer_text')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label class="form-label">{{ __('super.general_settings.tenant_page_title_suffix') }}</label>
+                            <input
+                                type="text"
+                                name="tenant_page_title_suffix"
+                                class="form-control @error('tenant_page_title_suffix') is-invalid @enderror"
+                                value="{{ old('tenant_page_title_suffix', $setting->tenant_page_title_suffix) }}"
+                                placeholder="e.g. Ultimate Inventory With POS"
+                            >
+                            <p class="form-hint mt-1">{{ __('super.general_settings.tenant_page_title_suffix_hint') }}</p>
+                            @error('tenant_page_title_suffix')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label class="form-label">{{ __('super.general_settings.tenant_developed_by') }}</label>
+                            <input
+                                type="text"
+                                name="tenant_developed_by"
+                                class="form-control @error('tenant_developed_by') is-invalid @enderror"
+                                value="{{ old('tenant_developed_by', $setting->tenant_developed_by) }}"
+                                placeholder="e.g. Acme Inc."
+                            >
+                            <p class="form-hint mt-1">{{ __('super.general_settings.tenant_developed_by_hint') }}</p>
+                            @error('tenant_developed_by')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="settings-divider">
+
+                {{-- Reserved Subdomains --}}
+                <div class="form-group">
+                    <label class="form-label" for="reserved_subdomains">
+                        <i class="bi bi-shield-lock me-1"></i>{{ __('super.general_settings.reserved_subdomains') }}
+                    </label>
+                    <p class="form-hint mb-2">{{ __('super.general_settings.reserved_subdomains_hint') }}</p>
+                    @php
+                        $reservedValue = old(
+                            'reserved_subdomains',
+                            implode("\n", $setting->reserved_subdomains ?? [])
+                        );
+                    @endphp
+                    <textarea
+                        id="reserved_subdomains"
+                        name="reserved_subdomains"
+                        rows="5"
+                        class="form-control @error('reserved_subdomains') is-invalid @enderror"
+                        placeholder="admin&#10;server&#10;webmail&#10;mail"
+                        maxlength="5000"
+                    >{{ $reservedValue }}</textarea>
+                    <p class="form-hint mt-1">
+                        <i class="bi bi-info-circle me-1"></i>{{ __('super.general_settings.reserved_subdomains_system_note') }}
+                    </p>
+                    @error('reserved_subdomains')
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <hr class="settings-divider">
+
+                {{-- Demo Tenant Generator --}}
+                <div class="form-group">
+                    <label class="form-switch-label d-flex align-items-center gap-2">
+                        <input type="checkbox" name="demo_data_enabled" value="1" class="form-check-input"
+                               {{ old('demo_data_enabled', $setting->demo_data_enabled ?? false) ? 'checked' : '' }}>
+                        <span><i class="bi bi-box-seam me-1"></i>{{ __('super.general_settings.demo_data_enabled') }}</span>
+                    </label>
+                    <p class="form-hint mt-1">{{ __('super.general_settings.demo_data_enabled_hint') }}</p>
+                </div>
+            </section>
+
+            {{-- ── Panel: Subscription Reminders ──────────────────── --}}
+            <section class="settings-panel" id="panel-reminders" role="tabpanel" data-panel="reminders"
+                     data-title="{{ __('super.general_settings.tab_reminders') }}"
+                     data-desc="{{ __('super.general_settings.tab_reminders_desc') }}">
+
+                {{-- Master toggle: expiry reminders --}}
+                <div class="form-group mb-4">
+                    <label class="form-switch-label d-flex align-items-center gap-2">
+                        <input type="checkbox" name="subscription_reminders_enabled" value="1" class="form-check-input"
+                               {{ old('subscription_reminders_enabled', $setting->remindersEnabled()) ? 'checked' : '' }}>
+                        <span><i class="bi bi-bell me-1"></i>{{ __('super.general_settings.reminders_enabled') }}</span>
+                    </label>
+                    <p class="form-hint mt-1">{{ __('super.general_settings.reminders_enabled_hint') }}</p>
+                </div>
+
+                {{-- Expiry reminder offsets --}}
+                <div class="form-group mb-4">
+                    <label class="form-label" for="subscription_reminder_offsets">
+                        <i class="bi bi-calendar-event me-1"></i>{{ __('super.general_settings.reminder_offsets') }}
+                    </label>
+                    <p class="form-hint mb-2">{{ __('super.general_settings.reminder_offsets_hint') }}</p>
+                    <input type="text" id="subscription_reminder_offsets" name="subscription_reminder_offsets"
+                           class="form-control @error('subscription_reminder_offsets') is-invalid @enderror"
+                           value="{{ old('subscription_reminder_offsets', implode(', ', $setting->reminderOffsets())) }}"
+                           placeholder="7, 3, 1" maxlength="255">
+                    @error('subscription_reminder_offsets')
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                {{-- Delivery channels --}}
+                <div class="form-group mb-4">
+                    <label class="form-label">
+                        <i class="bi bi-broadcast me-1"></i>{{ __('super.general_settings.reminder_channels') }}
+                    </label>
+                    <p class="form-hint mb-2">{{ __('super.general_settings.reminder_channels_hint') }}</p>
+                    @php $activeChannels = old('subscription_reminder_channels', $setting->reminderChannels()); @endphp
+                    <div class="d-flex flex-wrap gap-3">
+                        <label class="form-switch-label d-flex align-items-center gap-2">
+                            <input type="checkbox" name="subscription_reminder_channels[]" value="email" class="form-check-input"
+                                   {{ in_array('email', $activeChannels) ? 'checked' : '' }}>
+                            <span><i class="bi bi-envelope me-1"></i>{{ __('super.general_settings.channel_email') }}</span>
+                        </label>
+                        <label class="form-switch-label d-flex align-items-center gap-2">
+                            <input type="checkbox" name="subscription_reminder_channels[]" value="sms" class="form-check-input"
+                                   {{ in_array('sms', $activeChannels) ? 'checked' : '' }}>
+                            <span><i class="bi bi-chat-dots me-1"></i>{{ __('super.general_settings.channel_sms') }}</span>
+                        </label>
+                        <label class="form-switch-label d-flex align-items-center gap-2">
+                            <input type="checkbox" name="subscription_reminder_channels[]" value="banner" class="form-check-input"
+                                   {{ in_array('banner', $activeChannels) ? 'checked' : '' }}>
+                            <span><i class="bi bi-window me-1"></i>{{ __('super.general_settings.channel_banner') }}</span>
+                        </label>
+                    </div>
+                </div>
+
+                {{-- In-app banner threshold --}}
+                <div class="form-group mb-4">
+                    <label class="form-label" for="subscription_banner_threshold_days">
+                        <i class="bi bi-window-dock me-1"></i>{{ __('super.general_settings.banner_threshold') }}
+                    </label>
+                    <p class="form-hint mb-2">{{ __('super.general_settings.banner_threshold_hint') }}</p>
+                    <input type="number" id="subscription_banner_threshold_days" name="subscription_banner_threshold_days"
+                           class="form-control w-auto @error('subscription_banner_threshold_days') is-invalid @enderror"
+                           value="{{ old('subscription_banner_threshold_days', $setting->bannerThresholdDays()) }}"
+                           min="1" max="90">
+                    @error('subscription_banner_threshold_days')
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                {{-- SMS configuration (only relevant when the SMS channel is on) --}}
+                <div class="form-group mb-4">
+                    <label class="form-label" for="sms_gateway">
+                        <i class="bi bi-broadcast-pin me-1"></i>{{ __('super.general_settings.sms_gateway') }}
+                    </label>
+                    <p class="form-hint mb-2">{{ __('super.general_settings.sms_gateway_hint') }}</p>
+                    <select id="sms_gateway" name="sms_gateway" class="form-control filter-select w-auto @error('sms_gateway') is-invalid @enderror">
+                        <option value="">{{ __('super.general_settings.sms_gateway_none') }}</option>
+                        @foreach(\App\Models\Central\GeneralSetting::SMS_GATEWAYS as $gw)
+                            <option value="{{ $gw }}" {{ old('sms_gateway', $setting->sms_gateway) === $gw ? 'selected' : '' }}>{{ ucfirst($gw) }}</option>
+                        @endforeach
+                    </select>
+                    @error('sms_gateway')
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="form-group mb-4">
+                    <label class="form-label" for="subscription_reminder_sms">
+                        <i class="bi bi-chat-text me-1"></i>{{ __('super.general_settings.reminder_sms') }}
+                    </label>
+                    <p class="form-hint mb-2">{{ __('super.general_settings.sms_placeholders_hint') }}</p>
+                    <textarea id="subscription_reminder_sms" name="subscription_reminder_sms" rows="3"
+                              class="form-control @error('subscription_reminder_sms') is-invalid @enderror"
+                              maxlength="480" placeholder="{{ \App\Models\Central\GeneralSetting::DEFAULT_REMINDER_SMS }}">{{ old('subscription_reminder_sms', $setting->subscription_reminder_sms) }}</textarea>
+                    @error('subscription_reminder_sms')
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="form-group mb-4">
+                    <label class="form-label" for="trial_reminder_sms">
+                        <i class="bi bi-chat-text me-1"></i>{{ __('super.general_settings.trial_sms') }}
+                    </label>
+                    <p class="form-hint mb-2">{{ __('super.general_settings.sms_placeholders_hint') }}</p>
+                    <textarea id="trial_reminder_sms" name="trial_reminder_sms" rows="3"
+                              class="form-control @error('trial_reminder_sms') is-invalid @enderror"
+                              maxlength="480" placeholder="{{ \App\Models\Central\GeneralSetting::DEFAULT_TRIAL_SMS }}">{{ old('trial_reminder_sms', $setting->trial_reminder_sms) }}</textarea>
+                    @error('trial_reminder_sms')
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <hr class="settings-divider">
+
+                {{-- Trial reminders --}}
+                <div class="form-group mb-4">
+                    <label class="form-switch-label d-flex align-items-center gap-2">
+                        <input type="checkbox" name="trial_reminders_enabled" value="1" class="form-check-input"
+                               {{ old('trial_reminders_enabled', $setting->trialRemindersEnabled()) ? 'checked' : '' }}>
+                        <span><i class="bi bi-hourglass-split me-1"></i>{{ __('super.general_settings.trial_reminders_enabled') }}</span>
+                    </label>
+                    <p class="form-hint mt-1">{{ __('super.general_settings.trial_reminders_enabled_hint') }}</p>
+                </div>
+
+                <div class="form-group mb-4">
+                    <label class="form-label" for="trial_reminder_offsets">
+                        <i class="bi bi-calendar-event me-1"></i>{{ __('super.general_settings.trial_reminder_offsets') }}
+                    </label>
+                    <p class="form-hint mb-2">{{ __('super.general_settings.trial_reminder_offsets_hint') }}</p>
+                    <input type="text" id="trial_reminder_offsets" name="trial_reminder_offsets"
+                           class="form-control @error('trial_reminder_offsets') is-invalid @enderror"
+                           value="{{ old('trial_reminder_offsets', implode(', ', $setting->trialReminderOffsets())) }}"
+                           placeholder="3, 1" maxlength="255">
+                    @error('trial_reminder_offsets')
+                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <p class="form-hint">
+                    <i class="bi bi-info-circle me-1"></i>{!! __('super.general_settings.reminder_log_note', ['url' => route('super.subscriptions.reminders')]) !!}
+                </p>
             </section>
 
             {{-- ── Panel: Landing ─────────────────────────────────── --}}
@@ -728,12 +1317,22 @@
     @csrf
     @method('DELETE')
 </form>
+<form method="POST" action="{{ route('super.settings.general.remove-tenant-logo') }}" id="removeTenantLogoForm" class="d-none">
+    @csrf
+    @method('DELETE')
+</form>
+<form method="POST" action="{{ route('super.settings.general.remove-tenant-favicon') }}" id="removeTenantFaviconForm" class="d-none">
+    @csrf
+    @method('DELETE')
+</form>
 
 @push('scripts')
 <script>
 window.GeneralSettingsData = {
     removeLogoConfirm:    @json(__('super.general_settings.remove_logo')),
     removeFaviconConfirm: @json(__('super.general_settings.remove_favicon')),
+    removeTenantLogoConfirm:    @json(__('super.general_settings.remove_tenant_logo')),
+    removeTenantFaviconConfirm: @json(__('super.general_settings.remove_tenant_favicon')),
     backupDeleteConfirm:  @json(__('super.general_settings.backup_delete_confirm')),
     backupDeleteTitle:    @json(__('super.general_settings.backup_delete_title')),
     backupYesDelete:      @json(__('super.general_settings.backup_yes_delete')),

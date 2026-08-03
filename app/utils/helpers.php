@@ -126,18 +126,45 @@ class helpers
     }
 
     /**
+     * Resolve the configured monetary precision.
+     *
+     * Driven by the "Enable 3 Decimal Pricing" setting: returns 3 when enabled,
+     * 2 otherwise. The setting is read once per request and cached statically so
+     * the many formatting call sites don't each hit the database.
+     *
+     * @return int 2 or 3
+     */
+    public static function price_decimals()
+    {
+        static $decimals = null;
+
+        if ($decimals === null) {
+            try {
+                $enabled = (bool) Setting::where('deleted_at', '=', null)
+                    ->value('enable_3_decimal_pricing');
+                $decimals = $enabled ? 3 : 2;
+            } catch (\Throwable $e) {
+                // Settings table/column may not exist yet (e.g. during migration) — fall back.
+                $decimals = 2;
+            }
+        }
+
+        return $decimals;
+    }
+
+    /**
      * Format price for display based on price_format setting
-     * 
+     *
      * @param float $number The number to format
-     * @param int $decimals Number of decimal places (default: 2)
+     * @param int|null $decimals Number of decimal places (default: the configured price precision, 2 or 3)
      * @param string|null $priceFormat The price format key ('comma_dot', 'dot_comma', 'space_comma', or null for default)
      * @return string Formatted price string
      */
-    public function formatPriceDisplay($number, $decimals = 2, $priceFormat = null)
+    public function formatPriceDisplay($number, $decimals = null, $priceFormat = null)
     {
         $number = (float) $number;
-        $decimals = (int) $decimals;
-        
+        $decimals = $decimals === null ? self::price_decimals() : (int) $decimals;
+
         // If no price format specified, use default number_format
         if (empty($priceFormat)) {
             return number_format($number, $decimals, '.', ',');

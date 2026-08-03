@@ -176,7 +176,7 @@
                   <div class="psx-form-check">
                     <input type="checkbox" v-model="user.record_view" class="psx-checkbox psx-form-check-input" id="record_view">
                     <label class="psx-form-check-label" for="record_view">
-                      <span class="font-weight-normal">{{$t('ShowAll')}} <i v-b-tooltip.hover.bottom title="Allow user to view all records, not just their own" class="text-info font-weight-bold i-Speach-BubbleAsking"></i></span>
+                      <span class="font-weight-normal">{{$t('ShowAll')}} <lucide-icon class="text-info font-weight-bold" name="help-circle" v-b-tooltip.hover.bottom title="Allow user to view all records, not just their own" /></span>
                     </label>
                   </div>
                   <small class="text-muted d-block mt-2">Allow user to view all records, not just their own</small>
@@ -194,7 +194,7 @@
                   <div class="psx-form-check mb-3">
                     <input type="checkbox" v-model="user.is_all_warehouses" class="psx-checkbox psx-form-check-input" id="is_all_warehouses">
                     <label class="psx-form-check-label" for="is_all_warehouses">
-                      <span class="font-weight-normal">{{$t('All_Warehouses')}} <i v-b-tooltip.hover.bottom title="If 'All Warehouses' Selected , User Can access all data for the selected Warehouses" class="text-info font-weight-bold i-Speach-BubbleAsking"></i></span>
+                      <span class="font-weight-normal">{{$t('All_Warehouses')}} <lucide-icon class="text-info font-weight-bold" name="help-circle" v-b-tooltip.hover.bottom title="If 'All Warehouses' Selected , User Can access all data for the selected Warehouses" /></span>
                     </label>
                   </div>
                   
@@ -213,7 +213,7 @@
             </b-col>
 
             <b-col md="12" class="mt-3">
-                <b-button variant="primary" type="submit" :disabled="SubmitProcessing"><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+                <b-button variant="primary" type="submit" :disabled="SubmitProcessing"><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
                 <b-button variant="secondary" class="ml-2" @click="$router.push({ name: 'Users' })">{{$t('Cancel')}}</b-button>
                   <div v-once class="typo__p" v-if="SubmitProcessing">
                     <div class="spinner sm spinner-primary mt-3"></div>

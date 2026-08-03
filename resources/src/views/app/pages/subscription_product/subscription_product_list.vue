@@ -48,7 +48,7 @@
             to="/app/subscription_product/store"
           >
             <span class="ul-btn__icon">
-              <i class="i-Add"></i>
+              <lucide-icon name="plus" />
             </span>
             <span class="ul-btn__text ml-1">{{$t('Add')}}</span>
           </router-link>
@@ -63,11 +63,11 @@
               v-b-tooltip.hover
               :to="'/app/subscription_product/detail/'+props.row.id"
             >
-              <i class="i-Eye text-25 text-primary"></i>
+              <lucide-icon class="text-25 text-primary" name="eye" />
             </router-link>
 
             <a title="Delete" v-b-tooltip.hover @click="Remove_subscription(props.row.id)">
-              <i class="i-Close-Window text-25 text-danger cursor-pointer"></i>
+              <lucide-icon class="text-25 text-danger cursor-pointer" name="x" />
             </a>
           </span>
 
@@ -172,8 +172,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];

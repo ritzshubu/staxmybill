@@ -15,12 +15,12 @@ class PaymentMethodController extends BaseController
     {
         $this->authorizeForUser($request->user('api'), 'view', PaymentMethod::class);
         // How many items do you want to display.
-        $perPage = $request->limit;
+        $perPage = $request->limit ?: 10;
         $pageStart = \Request::get('page', 1);
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
-        $order = $request->SortField;
-        $dir = $request->SortType;
+        $order = $request->SortField ?: 'id';
+        $dir = $request->SortType ?: 'desc';
         $helpers = new helpers;
 
         $methods = PaymentMethod::where('deleted_at', '=', null)

@@ -106,7 +106,7 @@ class SubscriptionLifecycleService
             try {
                 EmailNotificationService::paymentSuccess($tenant, [
                     '{{amount}}' => GeneralSetting::currencySymbol() . number_format((float) $payment->amount, 2),
-                ]);
+                ], $subscription);
             } catch (\Throwable $e) {
                 Log::warning("SubscriptionLifecycleService: paymentSuccess email failed for tenant {$tenant->id}: {$e->getMessage()}");
             }
@@ -137,7 +137,7 @@ class SubscriptionLifecycleService
             try {
                 EmailNotificationService::paymentFailed($tenant, [
                     '{{amount}}' => GeneralSetting::currencySymbol() . number_format((float) $payment->amount, 2),
-                ]);
+                ], $payment->subscription);
             } catch (\Throwable $e) {
                 Log::warning("SubscriptionLifecycleService: paymentFailed email failed for tenant {$tenant->id}: {$e->getMessage()}");
             }

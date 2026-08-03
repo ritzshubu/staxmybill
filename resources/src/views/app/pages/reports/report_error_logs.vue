@@ -23,13 +23,13 @@
       >
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-            <i class="i-Printer"></i> {{ $t("print") }}
+            <lucide-icon name="printer" /> {{ $t("print") }}
           </b-button>
         </div>
 
         <template slot="table-row" slot-scope="props">
           <div v-if="props.column.field === 'details'">
-            <pre class="error-log-details">{{ props.row.details }}</pre>
+            <pre style="max-height: 100px; overflow-y: auto; white-space: pre-wrap;">{{ props.row.details }}</pre>
           </div>
         </template>
       </vue-good-table>
@@ -126,7 +126,7 @@ export default {
             // Escape HTML and preserve whitespace
             cellContent = String(cellContent).replace(/</g, '&lt;').replace(/>/g, '&gt;');
           }
-          tableHtml += `<td class="text-left${col.field === 'details' ? ' report-html-export-td--details' : ''}">${cellContent}</td>`;
+          tableHtml += `<td class="text-left" style="${col.field === 'details' ? 'max-width: 400px; word-wrap: break-word; white-space: pre-wrap;' : ''}">${cellContent}</td>`;
         });
         tableHtml += `</tr>`;
       });

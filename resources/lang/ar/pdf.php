@@ -23,6 +23,7 @@ return [
     'order_tax' => 'ضريبة الطلب',
     'discount' => 'الخصم',
     'discount_from_points' => 'الخصم من النقاط',
+    'promotion' => 'العرض الترويجي',
     'shipping' => 'الشحن',
     'total_label' => 'الإجمالي',
     'paid_amount' => 'المبلغ المدفوع',
@@ -175,4 +176,5 @@ return [
     'total_quotations' => 'إجمالي عروض الأسعار',
     'balance_carried_forward' => 'الرصيد المنقول من الفترة السابقة',
     'sale' => 'بيع',
+    'additional_info' => 'معلومات إضافية',
 ];

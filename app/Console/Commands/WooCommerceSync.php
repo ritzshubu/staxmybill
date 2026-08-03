@@ -23,6 +23,11 @@ class WooCommerceSync extends Command
     private const WOO_PRODUCTS_QUEUE_PREFIX = 'woocommerce-sync-';
     private const WOO_STOCK_QUEUE_PREFIX = 'woocommerce-stock-';
 
+    // Fixed queue names (must match the jobs' re-dispatch queues so this command's
+    // inline worker drains the next batches instead of watching an empty per-sync queue).
+    private const WOO_PRODUCTS_QUEUE = 'woocommerce-sync';
+    private const WOO_STOCK_QUEUE = 'woocommerce-stock';
+
     private const MAX_WAIT_SECONDS = 7200; // 2 hours max per phase
 
     private function progressCache()
@@ -51,6 +56,9 @@ class WooCommerceSync extends Command
 
             return 0;
         }
+
+        // Fresh sync run: drop any cached remote index so the first batch rebuilds it.
+        \App\Services\WooCommerce\SyncService::forgetRemoteIndexCache($settings);
 
         $scope = strtolower((string) $this->option('scope'));
         $onlyUnsynced = (bool) $this->option('only-unsynced');
@@ -134,7 +142,7 @@ class WooCommerceSync extends Command
 
         $this->addActiveProductsSyncToken($token);
 
-        $queue = self::WOO_PRODUCTS_QUEUE_PREFIX.(int) $syncJob->id;
+        $queue = self::WOO_PRODUCTS_QUEUE;
         WooCommerceProductsSyncJob::dispatch($token, $onlyUnsynced, (int) $syncJob->id)
             ->onConnection('database')
             ->onQueue($queue);
@@ -151,7 +159,7 @@ class WooCommerceSync extends Command
     {
         $total = (int) Product::whereNull('deleted_at')->whereNotNull('woocommerce_id')->count();
         $token = 'woo_stock_sync_'.uniqid();
-        $queue = self::WOO_STOCK_QUEUE_PREFIX.$token;
+        $queue = self::WOO_STOCK_QUEUE;
 
         $this->progressCache()->put($token, [
             'total_products' => $total,

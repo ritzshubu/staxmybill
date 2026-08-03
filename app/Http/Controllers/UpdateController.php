@@ -60,6 +60,18 @@ class UpdateController extends Controller
             $output = trim(Artisan::output());
             Log::info('Platform update: central migrated.', ['output' => $output]);
 
+            Artisan::call('db:seed', [
+                '--class' => 'Database\\Seeders\\Central\\CentralLanguagesSeeder',
+                '--force' => true,
+            ]);
+            Log::info('Platform update: central languages seeded.');
+
+            Artisan::call('db:seed', [
+                '--class' => 'Database\\Seeders\\Central\\PlanLimitsSyncSeeder',
+                '--force' => true,
+            ]);
+            Log::info('Platform update: plan limits synced.');
+
             return response()->json([
                 'ok'     => true,
                 'output' => $output ?: 'Nothing to migrate.',
@@ -106,6 +118,71 @@ class UpdateController extends Controller
                 ]);
                 $output = trim(Artisan::output());
 
+                $permissions = [
+                    1  => 'webhooks_view',
+                    2  => 'webhooks_add',
+                    3  => 'webhooks_edit',
+                    4  => 'webhooks_delete',
+                    5  => 'sales_3d_dashboard',
+                    6  => 'batch_view',
+                    7  => 'batch_manage',
+                    8  => 'batch_writeoff',
+                    9  => 'batch_force_override',
+                    10 => 'expiry_report',
+                    11 => 'Batch_Register_Report',
+
+                    // Recruit module
+                    12 => 'recruit_job',
+                    13 => 'recruit_category',
+                    14 => 'recruit_candidate',
+                    15 => 'recruit_application',
+                    16 => 'recruit_interview',
+
+                    // Meeting module
+                    17 => 'meeting',
+                    18 => 'meeting_attendance',
+                    19 => 'meeting_report',
+
+                    // Marketing module
+                    20 => 'marketing_dashboard',
+                    21 => 'marketing_campaigns',
+                    22 => 'marketing_segments',
+                    23 => 'marketing_templates',
+                    24 => 'marketing_reports',
+                    25 => 'marketing_settings',
+
+                    // Real Estate module
+                    26 => 'realestate_properties',
+                    27 => 'realestate_categories',
+                    28 => 'realestate_inquiries',
+
+                    // Serial / IMEI tracking module
+                    29 => 'serial_numbers',
+                    30 => 'serial_numbers_report',
+
+                    // Kitchen display module
+                    31 => 'kitchen_display_view',
+                    32 => 'kitchen_display_manage',
+                    33 => 'support',
+
+                    // ZATCA e-invoicing (Fatoora)
+                    34 => 'zatca_settings',
+
+                    // Promotions & discounts module
+                    35 => 'promotion',
+                    36 => 'whatsapp_settings',
+                    37 => 'whatsapp_templates',
+                    38 => 'whatsapp_logs',
+
+                    // Shopify integration module
+                    39 => 'shopify_settings',
+
+                ];
+
+                foreach ($permissions as $permission_slug) {
+                    Permission::firstOrCreate(['name' => $permission_slug]);
+                }
+
                 $ownerRole = Role::find(1);
                 if ($ownerRole) {
                     $ownerRole->permissions()->sync(
@@ -149,6 +226,12 @@ class UpdateController extends Controller
             Artisan::call('config:clear');
             Artisan::call('view:clear');
             Artisan::call('route:clear');
+            // Application cache is shared by central + all tenants (tenant
+            // entries are key-prefixed onto the same store, see
+            // PrefixCacheTenancyBootstrapper), so one flush here clears
+            // tenant-side caches on every driver — not just the file driver
+            // handled by clearTenantCache() during runTenant().
+            Artisan::call('cache:clear');
         } catch (\Throwable $e) {
             Log::warning('Platform update: cache clear failed.', ['error' => $e->getMessage()]);
         }

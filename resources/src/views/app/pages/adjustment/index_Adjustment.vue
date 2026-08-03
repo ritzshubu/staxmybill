@@ -28,11 +28,11 @@
       
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button variant="outline-info m-1" size="sm" v-b-toggle.sidebar-right>
-            <i class="i-Filter-2"></i>
+            <lucide-icon name="filter" />
             {{ $t("Filter") }}
           </b-button>
           <b-button @click="Adjustment_PDF()" size="sm" variant="outline-success m-1">
-            <i class="i-File-Copy"></i> PDF
+            <lucide-icon name="copy" /> PDF
           </b-button>
           <vue-excel-xlsx
               class="btn btn-sm btn-outline-danger ripple m-1"
@@ -42,7 +42,7 @@
               :file-type="'xlsx'"
               :sheet-name="'Adjustments'"
               >
-              <i class="i-File-Excel"></i> EXCEL
+              <lucide-icon name="file-spreadsheet" /> EXCEL
           </vue-excel-xlsx>
           <router-link
             class="btn-sm btn btn-primary btn-icon m-1"
@@ -50,7 +50,7 @@
             to="/app/adjustments/store"
           >
             <span class="ul-btn__icon">
-              <i class="i-Add"></i>
+              <lucide-icon name="plus" />
             </span>
             <span class="ul-btn__text ml-1">{{$t('Add')}}</span>
           </router-link>
@@ -61,19 +61,23 @@
 
 
             <a title="PDF" v-b-tooltip.hover @click="download_adjustment_pdf(props.row , props.row.id)">
-              <i class="i-File-TXT text-25 text-primary cursor-pointer"></i>
+              <lucide-icon class="text-25 text-primary cursor-pointer" name="file-text" />
             </a>
 
-            <a v-b-tooltip.hover title="View" class="cursor-pointer" @click="showDetails(props.row.id)">
-              <i class="i-Eye text-25 text-info"></i>
-            </a>
+            <router-link
+              v-b-tooltip.hover
+              title="View"
+              :to="{ name: 'detail_adjustment', params: { id: props.row.id } }"
+            >
+              <lucide-icon class="text-25 text-info" name="eye" />
+            </router-link>
             <router-link
               v-if="currentUserPermissions && currentUserPermissions.includes('adjustment_edit')"
               v-b-tooltip.hover
               title="Edit"
               :to="'/app/adjustments/edit/'+props.row.id"
             >
-              <i class="i-Edit text-25 text-success"></i>
+              <lucide-icon class="text-25 text-success" name="pencil" />
             </router-link>
             <a
               v-b-tooltip.hover
@@ -82,7 +86,7 @@
               v-if="currentUserPermissions && currentUserPermissions.includes('adjustment_delete')"
               @click="Remove_Adjustment(props.row.id)"
             >
-              <i class="i-Close-Window text-25 text-danger"></i>
+              <lucide-icon class="text-25 text-danger" name="x" />
             </a>
           </span>
         </template>
@@ -126,13 +130,13 @@
               size="sm"
               block
             >
-              <i class="i-Filter-2"></i>
+              <lucide-icon name="filter" />
               {{ $t("Filter") }}
             </b-button>
           </b-col>
           <b-col md="6" sm="12">
             <b-button @click="Reset_Filter()" variant="danger m-1" size="sm" block>
-              <i class="i-Power-2"></i>
+              <lucide-icon name="power" />
               {{ $t("Reset") }}
             </b-button>
           </b-col>
@@ -140,61 +144,6 @@
       </div>
     </b-sidebar>
 
-    <!-- Show details -->
-    <b-modal ok-only size="lg" id="showDetails" :title="$t('AdjustmentDetail')">
-      <b-row>
-        <b-col lg="5" md="12" sm="12" class="mt-3">
-          <table class="table table-hover table-bordered table-sm">
-            <tbody>
-              <!-- date -->
-              <tr>
-                <td>{{$t('date')}}</td>
-                <th>{{adjustment.date}}</th>
-              </tr>
-              <!-- Reference -->
-              <tr>
-                <td>{{$t('Reference')}}</td>
-                <th>{{adjustment.Ref}}</th>
-              </tr>
-              <tr>
-                <!-- warehouse -->
-                <td>{{$t('warehouse')}}</td>
-                <th>{{adjustment.warehouse}}</th>
-              </tr>
-            </tbody>
-          </table>
-        </b-col>
-        <b-col lg="7" md="12" sm="12" class="mt-3">
-          <div class="table-responsive">
-            <table class="table table-hover table-bordered table-sm">
-              <thead>
-                <tr>
-                  <th scope="col">{{$t('ProductName')}}</th>
-                  <th scope="col">{{$t('CodeProduct')}}</th>
-                  <th scope="col">{{$t('Quantity')}}</th>
-                  <th scope="col">{{$t('type')}}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="detail in details">
-                  <td>{{detail.name}}</td>
-                  <td>{{detail.code}}</td>
-                  <td>{{formatNumber(detail.quantity ,2)}} {{detail.unit}}</td>
-                  <td v-if="detail.type == 'add'">{{$t('Addition')}}</td>
-                  <td v-else-if="detail.type == 'sub'">{{$t('Subtraction')}}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </b-col>
-      </b-row>
-       <hr v-show="adjustment.note">
-          <b-row class="mt-4">
-           <b-col md="12">
-             <p>{{adjustment.note}}</p>
-           </b-col>
-        </b-row>
-    </b-modal>
   </div>
 </template>
 
@@ -226,9 +175,7 @@ export default {
       Filter_Ref: "",
       Filter_warehouse: "",
       warehouses: [],
-      adjustments: [],
-      details: [],
-      adjustment: {}
+      adjustments: []
     };
   },
 
@@ -264,8 +211,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];
@@ -370,23 +317,6 @@ export default {
 
       pdf.save("Adjustment_List.pdf");
 
-    },
-
-    //---------------Get Details Adjustement ----------------------\\
-    showDetails(id) {
-      // Start the progress bar.
-      NProgress.start();
-      NProgress.set(0.1);
-      axios
-        .get("adjustments/detail/" + id)
-        .then(response => {
-          this.adjustment = response.data.adjustment;
-          this.details = response.data.details;
-          Fire.$emit("Get_Details_Adjust");
-        })
-        .catch(response => {
-          Fire.$emit("Get_Details_Adjust");
-        });
     },
 
     //------------------------------Formetted Numbers -------------------------\\
@@ -552,12 +482,6 @@ export default {
   //----------------------------- Created function-------------------
   created: function() {
     this.Get_Adjustments(1);
-
-    Fire.$on("Get_Details_Adjust", () => {
-      // Complete the animation of theprogress bar.
-      setTimeout(() => NProgress.done(), 500);
-      this.$bvModal.show("showDetails");
-    });
 
     Fire.$on("Delete_Adjustment", () => {
       setTimeout(() => {

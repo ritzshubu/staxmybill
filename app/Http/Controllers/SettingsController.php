@@ -119,6 +119,22 @@ class SettingsController extends Controller
             $invoice_format = $setting->invoice_format;
         }
 
+        // Normalize A4 invoice logo dimensions: clamp to a sensible pixel range.
+        // Defaults match the historical CSS values used in the A4 invoice header.
+        $invoice_logo_width = (int) ($request['invoice_logo_width'] ?? $setting->invoice_logo_width ?? 180);
+        if ($invoice_logo_width < 20) {
+            $invoice_logo_width = 20;
+        } elseif ($invoice_logo_width > 600) {
+            $invoice_logo_width = 600;
+        }
+
+        $invoice_logo_height = (int) ($request['invoice_logo_height'] ?? $setting->invoice_logo_height ?? 60);
+        if ($invoice_logo_height < 20) {
+            $invoice_logo_height = 20;
+        } elseif ($invoice_logo_height > 400) {
+            $invoice_logo_height = 400;
+        }
+
         Setting::whereId($id)->update([
             'currency_id' => $currency,
             'client_id' => $client,
@@ -137,6 +153,8 @@ class SettingsController extends Controller
             'developed_by' => $request['developed_by'],
             'is_invoice_footer' => $is_invoice_footer,
             'invoice_format' => $invoice_format,
+            'invoice_logo_width' => $invoice_logo_width,
+            'invoice_logo_height' => $invoice_logo_height,
             'quotation_with_stock' => $quotation_with_stock,
             'show_language' => $show_language,
             'dark_mode' => $dark_mode,
@@ -152,6 +170,10 @@ class SettingsController extends Controller
             'dashboard_font_size' => $request['dashboard_font_size'] ?? null,
             'dashboard_font_family' => $request['dashboard_font_family'] ?? null,
             'date_format' => $request['date_format'] ?? 'YYYY-MM-DD',
+            // Per-tenant timezone, stored in the tenant DB (never in .env)
+            'timezone' => ($request['timezone'] !== null && in_array($request['timezone'], timezone_identifiers_list(), true))
+                ? $request['timezone']
+                : ($setting->timezone ?? 'UTC'),
             'sale_prefix' => $request['sale_prefix'] ?? null,
             'purchase_prefix' => $request['purchase_prefix'] ?? null,
             'quotation_prefix' => $request['quotation_prefix'] ?? null,
@@ -161,6 +183,38 @@ class SettingsController extends Controller
             'purchase_return_prefix' => $request['purchase_return_prefix'] ?? null,
             // Optional price format for frontend display (POS, etc.)
             'price_format' => $request['price_format'] ?? $setting->price_format,
+            // Monetary precision toggle: 3 decimals when enabled, 2 otherwise
+            'enable_3_decimal_pricing' => $request->has('enable_3_decimal_pricing')
+                ? (($request['enable_3_decimal_pricing'] == '1' || $request['enable_3_decimal_pricing'] == 'true' || $request['enable_3_decimal_pricing'] === 1 || $request['enable_3_decimal_pricing'] === true) ? 1 : 0)
+                : (int) ($setting->enable_3_decimal_pricing ?? 0),
+            // Show/hide the Barcode (GTIN / UPC / EAN / ISBN) field on the product create form (default off)
+            'show_product_gtin' => $request->has('show_product_gtin')
+                ? (($request['show_product_gtin'] == '1' || $request['show_product_gtin'] == 'true' || $request['show_product_gtin'] === 1 || $request['show_product_gtin'] === true) ? 1 : 0)
+                : (int) ($setting->show_product_gtin ?? 0),
+            // Master switch for the Serial / IMEI tracking module (default off)
+            'show_serial_tracking' => $request->has('show_serial_tracking')
+                ? (($request['show_serial_tracking'] == '1' || $request['show_serial_tracking'] == 'true' || $request['show_serial_tracking'] === 1 || $request['show_serial_tracking'] === true) ? 1 : 0)
+                : (int) ($setting->show_serial_tracking ?? 0),
+            // Master switch for the Multi-Pack Selling module (default off)
+            'enable_multi_pack_selling' => $request->has('enable_multi_pack_selling')
+                ? (($request['enable_multi_pack_selling'] == '1' || $request['enable_multi_pack_selling'] == 'true' || $request['enable_multi_pack_selling'] === 1 || $request['enable_multi_pack_selling'] === true) ? 1 : 0)
+                : (int) ($setting->enable_multi_pack_selling ?? 0),
+            // Kitchen display toggle (when true, POS can route orders to the Kitchen Display page)
+            'enable_kitchen_display' => $request->has('enable_kitchen_display')
+                ? (($request['enable_kitchen_display'] == '1' || $request['enable_kitchen_display'] == 'true' || $request['enable_kitchen_display'] === 1 || $request['enable_kitchen_display'] === true) ? 1 : 0)
+                : (int) ($setting->enable_kitchen_display ?? 0),
+            // Accounting: automatic vs manual journal entry generation
+            'accounting_auto_generate_journals' => $request->has('accounting_auto_generate_journals')
+                ? (($request['accounting_auto_generate_journals'] == '1' || $request['accounting_auto_generate_journals'] == 'true' || $request['accounting_auto_generate_journals'] === 1 || $request['accounting_auto_generate_journals'] === true) ? 1 : 0)
+                : (int) ($setting->accounting_auto_generate_journals ?? 0),
+            // Purchase form: extra charges section toggle (default off)
+            'purchase_extra_charges_enabled' => $request->has('purchase_extra_charges_enabled')
+                ? (($request['purchase_extra_charges_enabled'] == '1' || $request['purchase_extra_charges_enabled'] == 'true' || $request['purchase_extra_charges_enabled'] === 1 || $request['purchase_extra_charges_enabled'] === true) ? 1 : 0)
+                : (int) ($setting->purchase_extra_charges_enabled ?? 0),
+            // Purchase form: additional custom fields section toggle (default off)
+            'purchase_custom_fields_enabled' => $request->has('purchase_custom_fields_enabled')
+                ? (($request['purchase_custom_fields_enabled'] == '1' || $request['purchase_custom_fields_enabled'] == 'true' || $request['purchase_custom_fields_enabled'] === 1 || $request['purchase_custom_fields_enabled'] === true) ? 1 : 0)
+                : (int) ($setting->purchase_custom_fields_enabled ?? 0),
             // Cloud backup settings
             'backup_cloud_enabled' => ($request['backup_cloud_enabled'] == '1' || $request['backup_cloud_enabled'] == 'true' || $request['backup_cloud_enabled'] === 1 || $request['backup_cloud_enabled'] === true) ? 1 : 0,
             'backup_keep_local' => ($request['backup_keep_local'] == '1' || $request['backup_keep_local'] == 'true' || $request['backup_keep_local'] === 1 || $request['backup_keep_local'] === true) ? 1 : 0,
@@ -182,7 +236,11 @@ class SettingsController extends Controller
             // Dropbox settings
             'backup_dropbox_path' => $request['backup_dropbox_path'] ?? null,
             'backup_dropbox_access_token' => $request->has('backup_dropbox_access_token') && $request['backup_dropbox_access_token'] !== '' ? $request['backup_dropbox_access_token'] : $setting->backup_dropbox_access_token,
-        ]);
+            // POS offline sync toggle (when false, POS requires online and disables offline queueing)
+            'offline_sync_enabled' => $request->has('offline_sync_enabled')
+                ? (($request['offline_sync_enabled'] == '1' || $request['offline_sync_enabled'] == 'true' || $request['offline_sync_enabled'] === 1 || $request['offline_sync_enabled'] === true) ? 1 : 0)
+                : (int) ($setting->offline_sync_enabled ?? 1),
+        ] + $this->pharmacySettingsPayload($request, $setting));
 
         if (! empty($currency)) {
             $currencyModel = \App\Models\Currency::find($currency);
@@ -212,25 +270,12 @@ class SettingsController extends Controller
             }
         }
 
-        // Prepare environment values
-        $envValues = [
-            'APP_TIMEZONE' => $request['timezone'] !== null ? '"'.$request['timezone'].'"' : '"UTC"',
-        ];
-
-        // Handle Debug Mode
-        if ($request->has('debug_mode')) {
-            $debug_mode = ($request['debug_mode'] == '1' || $request['debug_mode'] == 'true' || $request['debug_mode'] === 1 || $request['debug_mode'] === true) ? 'true' : 'false';
-            $envValues['APP_DEBUG'] = $debug_mode;
-        }
-
-        $this->setEnvironmentValue($envValues);
-
-        Artisan::call('config:clear');
-
-        // If APP_DEBUG was changed, also clear route and view cache for immediate effect
-        if ($request->has('debug_mode')) {
-            Artisan::call('route:clear');
-            Artisan::call('view:clear');
+        // Apply the new timezone to the current process right away; subsequent
+        // requests pick it up via the ApplyTenantTimezone tenancy listener.
+        $setting->refresh();
+        if ($setting->timezone && in_array($setting->timezone, timezone_identifiers_list(), true)) {
+            config(['app.timezone' => $setting->timezone]);
+            date_default_timezone_set($setting->timezone);
         }
 
         return response()->json(['success' => true]);
@@ -317,9 +362,12 @@ class SettingsController extends Controller
     {
         $this->authorizeForUser($request->user('api'), 'pos_settings', Setting::class);
 
-        // We always require a note, both pages send it.
+        // Partial updates are supported: each field is applied only when
+        // present (see $request->has() checks below). Don't hard-require
+        // note_customer so callers that update a single field (e.g. the
+        // Defaults tab saving only products_per_page) aren't rejected.
         $request->validate([
-            'note_customer' => 'required',
+            'note_customer' => 'sometimes|nullable|string',
         ]);
 
         $posSettings = PosSetting::findOrFail($id);
@@ -392,6 +440,10 @@ class SettingsController extends Controller
             $data['show_discount'] = $request['show_discount'];
         }
 
+        if ($request->has('show_product_discount')) {
+            $data['show_product_discount'] = ($request['show_product_discount'] == '1' || $request['show_product_discount'] == 'true' || $request['show_product_discount'] === true) ? 1 : 0;
+        }
+
         if ($request->has('show_tax')) {
             $data['show_tax'] = ($request['show_tax'] == '1' || $request['show_tax'] == 'true' || $request['show_tax'] === true) ? 1 : 0;
         }
@@ -447,6 +499,23 @@ class SettingsController extends Controller
             $data['cash_drawer_printer_name'] = $request->input('cash_drawer_printer_name') ?: null;
         }
 
+        // Direct Network Printing: purely additive settings used by future
+        // raw-socket (RAW/9100) printing. Existing driver-based printing paths
+        // continue to work unchanged when this toggle is OFF.
+        if ($request->has('direct_network_printing')) {
+            $data['direct_network_printing'] = ($request['direct_network_printing'] == '1' || $request['direct_network_printing'] == 'true' || $request['direct_network_printing'] === true) ? 1 : 0;
+        }
+
+        if ($request->has('network_printer_ip')) {
+            $ip = trim((string) $request->input('network_printer_ip'));
+            $data['network_printer_ip'] = $ip === '' ? null : $ip;
+        }
+
+        if ($request->has('network_printer_port')) {
+            $port = (int) $request->input('network_printer_port');
+            $data['network_printer_port'] = ($port >= 1 && $port <= 65535) ? $port : null;
+        }
+
         if ($request->has('is_printable')) {
             $data['is_printable'] = ($request['is_printable'] == '1' || $request['is_printable'] == 'true' || $request['is_printable'] === true) ? 1 : 0;
         }
@@ -488,14 +557,20 @@ class SettingsController extends Controller
             $data['show_brands'] = ($request['show_brands'] == '1' || $request['show_brands'] == 'true' || $request['show_brands'] === true) ? 1 : 0;
         }
 
+        // Allow Overselling: when ON, POS bypasses stock checks and lets stock go negative.
+        // Default OFF preserves existing strict stock-check behavior for upgraded installs.
+        if ($request->has('allow_overselling')) {
+            $data['allow_overselling'] = ($request['allow_overselling'] == '1' || $request['allow_overselling'] == 'true' || $request['allow_overselling'] === true) ? 1 : 0;
+        }
+
         if ($request->has('products_per_page')) {
             $data['products_per_page'] = $request['products_per_page'];
         }
 
-        // Receipt layout (1, 2, 3) – only if sent (POS Receipt page)
+        // Receipt layout (1, 2, 3, 4) – only if sent (POS Receipt page)
         if ($request->has('receipt_layout')) {
             $candidate = (int) $request['receipt_layout'];
-            $data['receipt_layout'] = in_array($candidate, [1, 2, 3], true) ? $candidate : 1;
+            $data['receipt_layout'] = in_array($candidate, [1, 2, 3, 4], true) ? $candidate : 1;
         }
 
         if (! empty($data)) {
@@ -577,6 +652,9 @@ class SettingsController extends Controller
             $item['invoice_format'] = in_array($settings->invoice_format, ['thermal', 'a4'], true)
                 ? $settings->invoice_format
                 : 'thermal';
+            // A4 invoice logo dimensions (pixels). Defaults match historical CSS.
+            $item['invoice_logo_width'] = (int) ($settings->invoice_logo_width ?: 180);
+            $item['invoice_logo_height'] = (int) ($settings->invoice_logo_height ?: 60);
             $item['quotation_with_stock'] = $settings->quotation_with_stock;
             $item['show_language'] = $settings->show_language;
             $item['dark_mode'] = (bool) ($settings->dark_mode ?? false);
@@ -599,13 +677,27 @@ class SettingsController extends Controller
             $item['company_name_ar'] = $settings->company_name_ar;
             $item['vat_number'] = $settings->vat_number;
             $item['zatca_enabled'] = (bool) $settings->zatca_enabled;
-            // Timezone from .env file - read directly from file to avoid cache issues
-            $item['timezone'] = $this->getEnvValue('APP_TIMEZONE', 'UTC');
-            // Debug Mode from .env file - read directly from file to avoid cache issues
-            $item['debug_mode'] = $this->getEnvValue('APP_DEBUG', 'false') === 'true';
+            // Per-tenant timezone from the tenant DB
+            $item['timezone'] = $settings->timezone ?? 'UTC';
+            // POS offline sync toggle (default true)
+            $item['offline_sync_enabled'] = (bool) ($settings->offline_sync_enabled ?? true);
             $item['date_format'] = $settings->date_format ?? 'YYYY-MM-DD';
             // Optional price format for frontend display (used by POS)
             $item['price_format'] = $settings->price_format;
+            // Monetary precision toggle (3-decimal pricing)
+            $item['enable_3_decimal_pricing'] = (bool) ($settings->enable_3_decimal_pricing ?? false);
+            // Show product GTIN/barcode field on the product create form (default false)
+            $item['show_product_gtin'] = (bool) ($settings->show_product_gtin ?? false);
+            $item['show_serial_tracking'] = (bool) ($settings->show_serial_tracking ?? false);
+            // Multi-pack selling toggle (default false)
+            $item['enable_multi_pack_selling'] = (bool) ($settings->enable_multi_pack_selling ?? false);
+            // Kitchen display toggle (default false)
+            $item['enable_kitchen_display'] = (bool) ($settings->enable_kitchen_display ?? false);
+            // Accounting automatic journal generation toggle (default false = manual)
+            $item['accounting_auto_generate_journals'] = (bool) ($settings->accounting_auto_generate_journals ?? false);
+            // Purchase form section toggles (default off)
+            $item['purchase_extra_charges_enabled'] = (bool) ($settings->purchase_extra_charges_enabled ?? false);
+            $item['purchase_custom_fields_enabled'] = (bool) ($settings->purchase_custom_fields_enabled ?? false);
             // Cloud backup settings
             $item['backup_cloud_enabled'] = (bool) ($settings->backup_cloud_enabled ?? false);
             $item['backup_keep_local'] = (bool) ($settings->backup_keep_local ?? true);
@@ -644,14 +736,24 @@ class SettingsController extends Controller
                 $item['backup_dropbox_has_access_token'] = !empty($settings->backup_dropbox_access_token);
             }
 
+            // Pharmacy mode (batch & expiry tracking) — opt-in, only present once migration has run
+            $item['pharmacy_mode_supported'] = \Schema::hasColumn('settings', 'pharmacy_mode');
+            $item['pharmacy_mode'] = (bool) ($settings->pharmacy_mode ?? false);
+            $item['expiry_warning_days'] = (int) ($settings->expiry_warning_days ?? 90);
+            $item['block_expired_sale'] = (bool) ($settings->block_expired_sale ?? false);
+            $item['print_expiry_on_receipt'] = (bool) ($settings->print_expiry_on_receipt ?? false);
+
             $zones_array = [];
             $timestamp = time();
+            $current_timezone = date_default_timezone_get();
             foreach (timezone_identifiers_list() as $key => $zone) {
                 date_default_timezone_set($zone);
                 $zones_array[$key]['zone'] = $zone;
                 $zones_array[$key]['diff_from_GMT'] = 'UTC/GMT '.date('P', $timestamp);
                 $zones_array[$key]['label'] = $zones_array[$key]['diff_from_GMT'].' - '.$zones_array[$key]['zone'];
             }
+            // The loop above mutates the process timezone — restore the tenant's
+            date_default_timezone_set($current_timezone);
 
             $Currencies = Currency::where('deleted_at', null)->get(['id', 'name']);
             $clients = client::where('deleted_at', '=', null)->get(['id', 'name']);
@@ -774,6 +876,9 @@ class SettingsController extends Controller
             $item['invoice_format'] = in_array($settings->invoice_format, ['thermal', 'a4'], true)
                 ? $settings->invoice_format
                 : 'thermal';
+            // A4 invoice logo dimensions (pixels). Defaults match historical CSS.
+            $item['invoice_logo_width'] = (int) ($settings->invoice_logo_width ?: 180);
+            $item['invoice_logo_height'] = (int) ($settings->invoice_logo_height ?: 60);
             $item['quotation_with_stock'] = $settings->quotation_with_stock;
             $item['show_language'] = $settings->show_language;
             $item['dark_mode'] = (bool) ($settings->dark_mode ?? false);
@@ -796,13 +901,27 @@ class SettingsController extends Controller
             $item['company_name_ar'] = $settings->company_name_ar;
             $item['vat_number'] = $settings->vat_number;
             $item['zatca_enabled'] = (bool) $settings->zatca_enabled;
-            // Timezone from .env file - read directly from file to avoid cache issues
-            $item['timezone'] = $this->getEnvValue('APP_TIMEZONE', 'UTC');
-            // Debug Mode from .env file - read directly from file to avoid cache issues
-            $item['debug_mode'] = $this->getEnvValue('APP_DEBUG', 'false') === 'true';
+            // Per-tenant timezone from the tenant DB
+            $item['timezone'] = $settings->timezone ?? 'UTC';
+            // POS offline sync toggle (default true)
+            $item['offline_sync_enabled'] = (bool) ($settings->offline_sync_enabled ?? true);
             $item['date_format'] = $settings->date_format ?? 'YYYY-MM-DD';
             // Optional price format for frontend display (used by POS)
             $item['price_format'] = $settings->price_format;
+            // Monetary precision toggle (3-decimal pricing)
+            $item['enable_3_decimal_pricing'] = (bool) ($settings->enable_3_decimal_pricing ?? false);
+            // Show product GTIN/barcode field on the product create form (default false)
+            $item['show_product_gtin'] = (bool) ($settings->show_product_gtin ?? false);
+            $item['show_serial_tracking'] = (bool) ($settings->show_serial_tracking ?? false);
+            // Multi-pack selling toggle (default false)
+            $item['enable_multi_pack_selling'] = (bool) ($settings->enable_multi_pack_selling ?? false);
+            // Kitchen display toggle (default false)
+            $item['enable_kitchen_display'] = (bool) ($settings->enable_kitchen_display ?? false);
+            // Accounting automatic journal generation toggle (default false = manual)
+            $item['accounting_auto_generate_journals'] = (bool) ($settings->accounting_auto_generate_journals ?? false);
+            // Purchase form section toggles (default off)
+            $item['purchase_extra_charges_enabled'] = (bool) ($settings->purchase_extra_charges_enabled ?? false);
+            $item['purchase_custom_fields_enabled'] = (bool) ($settings->purchase_custom_fields_enabled ?? false);
             // Cloud backup settings
             $item['backup_cloud_enabled'] = (bool) ($settings->backup_cloud_enabled ?? false);
             $item['backup_keep_local'] = (bool) ($settings->backup_keep_local ?? true);
@@ -841,14 +960,24 @@ class SettingsController extends Controller
                 $item['backup_dropbox_has_access_token'] = !empty($settings->backup_dropbox_access_token);
             }
 
+            // Pharmacy mode (batch & expiry tracking) — opt-in, only present once migration has run
+            $item['pharmacy_mode_supported'] = \Schema::hasColumn('settings', 'pharmacy_mode');
+            $item['pharmacy_mode'] = (bool) ($settings->pharmacy_mode ?? false);
+            $item['expiry_warning_days'] = (int) ($settings->expiry_warning_days ?? 90);
+            $item['block_expired_sale'] = (bool) ($settings->block_expired_sale ?? false);
+            $item['print_expiry_on_receipt'] = (bool) ($settings->print_expiry_on_receipt ?? false);
+
             $zones_array = [];
             $timestamp = time();
+            $current_timezone = date_default_timezone_get();
             foreach (timezone_identifiers_list() as $key => $zone) {
                 date_default_timezone_set($zone);
                 $zones_array[$key]['zone'] = $zone;
                 $zones_array[$key]['diff_from_GMT'] = 'UTC/GMT '.date('P', $timestamp);
                 $zones_array[$key]['label'] = $zones_array[$key]['diff_from_GMT'].' - '.$zones_array[$key]['zone'];
             }
+            // The loop above mutates the process timezone — restore the tenant's
+            date_default_timezone_set($current_timezone);
 
             $Currencies = Currency::where('deleted_at', null)->get(['id', 'name']);
             $clients = client::where('deleted_at', '=', null)->get(['id', 'name']);
@@ -883,93 +1012,9 @@ class SettingsController extends Controller
 
     public function Clear_Cache(Request $request)
     {
-        // Only clear this tenant's file cache (storage/tenant{id}/framework/cache)
-        $cachePath = storage_path('framework/cache/data');
-        if (is_dir($cachePath)) {
-            $files = new \RecursiveIteratorIterator(
-                new \RecursiveDirectoryIterator($cachePath, \FilesystemIterator::SKIP_DOTS),
-                \RecursiveIteratorIterator::CHILD_FIRST
-            );
-            foreach ($files as $file) {
-                $file->isDir() ? @rmdir($file->getRealPath()) : @unlink($file->getRealPath());
-            }
-        }
-
-        // Clear this tenant's compiled views
-        $viewsPath = storage_path('framework/views');
-        if (is_dir($viewsPath)) {
-            foreach (glob($viewsPath . '/*.php') as $view) {
-                @unlink($view);
-            }
-        }
-    }
-
-    // -------------- Get Environment Value Directly from .env File ---------------\\
-
-    private function getEnvValue($key, $default = null)
-    {
-        $envFile = app()->environmentFilePath();
-        if (!file_exists($envFile)) {
-            return $default;
-        }
-        
-        $content = file_get_contents($envFile);
-        $lines = preg_split('/\r\n|\r|\n/', $content);
-        
-        foreach ($lines as $line) {
-            // Skip comments and empty lines
-            if (empty(trim($line)) || strpos(trim($line), '#') === 0) {
-                continue;
-            }
-            
-            // Check if line contains the key
-            if (strpos($line, $key . '=') === 0) {
-                $parts = explode('=', $line, 2);
-                if (count($parts) === 2) {
-                    $value = trim($parts[1]);
-                    // Remove quotes if present
-                    $value = trim($value, '"\'');
-                    return $value;
-                }
-            }
-        }
-        
-        return $default;
-    }
-
-    // -------------- Set Environment Value ---------------\\
-
-    public function setEnvironmentValue(array $values)
-    {
-        $envFile = app()->environmentFilePath();
-        $str = file_get_contents($envFile);
-        $str .= "\r\n";
-        if (count($values) > 0) {
-            foreach ($values as $envKey => $envValue) {
-
-                $keyPosition = strpos($str, "$envKey=");
-                $endOfLinePosition = strpos($str, "\n", $keyPosition);
-                $oldLine = substr($str, $keyPosition, $endOfLinePosition - $keyPosition);
-
-                if (is_bool($keyPosition) && $keyPosition === false) {
-                    // variable doesnot exist
-                    $str .= "$envKey=$envValue";
-                    $str .= "\r\n";
-                } else {
-                    // variable exist
-                    $str = str_replace($oldLine, "$envKey=$envValue", $str);
-                }
-            }
-        }
-
-        $str = substr($str, 0, -1);
-        if (! file_put_contents($envFile, $str)) {
-            return false;
-        }
-
-        app()->loadEnvironmentFrom($envFile);
-
-        return true;
+        Artisan::call('cache:clear');
+        Artisan::call('view:clear');
+        Artisan::call('route:clear');
     }
 
     public function get_appearance_settings(Request $request)
@@ -984,6 +1029,8 @@ class SettingsController extends Controller
             $item['favicon'] = $settings->favicon;
             $item['app_name'] = $settings->app_name;
             $item['page_title_suffix'] = $settings->page_title_suffix;
+            $item['customize_button_visible'] = (bool) $settings->customize_button_visible;
+            $item['hide_site_name'] = (bool) ($settings->hide_site_name ?? false);
             $item['logo'] = $settings->logo;
             $item['footer'] = $settings->footer;
             $item['developed_by'] = $settings->developed_by;
@@ -992,6 +1039,12 @@ class SettingsController extends Controller
             $item['login_hero_subtitle'] = $settings->login_hero_subtitle;
             $item['login_panel_title'] = $settings->login_panel_title;
             $item['login_panel_subtitle'] = $settings->login_panel_subtitle;
+            $item['login_hero_badge'] = $settings->login_hero_badge;
+            $item['login_hero_feature_1'] = $settings->login_hero_feature_1;
+            $item['login_hero_feature_2'] = $settings->login_hero_feature_2;
+            $item['login_hero_feature_3'] = $settings->login_hero_feature_3;
+            $item['login_btn_text'] = $settings->login_btn_text;
+            $item['login_footer_text'] = $settings->login_footer_text;
 
             return response()->json([
                 'settings' => $item,
@@ -1055,6 +1108,8 @@ class SettingsController extends Controller
             'developed_by' => $request->input('developed_by'),
             'app_name' => $request->input('app_name'),
             'page_title_suffix' => $request->input('page_title_suffix'),
+            'customize_button_visible' => filter_var($request->input('customize_button_visible'), FILTER_VALIDATE_BOOLEAN),
+            'hide_site_name' => filter_var($request->input('hide_site_name'), FILTER_VALIDATE_BOOLEAN),
             'logo' => $logoFilename,
             'favicon' => $faviconFilename,
             // Login page appearance
@@ -1062,8 +1117,131 @@ class SettingsController extends Controller
             'login_hero_subtitle' => $request->input('login_hero_subtitle'),
             'login_panel_title' => $request->input('login_panel_title'),
             'login_panel_subtitle' => $request->input('login_panel_subtitle'),
+            'login_hero_badge' => $request->input('login_hero_badge'),
+            'login_hero_feature_1' => $request->input('login_hero_feature_1'),
+            'login_hero_feature_2' => $request->input('login_hero_feature_2'),
+            'login_hero_feature_3' => $request->input('login_hero_feature_3'),
+            'login_btn_text' => $request->input('login_btn_text'),
+            'login_footer_text' => $request->input('login_footer_text'),
         ]);
 
         return response()->json(['success' => true]);
+    }
+
+    // ------------------------------- PWA Icon Settings ------------------------ \\
+
+    /**
+     * Return information needed by the PWA settings tab in System Settings:
+     * the current icon URLs (with a cache-busting query) and any other relevant
+     * data. We do not store PWA icon filenames in the DB — icons live in the
+     * tenant's own directory at images/tenants/{id}/pwa/pwa-icon-{192,512}.png.
+     */
+    public function get_pwa_settings(Request $request)
+    {
+        $this->authorizeForUser($request->user('api'), 'appearance_settings', Setting::class);
+
+        $setting = Setting::where('deleted_at', '=', null)->first();
+
+        $iconDir   = public_path(upload_path('pwa'));
+
+        $icon192Path = $iconDir.DIRECTORY_SEPARATOR.'pwa-icon-192.png';
+        $icon512Path = $iconDir.DIRECTORY_SEPARATOR.'pwa-icon-512.png';
+
+        $bust192 = file_exists($icon192Path) ? filemtime($icon192Path) : null;
+        $bust512 = file_exists($icon512Path) ? filemtime($icon512Path) : null;
+
+        // When the tenant has no icon yet (missing images/tenants/{id}/pwa),
+        // pwa_icon_url() returns the shared /pwa_images default so the preview
+        // still shows a valid image instead of a broken/404 one.
+        return response()->json([
+            'settings' => [
+                'id' => $setting ? $setting->id : null,
+                'icon_192_url' => pwa_icon_url(192),
+                'icon_512_url' => pwa_icon_url(512),
+                'icon_192_exists' => $bust192 !== null,
+                'icon_512_exists' => $bust512 !== null,
+            ],
+        ], 200);
+    }
+
+    /**
+     * Replace this tenant's PWA icons used by its manifests (admin, portal,
+     * store, customer-display). Accepts up to two image uploads: icon_192 and
+     * icon_512. Each uploaded image is resized to its target square size and
+     * saved as images/tenants/{id}/pwa/pwa-icon-{192,512}.png in the tenant's
+     * own directory, overwriting the previous file.
+     */
+    public function update_pwa_settings(Request $request)
+    {
+        $this->authorizeForUser($request->user('api'), 'appearance_settings', Setting::class);
+
+        $request->validate([
+            'icon_192' => 'sometimes|file|image|mimes:png,jpg,jpeg,webp|max:1024',
+            'icon_512' => 'sometimes|file|image|mimes:png,jpg,jpeg,webp|max:2048',
+        ]);
+
+        // Ensure this tenant's PWA folder exists (images/tenants/{id}/pwa).
+        // New tenants may not have it yet, so create it — including parents —
+        // before writing the resized icons.
+        $dir = public_path(upload_path('pwa'));
+        if (! is_dir($dir) && ! @mkdir($dir, 0755, true) && ! is_dir($dir)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Could not create the PWA icons directory.',
+            ], 500);
+        }
+
+        $saved = [];
+
+        if ($request->hasFile('icon_192') && $request->file('icon_192')->isValid()) {
+            $img = Image::make($request->file('icon_192')->getRealPath());
+            $img->fit(192, 192, function ($constraint) {
+                $constraint->upsize();
+            })->encode('png');
+            $img->save($dir.DIRECTORY_SEPARATOR.'pwa-icon-192.png');
+            $saved[] = '192';
+        }
+
+        if ($request->hasFile('icon_512') && $request->file('icon_512')->isValid()) {
+            $img = Image::make($request->file('icon_512')->getRealPath());
+            $img->fit(512, 512, function ($constraint) {
+                $constraint->upsize();
+            })->encode('png');
+            $img->save($dir.DIRECTORY_SEPARATOR.'pwa-icon-512.png');
+            $saved[] = '512';
+        }
+
+        return response()->json([
+            'success' => true,
+            'saved' => $saved,
+        ]);
+    }
+
+    /**
+     * Build the pharmacy-mode column updates to merge into the main settings update.
+     * Returns an empty array if the pharmacy migration hasn't been run, so the main
+     * UPDATE silently skips columns that don't exist (preserves backward compatibility).
+     */
+    protected function pharmacySettingsPayload(Request $request, $setting): array
+    {
+        if (! \Schema::hasColumn('settings', 'pharmacy_mode')) {
+            return [];
+        }
+        $bool = function ($v) {
+            return ($v === '1' || $v === 'true' || $v === 1 || $v === true) ? 1 : 0;
+        };
+        $warningDays = (int) ($request->input('expiry_warning_days', $setting->expiry_warning_days ?? 90));
+        if ($warningDays < 0) {
+            $warningDays = 0;
+        } elseif ($warningDays > 3650) {
+            $warningDays = 3650;
+        }
+
+        return [
+            'pharmacy_mode' => $request->has('pharmacy_mode') ? $bool($request->input('pharmacy_mode')) : (int) ($setting->pharmacy_mode ?? 0),
+            'expiry_warning_days' => $warningDays,
+            'block_expired_sale' => $request->has('block_expired_sale') ? $bool($request->input('block_expired_sale')) : (int) ($setting->block_expired_sale ?? 0),
+            'print_expiry_on_receipt' => $request->has('print_expiry_on_receipt') ? $bool($request->input('print_expiry_on_receipt')) : (int) ($setting->print_expiry_on_receipt ?? 0),
+        ];
     }
 }

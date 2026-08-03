@@ -69,17 +69,30 @@ trait HasCentralTranslations
 
     /**
      * Override getAttribute to auto-translate translatable fields.
+     * Covers both text fields (`$translatable`) and image-path fields
+     * (`$translatableImages`) so reads are locale-aware everywhere.
      */
     public function getAttribute($key)
     {
-        if (property_exists($this, 'translatable')
-            && in_array($key, $this->translatable, true)
-            && $key !== 'translations'
+        if ($key !== 'translations'
+            && ($this->isTranslatableField($key) || $this->isTranslatableImageField($key))
         ) {
             return $this->trans($key);
         }
 
         return parent::getAttribute($key);
+    }
+
+    /** Whether the given key is a translatable text field. */
+    protected function isTranslatableField(string $key): bool
+    {
+        return property_exists($this, 'translatable') && in_array($key, $this->translatable, true);
+    }
+
+    /** Whether the given key is a translatable image-path field. */
+    protected function isTranslatableImageField(string $key): bool
+    {
+        return property_exists($this, 'translatableImages') && in_array($key, $this->translatableImages, true);
     }
 
     /**
@@ -91,10 +104,36 @@ trait HasCentralTranslations
     }
 
     /**
-     * Get the translatable fields defined on this model.
+     * Get the translatable text fields defined on this model.
+     * (Image fields are intentionally excluded so the text-translation UI
+     * does not render them as text inputs.)
      */
     public function getTranslatableFields(): array
     {
         return property_exists($this, 'translatable') ? $this->translatable : [];
+    }
+
+    /**
+     * Get the translatable image-path fields defined on this model.
+     */
+    public function getTranslatableImageFields(): array
+    {
+        return property_exists($this, 'translatableImages') ? $this->translatableImages : [];
+    }
+
+    /**
+     * Read the raw per-locale value for a field WITHOUT falling back to the
+     * base column. Returns null when this locale has no own override.
+     * For the default locale, returns the base column value.
+     */
+    public function ownTranslation(string $field, string $locale): mixed
+    {
+        $defaultLocale = config('app.fallback_locale', 'en');
+
+        if ($locale === $defaultLocale) {
+            return $this->getOriginalAttribute($field);
+        }
+
+        return ($this->translations ?? [])[$locale][$field] ?? null;
     }
 }

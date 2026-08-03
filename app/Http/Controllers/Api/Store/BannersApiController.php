@@ -28,7 +28,7 @@ class BannersApiController extends Controller
                 'active' => $b->active,
                 'updated_at' => $b->updated_at->toDateTimeString(),
                 'image' => $b->image,
-                'image_url' => $b->image ? asset($b->image) : asset('images/brands/no-image.png'),
+                'image_url' => $b->image ? global_asset($b->image) : global_asset(upload_path('banners').'/no-image.png'),
             ];
         });
 
@@ -58,7 +58,7 @@ class BannersApiController extends Controller
             // Generate unique name
             $filename = rand(11111111, 99999999).$image->getClientOriginalName();
 
-            // Create folder if it doesn’t exist
+            // Create folder if it doesn’t exist (tenant-aware)
             $path = upload_public_path('banners');
             if (! file_exists($path)) {
                 mkdir($path, 0755, true);
@@ -69,7 +69,7 @@ class BannersApiController extends Controller
             $image_resize->save($path.'/'.$filename);
 
         } else {
-            $filename = 'no-image.png'; // <-- put this file manually into public/images/brands
+            $filename = 'no-image.png'; // <-- put this file manually into the tenant banners folder
         }
 
         $data['image'] = upload_path('banners').'/'.$filename;
@@ -77,7 +77,7 @@ class BannersApiController extends Controller
         $banner = StoreBanner::create($data);
 
         return response()->json(array_merge($banner->toArray(), [
-            'image_url' => asset($data['image']),
+            'image_url' => global_asset($data['image']),
         ]), 201);
     }
 
@@ -114,7 +114,7 @@ class BannersApiController extends Controller
             if (! empty($b->image) && $b->image !== 'no-image.png') {
                 // if DB ever stored a path, basename() keeps it safe
                 $oldName = basename($b->image);
-                $pathIMG = upload_public_path('banners/').$oldName;
+                $pathIMG = upload_public_path('banners').'/'.$oldName;
                 if (file_exists($pathIMG)) {
                     @unlink($pathIMG);
                 }
@@ -125,9 +125,9 @@ class BannersApiController extends Controller
             $filename = rand(11111111, 99999999).$image->getClientOriginalName();
 
             $img = Image::make($image->getRealPath());
-            $img->save(upload_public_path('banners/'.$filename));
+            $img->save(upload_public_path('banners').'/'.$filename);
 
-            // store only the filename in DB
+            // store the tenant-aware relative path in DB
             $data['image'] = upload_path('banners').'/'.$filename;
         }
 
@@ -136,8 +136,8 @@ class BannersApiController extends Controller
         // respond with a ready-to-use URL
         $arr = $b->toArray();
         $arr['image_url'] = $b->image
-            ? asset(upload_path('banners').'/'.basename($b->image))
-            : asset(upload_path('banners').'/no-image.png');
+            ? global_asset(upload_path('banners').'/'.basename($b->image))
+            : global_asset(upload_path('banners').'/no-image.png');
 
         return response()->json($arr);
     }
@@ -150,7 +150,7 @@ class BannersApiController extends Controller
         if (! empty($b->image)) {
             $filename = basename($b->image); // in case a path was stored
             if ($filename !== 'no-image.png') {
-                $pathIMG = upload_public_path('banners/'.$filename);
+                $pathIMG = upload_public_path('banners').'/'.$filename;
                 if (file_exists($pathIMG)) {
                     @unlink($pathIMG);
                 }

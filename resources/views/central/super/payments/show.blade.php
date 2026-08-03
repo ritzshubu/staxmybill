@@ -54,6 +54,14 @@
                             @if($payment->tax > 0)
                                 <div class="pi-amount-tax">+ {{ $currencySymbol }}{{ number_format($payment->tax, 2) }} {{ __('super.payments.tax') }} = <strong>{{ $currencySymbol }}{{ number_format($payment->total, 2) }}</strong> {{ __('super.payments.total') }}</div>
                             @endif
+                            @if($payment->gateway_amount && $payment->gateway_currency && strtoupper($payment->gateway_currency) !== strtoupper($payment->currency ?? ''))
+                                <div class="pi-amount-tax">
+                                    {{ __('super.payments.charged_at_gateway') }}: <strong>{{ strtoupper($payment->gateway_currency) }} {{ number_format($payment->gateway_amount, 2) }}</strong>
+                                    @if($payment->exchange_rate && (float) $payment->exchange_rate != 1.0)
+                                        ({{ __('super.payments.exchange_rate') }}: {{ rtrim(rtrim(number_format((float) $payment->exchange_rate, 6), '0'), '.') }})
+                                    @endif
+                                </div>
+                            @endif
                         </div>
                         <div class="text-end">
                             <div class="pi-invoice-number">{{ $payment->invoice_number }}</div>

@@ -10,7 +10,7 @@
             <p class="text-muted mb-0">{{ $t('Select_plan_fits') || 'Select the plan that fits your business.' }}</p>
           </div>
           <router-link to="/app/billing/current-plan" class="btn btn-outline-secondary btn-sm">
-            <i class="i-Arrow-Left mr-1"></i> {{ $t('Back') || 'Back' }}
+            <lucide-icon name="arrow-left" class="mr-1" /> {{ $t('Back') || 'Back' }}
           </router-link>
         </div>
       </div>
@@ -19,7 +19,7 @@
       <div v-if="pendingUpgrade" class="pending-upgrade-alert mb-4">
         <div class="d-flex align-items-start gap-3">
           <div class="pending-upgrade-icon">
-            <i class="i-Clock"></i>
+            <lucide-icon name="clock" />
           </div>
           <div>
             <h5 class="mb-1">{{ $t('Pending_Upgrade') || 'Pending Upgrade Request' }}</h5>
@@ -29,7 +29,7 @@
               {{ $t('Pending_upgrade_wait') || 'Please wait for admin approval before submitting another request.' }}
             </p>
             <router-link to="/app/billing/current-plan" class="btn btn-outline-secondary btn-sm">
-              <i class="i-Arrow-Left mr-1"></i> {{ $t('Back_to_plan') || 'Back to Current Plan' }}
+              <lucide-icon name="arrow-left" class="mr-1" /> {{ $t('Back_to_plan') || 'Back to Current Plan' }}
             </router-link>
           </div>
         </div>
@@ -60,7 +60,7 @@
             <p class="plan-slug text-muted">{{ plan.slug }}</p>
 
             <div class="plan-price">
-              <span class="price-amount">${{ cycle === 'yearly' ? plan.yearly_price.toFixed(2) : plan.price.toFixed(2) }}</span>
+              <span class="price-amount">{{ currencySymbol }}{{ cycle === 'yearly' ? plan.yearly_price.toFixed(2) : plan.price.toFixed(2) }}</span>
               <span class="price-period">/{{ cycle === 'yearly' ? ($t('year') || 'year') : ($t('month') || 'month') }}</span>
             </div>
 
@@ -80,31 +80,31 @@
             <!-- Features -->
             <div class="plan-section-label mt-3">{{ $t('Features') || 'Features' }}</div>
             <div v-for="(feat, key) in plan.features" :key="'f-' + key" class="plan-feature-row">
-              <i class="i-Yes text-success plan-feature-icon"></i>
+              <lucide-icon name="check" class="text-success plan-feature-icon" />
               <span>{{ feat.label }}</span>
             </div>
             <div v-for="(feat, key) in missingFeatures(plan)" :key="'m-' + key" class="plan-feature-row text-muted">
-              <i class="i-Close plan-feature-icon"></i>
+              <lucide-icon name="x" class="plan-feature-icon" />
               <span>{{ feat.label }}</span>
             </div>
 
             <div class="mt-4">
               <button v-if="plan.is_current" class="btn btn-outline-secondary w-100" disabled>
-                <i class="i-Yes mr-1"></i> {{ $t('Current_Plan') || 'Current Plan' }}
+                <lucide-icon name="check" class="mr-1" /> {{ $t('Current_Plan') || 'Current Plan' }}
               </button>
               <button v-else-if="pendingUpgrade" class="btn btn-outline-secondary w-100" disabled>
-                <i class="i-Clock mr-1"></i> {{ $t('Upgrade_Pending') || 'Upgrade Pending' }}
+                <lucide-icon name="clock" class="mr-1" /> {{ $t('Upgrade_Pending') || 'Upgrade Pending' }}
               </button>
               <router-link v-else :to="'/app/billing/checkout/' + plan.id + '?cycle=' + cycle"
                 class="btn btn-primary w-100">
                 <template v-if="hasActive && currentPlanPrice !== null && plan.price > currentPlanPrice">
-                  <i class="i-Arrow-Up mr-1"></i> {{ $t('Upgrade') || 'Upgrade' }}
+                  <lucide-icon name="arrow-up" class="mr-1" /> {{ $t('Upgrade') || 'Upgrade' }}
                 </template>
                 <template v-else-if="hasActive">
-                  <i class="i-Arrow-Down mr-1"></i> {{ $t('Switch') || 'Switch' }}
+                  <lucide-icon name="arrow-down" class="mr-1" /> {{ $t('Switch') || 'Switch' }}
                 </template>
                 <template v-else>
-                  <i class="i-Arrow-Right mr-1"></i> {{ $t('Get_Started') || 'Get Started' }}
+                  <lucide-icon name="arrow-right" class="mr-1" /> {{ $t('Get_Started') || 'Get Started' }}
                 </template>
               </router-link>
             </div>
@@ -130,6 +130,7 @@ export default {
       hasActive: false,
       pendingUpgrade: null,
       allFeatures: {},
+      currencySymbol: "$",
     };
   },
   created() {
@@ -148,6 +149,7 @@ export default {
         this.currentPlanPrice = data.current_plan_price;
         this.hasActive = data.has_active;
         this.pendingUpgrade = data.pending_upgrade || null;
+        this.currencySymbol = data.currency_symbol || "$";
         if (this.plans.length > 0) {
           this.allFeatures = this.plans[0].all_features || {};
         }

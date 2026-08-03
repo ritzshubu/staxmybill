@@ -72,7 +72,7 @@
       >
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-            <i class="i-Printer"></i> {{ $t("print") }}
+            <lucide-icon name="printer" /> {{ $t("print") }}
           </b-button>
         </div>
         <template slot="table-row" slot-scope="props">
@@ -229,11 +229,11 @@ export default {
       const items = Array.isArray(this.rows[0]?.children) ? this.rows[0].children : [];
       
       // Build table header with all columns
-      let tableHTML = '<table class="report-html-export-table">';
+      let tableHTML = '<table style="width: 100%; border-collapse: collapse; font-size: 10px;">';
       tableHTML += '<thead><tr>';
       
       this.columns.forEach(col => {
-        tableHTML += `<th class="report-html-export-th">${col.label}</th>`;
+        tableHTML += `<th style="border: 1px solid #ddd; padding: 6px 8px; background-color: #f5f5f5; font-weight: bold; text-align: left;">${col.label}</th>`;
       });
       tableHTML += '</tr></thead><tbody>';
       
@@ -262,7 +262,7 @@ export default {
             cellValue = item[col.field] || '';
           }
           
-          tableHTML += `<td class="report-html-export-td">${cellValue}</td>`;
+          tableHTML += `<td style="border: 1px solid #ddd; padding: 6px 8px; text-align: left;">${cellValue}</td>`;
         });
         tableHTML += '</tr>';
       });

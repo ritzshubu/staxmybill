@@ -83,6 +83,20 @@
                         <p class="form-hint">{{ __('central.EmailLanguageHint') }}</p>
                     </div>
                     @endif
+                    <div class="form-group">
+                        <label class="form-label">{{ __('central.OwnerPhone') }}</label>
+                        <input
+                            type="tel"
+                            name="owner_phone"
+                            class="form-control @error('owner_phone') is-invalid @enderror"
+                            value="{{ old('owner_phone', $tenant->owner_phone) }}"
+                            placeholder="+1 555 123 4567"
+                        >
+                        <p class="form-hint">{{ __('central.OwnerPhoneHint') }}</p>
+                        @error('owner_phone')
+                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        @enderror
+                    </div>
                     <div class="d-flex gap-2 mt-4">
                         <button type="submit" class="btn btn-primary">
                             <i class="bi bi-check-lg"></i> {{ __('super.common.save_changes') }}

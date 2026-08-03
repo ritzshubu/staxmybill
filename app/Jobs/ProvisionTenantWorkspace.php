@@ -57,11 +57,15 @@ class ProvisionTenantWorkspace implements ShouldQueue
             $this->runMigrations($tenant);
             Log::info("ProvisionTenantWorkspace: Migrations complete for {$this->tenantId}");
 
-            $this->seedDatabase($tenant, $dbCreated);
+            $seeded = $this->seedDatabase($tenant, $dbCreated);
             Log::info("ProvisionTenantWorkspace: Seeding complete for {$this->tenantId}");
 
             $this->createAdminUser($tenant);
             Log::info("ProvisionTenantWorkspace: Admin user created for {$this->tenantId}");
+
+            if ($seeded) {
+                $this->seedDemoData($tenant);
+            }
 
             $this->installPassport($tenant);
             Log::info("ProvisionTenantWorkspace: Passport installed for {$this->tenantId}");
@@ -156,7 +160,7 @@ class ProvisionTenantWorkspace implements ShouldQueue
         });
     }
 
-    protected function seedDatabase(Tenant $tenant, bool $freshDb = true): void
+    protected function seedDatabase(Tenant $tenant, bool $freshDb = true): bool
     {
         if (! $freshDb) {
             $hasData = false;
@@ -170,7 +174,7 @@ class ProvisionTenantWorkspace implements ShouldQueue
 
             if ($hasData) {
                 Log::info("ProvisionTenantWorkspace: Database already seeded for tenant {$tenant->id}, skipping.");
-                return;
+                return false;
             }
         }
 
@@ -180,6 +184,40 @@ class ProvisionTenantWorkspace implements ShouldQueue
                 '--force' => true,
             ]);
         });
+
+        return true;
+    }
+
+    /**
+     * Populate the tenant with sample demo data (catalog, customers,
+     * suppliers and transactions) when the super admin has enabled the
+     * Demo Tenant Generator in General Settings. Only runs once, right
+     * after the base seed, and never blocks provisioning on failure.
+     */
+    protected function seedDemoData(Tenant $tenant): void
+    {
+        try {
+            if (! \App\Models\Central\GeneralSetting::demoDataEnabled()) {
+                return;
+            }
+        } catch (\Throwable $e) {
+            Log::warning("ProvisionTenantWorkspace: Could not resolve demo-data setting for tenant {$tenant->id}: {$e->getMessage()}");
+            return;
+        }
+
+        try {
+            $tenant->run(function () {
+                Artisan::call('db:seed', [
+                    '--class' => 'DemoDataSeeder',
+                    '--force' => true,
+                ]);
+            });
+            Log::info("ProvisionTenantWorkspace: Demo data seeded for tenant {$tenant->id}");
+        } catch (\Throwable $e) {
+            // Demo data is non-essential — log and continue so the tenant
+            // still provisions successfully.
+            Log::error("ProvisionTenantWorkspace: Demo data seeding failed for tenant {$tenant->id}: {$e->getMessage()}");
+        }
     }
 
     protected function createAdminUser(Tenant $tenant): void
@@ -291,6 +329,119 @@ class ProvisionTenantWorkspace implements ShouldQueue
         }
 
         File::copyDirectory($source, $destination);
+
+        // If the tenant-default template has no PWA icons of its own, seed the
+        // tenant's pwa/ folder from the shared /pwa_images defaults so the copy
+        // still ships a valid 192/512 icon pair before per-tenant generation.
+        $this->seedDefaultPwaIcons($source, $destination);
+
+        // Overlay any super-admin-configured tenant default logo / favicon
+        // on top of the freshly-copied defaults. We keep the destination
+        // filename ("logo-default.png" / "favicon.ico") so the tenant
+        // settings row needs no per-tenant customization.
+        $this->applyConfiguredTenantBranding($destination);
+
+        // Generate this tenant's PWA icons from the configured branding so the
+        // installed app (POS / store / portal / customer display) uses the
+        // tenant's own logo instead of the shared platform default.
+        $this->generatePwaIcons($tenant, $destination);
+    }
+
+    /**
+     * When the tenant-default template ships no PWA icons (images/tenant-default/pwa
+     * missing), fall back to the shared /pwa_images icons so the freshly-copied
+     * tenant folder always has a valid 192/512 pair. If the template already
+     * provides pwa/ this is a no-op.
+     */
+    protected function seedDefaultPwaIcons(string $source, string $destination): void
+    {
+        $templatePwa = $source . DIRECTORY_SEPARATOR . 'pwa';
+        if (File::isDirectory($templatePwa)) {
+            return;
+        }
+
+        $fallback = public_path('pwa_images');
+        if (! File::isDirectory($fallback)) {
+            Log::warning("ProvisionTenantWorkspace: PWA icon fallback not found at {$fallback}");
+            return;
+        }
+
+        $destPwa = $destination . DIRECTORY_SEPARATOR . 'pwa';
+        if (! File::isDirectory($destPwa)) {
+            File::makeDirectory($destPwa, 0755, true);
+        }
+
+        foreach (['pwa-icon-192.png', 'pwa-icon-512.png'] as $icon) {
+            $src = $fallback . DIRECTORY_SEPARATOR . $icon;
+            if (is_file($src)) {
+                @copy($src, $destPwa . DIRECTORY_SEPARATOR . $icon);
+            }
+        }
+    }
+
+    /**
+     * If the super admin configured a default tenant logo/favicon in the
+     * Tenant Settings tab, overwrite the freshly-copied default files so
+     * NEW tenants ship with the configured branding from minute zero.
+     * Existing tenants are not touched because this only runs at
+     * provisioning time.
+     */
+    protected function applyConfiguredTenantBranding(string $destination): void
+    {
+        try {
+            $settings = \App\Models\Central\GeneralSetting::instance();
+        } catch (\Throwable) {
+            return;
+        }
+
+        $settingsDir = $destination . DIRECTORY_SEPARATOR . 'settings';
+        if (! File::isDirectory($settingsDir)) {
+            File::makeDirectory($settingsDir, 0755, true);
+        }
+
+        if ($settings->tenant_logo_path) {
+            $src = public_path($settings->tenant_logo_path);
+            if (is_file($src)) {
+                @copy($src, $settingsDir . DIRECTORY_SEPARATOR . 'logo-default.png');
+            }
+        }
+
+        if ($settings->tenant_favicon_path) {
+            $src = public_path($settings->tenant_favicon_path);
+            if (is_file($src)) {
+                @copy($src, $settingsDir . DIRECTORY_SEPARATOR . 'favicon.ico');
+            }
+        }
+    }
+
+    /**
+     * Generate the tenant's PWA icons (192 / 512) from the super-admin's
+     * configured Tenant-Settings logo. The icons are written to
+     * images/tenants/{id}/pwa/ and served by PwaManifestController. If no logo
+     * is configured the tenant keeps the shared default icons (pwa_icon_url()
+     * falls back to /pwa_images).
+     */
+    protected function generatePwaIcons(Tenant $tenant, string $destination): void
+    {
+        try {
+            $settings = \App\Models\Central\GeneralSetting::instance();
+        } catch (\Throwable) {
+            return;
+        }
+
+        // Prefer the super-admin's configured tenant default logo; fall back to
+        // the per-tenant logo just copied into the settings folder.
+        $source = $settings->tenant_logo_path ? public_path($settings->tenant_logo_path) : null;
+        if (! $source || ! is_file($source)) {
+            $copiedLogo = $destination . DIRECTORY_SEPARATOR . 'settings' . DIRECTORY_SEPARATOR . 'logo-default.png';
+            $source = is_file($copiedLogo) ? $copiedLogo : null;
+        }
+
+        try {
+            \App\Services\PwaIconService::generate($source, $destination);
+        } catch (\Throwable $e) {
+            Log::warning("ProvisionTenantWorkspace: PWA icon generation failed for tenant {$tenant->id}: {$e->getMessage()}");
+        }
     }
 
     protected function markRegistrationCompleted(Tenant $tenant): void

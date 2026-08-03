@@ -21,7 +21,7 @@ class BrandsController extends Controller
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $helpers = new helpers;
 
         $brands = Brand::where('deleted_at', '=', null)
@@ -68,7 +68,7 @@ class BrandsController extends Controller
 
                 $image_resize = Image::make($image->getRealPath());
                 $image_resize->resize(200, 200);
-                $image_resize->save(upload_public_path('brands/'.$filename));
+                $image_resize->save(public_path('/images/brands/'.$filename));
 
             } else {
                 $filename = 'no-image.png';
@@ -115,12 +115,12 @@ class BrandsController extends Controller
 
             if ($currentImage && $request->image != $currentImage) {
                 $image = $request->file('image');
-                $path = upload_public_path('brands');
+                $path = public_path().'/images/brands';
                 $filename = rand(11111111, 99999999).$image->getClientOriginalName();
 
                 $image_resize = Image::make($image->getRealPath());
                 $image_resize->resize(200, 200);
-                $image_resize->save(upload_public_path('brands/'.$filename));
+                $image_resize->save(public_path('/images/brands/'.$filename));
 
                 $BrandImage = $path.'/'.$currentImage;
                 if (file_exists($BrandImage)) {
@@ -130,12 +130,12 @@ class BrandsController extends Controller
                 }
             } elseif (! $currentImage && $request->image != 'null') {
                 $image = $request->file('image');
-                $path = upload_public_path('brands');
+                $path = public_path().'/images/brands';
                 $filename = rand(11111111, 99999999).$image->getClientOriginalName();
 
                 $image_resize = Image::make($image->getRealPath());
                 $image_resize->resize(200, 200);
-                $image_resize->save(upload_public_path('brands/'.$filename));
+                $image_resize->save(public_path('/images/brands/'.$filename));
             } else {
                 $filename = $currentImage ? $currentImage : 'no-image.png';
             }

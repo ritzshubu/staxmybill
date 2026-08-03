@@ -2,18 +2,21 @@
   $currency   = $currency ?? ($s->currency_code ?? '$');
   $hasFilters = filled($q ?? null) || filled($cat ?? null) || filled($collection ?? null) || filled($min ?? null) || filled($max ?? null);
 @endphp
+
 {{-- Applied filter chips --}}
 @if($hasFilters)
-  <div class="d-flex flex-wrap gap-2 mb-3">
+  <div class="flex flex-wrap gap-2 mb-4">
     @if(filled($q))
       <a href="{{ route('store.shop', request()->except('q','page')) }}" class="chip">
-        <i class="bi bi-search"></i> "{{ $q }}" <span class="chip-x">×</span>
+        <x-store.icon name="search" class="w-3 h-3" /> "{{ $q }}"
+        <x-store.icon name="x" class="w-3 h-3 ms-1 opacity-70" />
       </a>
     @endif
     @if(filled($cat))
       @php $catName = optional($categories->firstWhere('id', $cat))->name ?? $cat; @endphp
       <a href="{{ route('store.shop', request()->except('category','page')) }}" class="chip">
-        <i class="bi bi-tag"></i> {{ $catName }} <span class="chip-x">×</span>
+        <x-store.icon name="tag" class="w-3 h-3" /> {{ $catName }}
+        <x-store.icon name="x" class="w-3 h-3 ms-1 opacity-70" />
       </a>
     @endif
     @if(filled($collection))
@@ -22,50 +25,51 @@
         $coName = $coObj->title ?? $collection;
       @endphp
       <a href="{{ route('store.shop', request()->except('collection','page')) }}" class="chip">
-        <i class="bi bi-collection"></i> {{ $coName }} <span class="chip-x">×</span>
+        <x-store.icon name="package" class="w-3 h-3" /> {{ $coName }}
+        <x-store.icon name="x" class="w-3 h-3 ms-1 opacity-70" />
       </a>
     @endif
     @if(filled($min))
       <a href="{{ route('store.shop', request()->except('min','page')) }}" class="chip">
-        {{ __('messages.Min') }}: {{ $currency }}{{ number_format((float)$min, 2) }} <span class="chip-x">×</span>
+        {{ __('messages.Min') }}: {{ $currency }}{{ number_format((float)$min, 2) }}
+        <x-store.icon name="x" class="w-3 h-3 ms-1 opacity-70" />
       </a>
     @endif
     @if(filled($max))
       <a href="{{ route('store.shop', request()->except('max','page')) }}" class="chip">
-        {{ __('messages.Max') }}: {{ $currency }}{{ number_format((float)$max, 2, '.', ',') }} <span class="chip-x">×</span>
+        {{ __('messages.Max') }}: {{ $currency }}{{ number_format((float)$max, 2, '.', ',') }}
+        <x-store.icon name="x" class="w-3 h-3 ms-1 opacity-70" />
       </a>
     @endif
-    <a href="{{ route('store.shop') }}" class="chip chip-reset">
-      <i class="bi bi-x-circle"></i> {{ __('messages.ResetAll') }}
+    <a href="{{ route('store.shop') }}" class="chip chip-danger">
+      <x-store.icon name="x" class="w-3 h-3" /> {{ __('messages.ResetAll') }}
     </a>
   </div>
 @endif
 
 @if($products->count())
-  <div class="row g-4">
+  <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
     @foreach($products as $p)
-      <div class="col-6 col-md-4 col-xl-3">
-        @include('store.partials.product-card', ['p' => $p, 'currency' => $currency])
-      </div>
+      @include('store.partials.product-card', ['p' => $p, 'currency' => $currency])
     @endforeach
   </div>
 
   @php $products->appends(request()->except('page')); @endphp
   @if ($products->hasPages())
-    <div class="mt-4 d-flex flex-column align-items-center gap-2">
-      <div class="text-muted small">
-        @if($products->total() > 0)
+    <div class="mt-8 flex flex-col items-center gap-3">
+      @if($products->total() > 0)
+        <div class="text-xs text-fg-muted">
           {{ __('messages.Showing') }}
           <strong>{{ $products->firstItem() }}</strong>–<strong>{{ $products->lastItem() }}</strong>
           {{ __('messages.of') }} <strong>{{ $products->total() }}</strong> {{ __('messages.productsLower') }}
-        @endif
-      </div>
+        </div>
+      @endif
       <nav aria-label="Product pagination">
-        <ul class="pagination pagination-modern mb-0">
+        <ul class="pagination">
           @if ($products->onFirstPage())
-            <li class="page-item disabled"><span class="page-link"><i class="bi bi-chevron-left"></i></span></li>
+            <li><span class="page-link disabled"><x-store.icon name="chevron-left" class="w-4 h-4" /></span></li>
           @else
-            <li class="page-item"><a class="page-link" href="{{ $products->previousPageUrl() }}"><i class="bi bi-chevron-left"></i></a></li>
+            <li><a class="page-link" href="{{ $products->previousPageUrl() }}"><x-store.icon name="chevron-left" class="w-4 h-4" /></a></li>
           @endif
           @php
             $current = $products->currentPage();
@@ -76,29 +80,31 @@
           @endphp
           @foreach ($pages as $page)
             @if(!is_null($prev) && $page - $prev > 1)
-              <li class="page-item disabled"><span class="page-link">…</span></li>
+              <li><span class="page-link disabled">…</span></li>
             @endif
             @if ($page == $current)
-              <li class="page-item active"><span class="page-link">{{ $page }}</span></li>
+              <li><span class="page-link active">{{ $page }}</span></li>
             @else
-              <li class="page-item"><a class="page-link" href="{{ $products->url($page) }}">{{ $page }}</a></li>
+              <li><a class="page-link" href="{{ $products->url($page) }}">{{ $page }}</a></li>
             @endif
             @php $prev = $page; @endphp
           @endforeach
           @if ($products->hasMorePages())
-            <li class="page-item"><a class="page-link" href="{{ $products->nextPageUrl() }}"><i class="bi bi-chevron-right"></i></a></li>
+            <li><a class="page-link" href="{{ $products->nextPageUrl() }}"><x-store.icon name="chevron-right" class="w-4 h-4" /></a></li>
           @else
-            <li class="page-item disabled"><span class="page-link"><i class="bi bi-chevron-right"></i></span></li>
+            <li><span class="page-link disabled"><x-store.icon name="chevron-right" class="w-4 h-4" /></span></li>
           @endif
         </ul>
       </nav>
     </div>
   @endif
 @else
-  <div class="text-center py-5">
-    <div class="display-6 mb-2">😕</div>
-    <h5 class="mb-2">{{ __('messages.NoProductsFound') }}</h5>
-    <p class="text-muted mb-4">{{ __('messages.TryAdjustingFiltersOrBrowseAll') }}</p>
-    <a href="{{ route('store.shop') }}" class="btn btn-outline-primary">{{ __('messages.ClearFilters') }}</a>
+  <div class="empty-state py-16">
+    <div class="empty-icon">
+      <x-store.icon name="package" class="w-12 h-12" />
+    </div>
+    <h3>{{ __('messages.NoProductsFound') }}</h3>
+    <p>{{ __('messages.TryAdjustingFiltersOrBrowseAll') }}</p>
+    <a href="{{ route('store.shop') }}" class="btn btn-outline mt-4">{{ __('messages.ClearFilters') }}</a>
   </div>
 @endif

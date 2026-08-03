@@ -110,6 +110,12 @@ document.getElementById('retryBtn').addEventListener('click', function() {
                     return;
                 }
 
+                // Payment was cancelled / definitively failed — go back to checkout
+                if (st === 'cancelled' && result.data.checkout_url) {
+                    window.location.href = result.data.checkout_url;
+                    return;
+                }
+
                 if (st === 'failed') {
                     setStep('step-payment', 'done');
                     setStep('step-tenant', 'failed');

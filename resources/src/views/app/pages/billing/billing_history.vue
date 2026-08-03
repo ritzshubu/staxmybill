@@ -10,7 +10,7 @@
             <p class="text-muted mb-0">{{ $t('View_payments') || 'View your subscription payments and invoices.' }}</p>
           </div>
           <router-link to="/app/billing/current-plan" class="btn btn-outline-secondary btn-sm">
-            <i class="i-Arrow-Left mr-1"></i> {{ $t('Current_Plan') || 'Current Plan' }}
+            <lucide-icon name="arrow-left" class="mr-1" /> {{ $t('Current_Plan') || 'Current Plan' }}
           </router-link>
         </div>
       </div>
@@ -18,7 +18,7 @@
       <!-- Payment history table -->
       <div class="billing-card">
         <div class="billing-card-header d-flex align-items-center justify-content-between">
-          <span><i class="i-Clock mr-2"></i>{{ $t('Payment_History') || 'Payment History' }}</span>
+          <span><lucide-icon name="clock" class="mr-2" />{{ $t('Payment_History') || 'Payment History' }}</span>
           <span class="text-muted small">{{ total }} {{ $t('transactions') || 'transaction(s)' }}</span>
         </div>
 
@@ -39,7 +39,7 @@
               <tr v-for="p in payments" :key="p.id">
                 <td class="td-billing"><span class="fw-bold">{{ p.invoice_number || '—' }}</span></td>
                 <td class="td-billing">{{ p.plan_name }} <span class="text-muted small">({{ capitalize(p.billing_cycle) }})</span></td>
-                <td class="td-billing"><span class="fw-bold">${{ p.amount.toFixed(2) }}</span> <span class="text-muted small">{{ p.currency }}</span></td>
+                <td class="td-billing"><span class="fw-bold">{{ currencySymbol }}{{ p.amount.toFixed(2) }}</span> <span class="text-muted small">{{ p.currency }}</span></td>
                 <td class="td-billing">{{ p.gateway_label }}</td>
                 <td class="td-billing">
                   <span :class="'badge-billing badge-' + p.status">{{ capitalize(p.status) }}</span>
@@ -49,12 +49,12 @@
                   <button v-if="p.status === 'failed'" @click="retryPayment(p)" :disabled="p._retrying"
                      class="btn btn-outline-primary btn-sm action-btn">
                     <span v-if="p._retrying" class="spinner-border spinner-border-sm mr-1"></span>
-                    <i v-else class="i-Reload mr-1"></i>{{ $t('Retry') || 'Retry' }}
+                    <lucide-icon v-else name="rotate-cw" class="mr-1" />{{ $t('Retry') || 'Retry' }}
                   </button>
                   <button v-if="p.status === 'paid'" @click="downloadInvoice(p)" :disabled="p._downloading"
                      class="btn btn-outline-secondary btn-sm action-btn">
                     <span v-if="p._downloading" class="spinner-border spinner-border-sm mr-1"></span>
-                    <i v-else class="i-Download mr-1"></i>{{ $t('PDF') || 'PDF' }}
+                    <lucide-icon v-else name="download" class="mr-1" />{{ $t('PDF') || 'PDF' }}
                   </button>
                 </td>
               </tr>
@@ -63,7 +63,7 @@
         </div>
 
         <div v-else class="text-center py-5">
-          <i class="i-Inbox text-muted billing-empty-state-icon"></i>
+          <lucide-icon name="inbox" class="text-muted billing-empty-state-icon" />
           <p class="text-muted mt-2">{{ $t('No_payments') || 'No payment records yet.' }}</p>
         </div>
 
@@ -100,6 +100,7 @@ export default {
       currentPage: 1,
       lastPage: 1,
       total: 0,
+      currencySymbol: "$",
     };
   },
   created() {
@@ -116,6 +117,7 @@ export default {
           params: { page: page || 1, per_page: 15 },
         });
         this.payments = data.payments;
+        this.currencySymbol = data.currency_symbol || "$";
         this.currentPage = data.current_page;
         this.lastPage = data.last_page;
         this.total = data.total;

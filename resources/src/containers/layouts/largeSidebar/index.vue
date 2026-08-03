@@ -58,7 +58,7 @@ export default {
 <style scoped>
 /* Layout adjustments for vertical sidebar */
 .vertical-layout main.with-vertical-sidebar {
-  margin-left: 240px;
+  margin-left: 260px;
   transition: margin-left 0.3s ease;
 }
 
@@ -71,8 +71,8 @@ export default {
   /* padding-top removed for flush layout */
 }
 
-/* Mobile adjustments */
-@media (max-width: 768px) {
+/* Mobile & Tablet adjustments */
+@media (max-width: 1024px) {
   .vertical-layout main.with-vertical-sidebar {
     margin-left: 0;
   }
@@ -81,7 +81,7 @@ export default {
 /* RTL Support */
 html[dir="rtl"] .vertical-layout main.with-vertical-sidebar {
   margin-left: 0;
-  margin-right: 240px;
+  margin-right: 260px;
 }
 
 html[dir="rtl"] .vertical-layout.vertical-collapsed main.with-vertical-sidebar {

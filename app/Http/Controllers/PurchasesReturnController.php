@@ -19,6 +19,8 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Models\UserWarehouse;
 use App\Models\Warehouse;
+use App\Services\BatchService;
+use App\Services\SerialNumberService;
 use App\utils\helpers;
 use ArPHP\I18N\Arabic;
 use Carbon\Carbon;
@@ -51,7 +53,7 @@ class PurchasesReturnController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $helpers = new helpers;
         // Filter fields With Params to retrieve
         $param = [
@@ -140,9 +142,9 @@ class PurchasesReturnController extends BaseController
             $item['provider_tele'] = $Purchase_Return['provider']->phone;
             $item['provider_code'] = $Purchase_Return['provider']->code;
             $item['provider_adr'] = $Purchase_Return['provider']->adresse;
-            $item['GrandTotal'] = number_format($Purchase_Return['GrandTotal'], 2, '.', '');
-            $item['paid_amount'] = number_format($Purchase_Return['paid_amount'], 2, '.', '');
-            $item['due'] = number_format($item['GrandTotal'] - $item['paid_amount'], 2, '.', '');
+            $item['GrandTotal'] = number_format($Purchase_Return['GrandTotal'], helpers::price_decimals(), '.', '');
+            $item['paid_amount'] = number_format($Purchase_Return['paid_amount'], helpers::price_decimals(), '.', '');
+            $item['due'] = number_format($item['GrandTotal'] - $item['paid_amount'], helpers::price_decimals(), '.', '');
             $item['payment_status'] = $Purchase_Return['payment_statut'];
 
             $data[] = $item;
@@ -202,9 +204,10 @@ class PurchasesReturnController extends BaseController
             $order->save();
 
             $data = $request['details'];
+            $persistedDetails = [];
             foreach ($data as $key => $value) {
                 $unit = Unit::where('id', $value['purchase_unit_id'])->first();
-                $orderDetails[] = [
+                $persistedDetails[$key] = PurchaseReturnDetails::create([
                     'purchase_return_id' => $order->id,
                     'quantity' => $value['quantity'],
                     'cost' => $value['Unit_cost'],
@@ -217,7 +220,7 @@ class PurchasesReturnController extends BaseController
                     'product_variant_id' => $value['product_variant_id'],
                     'total' => $value['subtotal'],
                     'imei_number' => $value['imei_number'],
-                ];
+                ]);
 
                 if ($order->statut == 'completed') {
                     if ($value['product_variant_id'] !== null) {
@@ -257,7 +260,26 @@ class PurchasesReturnController extends BaseController
                 }
 
             }
-            PurchaseReturnDetails::insert($orderDetails);
+
+            // Pharmacy: consume batches when the return is completed (mirror sale flow).
+            if ($order->statut == 'completed') {
+                $batchService = app(BatchService::class);
+                if ($batchService->isSupported()) {
+                    $batchService->applyForPurchaseReturnWithAutoFallback(
+                        $order,
+                        array_values($data),
+                        $persistedDetails
+                    );
+                }
+            }
+
+            // Serial / IMEI: mark selected serials as returned to supplier.
+            if ($order->statut == 'completed') {
+                $serialService = app(SerialNumberService::class);
+                if ($serialService->isSupported()) {
+                    $serialService->applyForPurchaseReturn($order, $data, $persistedDetails);
+                }
+            }
         }, 10);
 
         return response()->json(['success' => true]);
@@ -311,6 +333,13 @@ class PurchasesReturnController extends BaseController
             $new_products_id = [];
             foreach ($New_Return_Details as $new_detail) {
                 $new_products_id[] = $new_detail['id'];
+            }
+
+            // Pharmacy: reverse old batch consumption (restore qty back to product_batches)
+            // before we touch warehouse stock so the per-batch ledger stays consistent.
+            $batchService = app(BatchService::class);
+            if ($batchService->isSupported() && $current_PurchaseReturn->statut == 'completed') {
+                $batchService->reverseForPurchaseReturnDetails($old_Return_Details);
             }
 
             // Init Data with old Parametre
@@ -374,6 +403,7 @@ class PurchasesReturnController extends BaseController
             }
 
             // Update Data with New request
+            $newPersistedDetails = [];
             foreach ($New_Return_Details as $key => $product_detail) {
 
                 if ($product_detail['no_unit'] !== 0) {
@@ -427,12 +457,35 @@ class PurchasesReturnController extends BaseController
                     $orderDetails['imei_number'] = $product_detail['imei_number'];
 
                     if (! in_array($product_detail['id'], $old_products_id)) {
-                        PurchaseReturnDetails::Create($orderDetails);
+                        $persistedDetail = PurchaseReturnDetails::Create($orderDetails);
                     } else {
                         PurchaseReturnDetails::where('id', $product_detail['id'])->update($orderDetails);
+                        $persistedDetail = PurchaseReturnDetails::find($product_detail['id']);
                     }
+                    $newPersistedDetails[$key] = $persistedDetail;
                 }
 
+            }
+
+            // Pharmacy: re-apply batch consumption now that PurchaseReturnDetails rows exist.
+            // We must keep the input row + persisted detail pairs in lockstep, because rows
+            // with no_unit === 0 are skipped above and would otherwise misalign indices when
+            // BatchService re-keys via `collect()->values()`.
+            if ($batchService->isSupported() && $request['statut'] == 'completed') {
+                $alignedInput = [];
+                $alignedPersisted = [];
+                foreach ($New_Return_Details as $key => $product_detail) {
+                    if (isset($newPersistedDetails[$key])) {
+                        $alignedInput[] = $product_detail;
+                        $alignedPersisted[] = $newPersistedDetails[$key];
+                    }
+                }
+                $current_PurchaseReturn->warehouse_id = (int) $request->warehouse_id;
+                $batchService->applyForPurchaseReturnWithAutoFallback(
+                    $current_PurchaseReturn,
+                    $alignedInput,
+                    $alignedPersisted
+                );
             }
 
             $due = $request['GrandTotal'] - $current_PurchaseReturn->paid_amount;
@@ -501,6 +554,21 @@ class PurchasesReturnController extends BaseController
             if (! $view_records) {
                 // Check If User->id === PurchaseReturn->id
                 $this->authorizeForUser($request->user('api'), 'check_record', $current_PurchaseReturn);
+            }
+
+            // Pharmacy: restore batches before deleting the return so the per-batch ledger
+            // mirrors the warehouse stock restore that follows.
+            $batchService = app(BatchService::class);
+            if ($batchService->isSupported() && $current_PurchaseReturn->statut == 'completed') {
+                $batchService->reverseForPurchaseReturnDetails($old_Return_Details);
+            }
+
+            // Serial / IMEI: bring serials returned to supplier back to available.
+            if ($current_PurchaseReturn->statut == 'completed') {
+                $serialService = app(SerialNumberService::class);
+                if ($serialService->isSupported()) {
+                    $serialService->reverseForPurchaseReturn($current_PurchaseReturn);
+                }
             }
 
             foreach ($old_Return_Details as $key => $value) {
@@ -625,6 +693,22 @@ class PurchasesReturnController extends BaseController
                     // Check If User->id === current_PurchaseReturn->id
                     $this->authorizeForUser($request->user('api'), 'check_record', $current_PurchaseReturn);
                 }
+
+                // Pharmacy: restore batches before deleting so the per-batch ledger
+                // mirrors the warehouse stock restore that follows.
+                $batchService = app(BatchService::class);
+                if ($batchService->isSupported() && $current_PurchaseReturn->statut == 'completed') {
+                    $batchService->reverseForPurchaseReturnDetails($old_Return_Details);
+                }
+
+                // Serial / IMEI: bring serials returned to supplier back to available.
+                if ($current_PurchaseReturn->statut == 'completed') {
+                    $serialService = app(SerialNumberService::class);
+                    if ($serialService->isSupported()) {
+                        $serialService->reverseForPurchaseReturn($current_PurchaseReturn);
+                    }
+                }
+
                 foreach ($old_Return_Details as $key => $value) {
 
                     // check if detail has purchase_unit_id Or Null
@@ -818,6 +902,7 @@ class PurchasesReturnController extends BaseController
 
             $data['is_imei'] = $detail['product']['is_imei'];
             $data['imei_number'] = $detail->imei_number;
+            $data['is_batch_tracked'] = (bool) ($detail['product']['is_batch_tracked'] ?? false);
 
             if ($detail->discount_method == '2') {
                 $data['DiscountNet'] = $detail->discount;
@@ -986,6 +1071,7 @@ class PurchasesReturnController extends BaseController
 
             $data['is_imei'] = $detail['product']['is_imei'];
             $data['imei_number'] = $detail->imei_number;
+            $data['is_batch_tracked'] = (bool) ($detail['product']['is_batch_tracked'] ?? false);
 
             if ($detail->discount_method == '2') {
                 $data['DiscountNet'] = $detail->discount;
@@ -1123,10 +1209,12 @@ class PurchasesReturnController extends BaseController
         $return_details['supplier_adr'] = $Purchase_Return['provider']->adresse;
         $return_details['supplier_tax'] = $Purchase_Return['provider']->tax_number;
         $return_details['warehouse'] = $Purchase_Return['warehouse']->name;
-        $return_details['GrandTotal'] = number_format($Purchase_Return->GrandTotal, 2, '.', '');
-        $return_details['paid_amount'] = number_format($Purchase_Return->paid_amount, 2, '.', '');
-        $return_details['due'] = number_format($return_details['GrandTotal'] - $return_details['paid_amount'], 2, '.', '');
+        $return_details['GrandTotal'] = number_format($Purchase_Return->GrandTotal, helpers::price_decimals(), '.', '');
+        $return_details['paid_amount'] = number_format($Purchase_Return->paid_amount, helpers::price_decimals(), '.', '');
+        $return_details['due'] = number_format($return_details['GrandTotal'] - $return_details['paid_amount'], helpers::price_decimals(), '.', '');
         $return_details['payment_status'] = $Purchase_Return->payment_statut;
+
+        $batchesByDetail = app(BatchService::class)->batchesForPurchaseReturnDetails($Purchase_Return['details']);
 
         foreach ($Purchase_Return['details'] as $detail) {
 
@@ -1176,6 +1264,8 @@ class PurchasesReturnController extends BaseController
 
             $data['is_imei'] = $detail['product']['is_imei'];
             $data['imei_number'] = $detail->imei_number;
+            $data['is_batch_tracked'] = (bool) ($detail['product']['is_batch_tracked'] ?? false);
+            $data['batches'] = $batchesByDetail[(int) $detail->id] ?? [];
 
             $details[] = $data;
         }
@@ -1201,21 +1291,23 @@ class PurchasesReturnController extends BaseController
             ->where('deleted_at', '=', null)
             ->findOrFail($id);
 
+        $batchesByDetail = app(BatchService::class)->batchesForPurchaseReturnDetails($PurchaseReturn['details']);
+
         $return_details['purchase_ref'] = $PurchaseReturn['purchase'] ? $PurchaseReturn['purchase']->Ref : '---';
         $return_details['supplier_name'] = $PurchaseReturn['provider']->name;
         $return_details['supplier_phone'] = $PurchaseReturn['provider']->phone;
         $return_details['supplier_adr'] = $PurchaseReturn['provider']->adresse;
         $return_details['supplier_email'] = $PurchaseReturn['provider']->email;
         $return_details['supplier_tax'] = $PurchaseReturn['provider']->tax_number;
-        $return_details['TaxNet'] = number_format($PurchaseReturn->TaxNet, 2, '.', '');
-        $return_details['discount'] = number_format($PurchaseReturn->discount, 2, '.', '');
-        $return_details['shipping'] = number_format($PurchaseReturn->shipping, 2, '.', '');
+        $return_details['TaxNet'] = number_format($PurchaseReturn->TaxNet, helpers::price_decimals(), '.', '');
+        $return_details['discount'] = number_format($PurchaseReturn->discount, helpers::price_decimals(), '.', '');
+        $return_details['shipping'] = number_format($PurchaseReturn->shipping, helpers::price_decimals(), '.', '');
         $return_details['statut'] = $PurchaseReturn->statut;
         $return_details['Ref'] = $PurchaseReturn->Ref;
         $return_details['date'] = $PurchaseReturn->date.' '.$PurchaseReturn->time;
-        $return_details['GrandTotal'] = number_format($PurchaseReturn->GrandTotal, 2, '.', '');
-        $return_details['paid_amount'] = number_format($PurchaseReturn->paid_amount, 2, '.', '');
-        $return_details['due'] = number_format($return_details['GrandTotal'] - $return_details['paid_amount'], 2, '.', '');
+        $return_details['GrandTotal'] = number_format($PurchaseReturn->GrandTotal, helpers::price_decimals(), '.', '');
+        $return_details['paid_amount'] = number_format($PurchaseReturn->paid_amount, helpers::price_decimals(), '.', '');
+        $return_details['due'] = number_format($return_details['GrandTotal'] - $return_details['paid_amount'], helpers::price_decimals(), '.', '');
         $return_details['payment_status'] = $PurchaseReturn->payment_statut;
 
         $detail_id = 0;
@@ -1245,32 +1337,34 @@ class PurchasesReturnController extends BaseController
             }
 
             $data['detail_id'] = $detail_id += 1;
-            $data['quantity'] = number_format($detail->quantity, 2, '.', '');
-            $data['total'] = number_format($detail->total, 2, '.', '');
-            $data['cost'] = number_format($detail->cost, 2, '.', '');
+            $data['quantity'] = number_format($detail->quantity, helpers::price_decimals(), '.', '');
+            $data['total'] = number_format($detail->total, helpers::price_decimals(), '.', '');
+            $data['cost'] = number_format($detail->cost, helpers::price_decimals(), '.', '');
             $data['unit_purchase'] = $unit->ShortName;
 
             if ($detail->discount_method == '2') {
-                $data['DiscountNet'] = number_format($detail->discount, 2, '.', '');
+                $data['DiscountNet'] = number_format($detail->discount, helpers::price_decimals(), '.', '');
             } else {
-                $data['DiscountNet'] = number_format($detail->cost * $detail->discount / 100, 2, '.', '');
+                $data['DiscountNet'] = number_format($detail->cost * $detail->discount / 100, helpers::price_decimals(), '.', '');
             }
 
             $tax_cost = $detail->TaxNet * (($detail->cost - $data['DiscountNet']) / 100);
-            $data['Unit_cost'] = number_format($detail->cost, 2, '.', '');
-            $data['discount'] = number_format($detail->discount, 2, '.', '');
+            $data['Unit_cost'] = number_format($detail->cost, helpers::price_decimals(), '.', '');
+            $data['discount'] = number_format($detail->discount, helpers::price_decimals(), '.', '');
 
             if ($detail->tax_method == '1') {
 
                 $data['Net_cost'] = $detail->cost - $data['DiscountNet'];
-                $data['taxe'] = number_format($tax_cost, 2, '.', '');
+                $data['taxe'] = number_format($tax_cost, helpers::price_decimals(), '.', '');
             } else {
                 $data['Net_cost'] = ($detail->cost - $data['DiscountNet'] - $tax_cost);
-                $data['taxe'] = number_format($detail->cost - $data['Net_cost'] - $data['DiscountNet'], 2, '.', '');
+                $data['taxe'] = number_format($detail->cost - $data['Net_cost'] - $data['DiscountNet'], helpers::price_decimals(), '.', '');
             }
 
             $data['is_imei'] = $detail['product']['is_imei'];
             $data['imei_number'] = $detail->imei_number;
+            $data['is_batch_tracked'] = (bool) ($detail['product']['is_batch_tracked'] ?? false);
+            $data['batches'] = $batchesByDetail[(int) $detail->id] ?? [];
 
             $details[] = $data;
         }

@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page p-2 p-md-4">
+  <div class="main-content p-2 p-md-4">
     <breadcumb :page="$t('Discount_Summary_Report')" :folder="$t('Reports')" />
 
     <!-- Toolbar -->
@@ -24,7 +24,7 @@
                 class="btn-pill date-btn"
                 :class="{ 'w-100': isMobile }"
               >
-                <i class="i-Calendar-4 mr-1"></i>
+                <lucide-icon class="mr-1" name="calendar-days" />
                 <!-- full text on ≥ sm -->
                 <span class="d-none d-sm-inline">
                   {{ fmt(picker.startDate) }} — {{ fmt(picker.endDate) }}
@@ -53,10 +53,10 @@
 
         <div class="ml-auto mb-2">
           <b-button variant="success" class="btn-pill mr-2" @click="exportPDF">
-            <i class="i-File-PDF mr-1"></i> {{$t('Export_PDF')}}
+            <lucide-icon class="mr-1" name="file-text" /> {{$t('Export_PDF')}}
           </b-button>
           <b-button variant="primary" class="btn-pill" @click="fetchReport">
-            <i class="i-Reload mr-1"></i> {{$t('Refresh')}}
+            <lucide-icon class="mr-1" name="refresh-cw" /> {{$t('Refresh')}}
           </b-button>
         </div>
       </div>
@@ -103,7 +103,7 @@
         >
           <div slot="table-actions" class="mt-2 mb-3">
             <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-              <i class="i-Printer"></i> {{ $t("print") }}
+              <lucide-icon name="printer" /> {{ $t("print") }}
             </b-button>
           </div>
           <template slot="table-row" slot-scope="p">
@@ -135,7 +135,8 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
@@ -176,6 +177,10 @@ export default {
 
   computed: {
     ...mapGetters(["currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     currency(){ return (this.currentUser && this.currentUser.currency) || "USD"; },
 
     columns() {
@@ -231,7 +236,7 @@ export default {
           this.price_format_key = key;
         }
         const effectiveKey = key || null;
-        const formatted = formatPriceDisplayHelper(n, 2, effectiveKey);
+        const formatted = formatPriceDisplayHelper(n, this.priceDecimals, effectiveKey);
         return `${this.currency} ${formatted}`;
       } catch(e) {
         try {
@@ -322,11 +327,11 @@ export default {
       const items = Array.isArray(this.rows[0]?.children) ? this.rows[0].children : [];
       
       // Build table header with all columns
-      let tableHTML = '<table class="report-html-export-table">';
+      let tableHTML = '<table style="width: 100%; border-collapse: collapse; font-size: 10px;">';
       tableHTML += '<thead><tr>';
       
       this.columns.forEach(col => {
-        tableHTML += `<th class="report-html-export-th">${col.label}</th>`;
+        tableHTML += `<th style="border: 1px solid #ddd; padding: 6px 8px; background-color: #f5f5f5; font-weight: bold; text-align: left;">${col.label}</th>`;
       });
       tableHTML += '</tr></thead><tbody>';
       
@@ -344,7 +349,7 @@ export default {
             cellValue = item[col.field] || '';
           }
           
-          tableHTML += `<td class="report-html-export-td">${cellValue}</td>`;
+          tableHTML += `<td style="border: 1px solid #ddd; padding: 6px 8px; text-align: left;">${cellValue}</td>`;
         });
         tableHTML += '</tr>';
       });
@@ -456,10 +461,10 @@ export default {
         r.sale_id ?? '',
         r.date_time ?? '',
         r.user_name ?? '',
-        Number(r.line_discount           || 0).toFixed(2),
-        Number(r.header_manual_discount || 0).toFixed(2),
-        Number(r.header_points_discount || 0).toFixed(2),
-        Number(r.total_discount         || 0).toFixed(2),
+        Number(r.line_discount           || 0).toFixed(this.priceDecimals),
+        Number(r.header_manual_discount || 0).toFixed(this.priceDecimals),
+        Number(r.header_points_discount || 0).toFixed(this.priceDecimals),
+        Number(r.total_discount         || 0).toFixed(this.priceDecimals),
       ]));
 
       autoTable(doc, {
@@ -487,10 +492,10 @@ export default {
         foot: [[
           { content: this.$t('Totals'), styles:{ font: 'Vazirmatn', fontStyle:'bold', halign: rtl ? 'right' : 'left' } },
           '', '',
-          { content: tLine.toFixed(2),   styles:{ halign:'right', fontStyle:'bold' } },
-          { content: tHeader.toFixed(2), styles:{ halign:'right', fontStyle:'bold' } },
-          { content: tPoints.toFixed(2), styles:{ halign:'right', fontStyle:'bold' } },
-          { content: tTotal.toFixed(2),  styles:{ halign:'right', fontStyle:'bold' } },
+          { content: tLine.toFixed(this.priceDecimals),   styles:{ halign:'right', fontStyle:'bold' } },
+          { content: tHeader.toFixed(this.priceDecimals), styles:{ halign:'right', fontStyle:'bold' } },
+          { content: tPoints.toFixed(this.priceDecimals), styles:{ halign:'right', fontStyle:'bold' } },
+          { content: tTotal.toFixed(this.priceDecimals),  styles:{ halign:'right', fontStyle:'bold' } },
         ]],
         margin: { left: marginX, right: marginX }
       });
@@ -537,4 +542,28 @@ export default {
 };
 </script>
 
+<style scoped>
 
+/* date-range responsiveness */
+.date-range-filter { min-width: 240px; }
+@media (max-width: 575.98px) {
+  .date-range-filter { width: 100%; }
+  .date-btn { justify-content: center; }
+  .daterangepicker {
+    left: 0 !important; right: 0 !important; margin: 0 !important;
+    width: 100vw !important; max-width: 100vw !important;
+  }
+  .daterangepicker .ranges, .daterangepicker .drp-calendar {
+    float: none !important; width: 100% !important;
+  }
+
+  /* Wrap quick range buttons into two columns */
+  .quick-ranges { display:flex !important; flex-wrap:wrap; width:100%; }
+  .quick-ranges .btn { flex:1 1 calc(50% - 6px); margin-bottom:6px; }
+}
+
+.rounded-xl { border-radius:1rem; }
+.shadow-soft { box-shadow:0 12px 24px rgba(0,0,0,.06), 0 2px 6px rgba(0,0,0,.05); }
+.toolbar-card { background:#fff; }
+.btn-pill { border-radius:999px; }
+</style>

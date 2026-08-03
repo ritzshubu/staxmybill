@@ -610,6 +610,7 @@ return [
 'ZipCode' => 'Kod pocztowy',
 'managementCategories' => 'Zarządzanie kategoriami',
 'Codecategorie' => 'Kod kategorii',
+'Visible_in_online_store' => 'Widoczne w sklepie internetowym',
 'Namecategorie' => 'Nazwa kategorii',
 'Parentcategorie' => 'Kategoria nadrzędna',
 'managementTax' => 'Zarządzanie podatkami',
@@ -1593,6 +1594,7 @@ return [
 'Serial' => 'Numer Seryjny',
 'Purchase_Date' => 'Data Zakupu',
 'Purchase_Cost' => 'Koszt Zakupu',
+'Sale_Price' => 'Cena Sprzedaży',
 'In_Use' => 'W Użyciu',
 'Maintenance' => 'Konserwacja',
 'Retired' => 'Wycofane',
@@ -1649,6 +1651,9 @@ return [
 'Failed_Load_Tax_Summary' => 'Nie udało się załadować podsumowania podatkowego. Spróbuj ponownie.',
 'Chart_of_Accounts_Title' => 'Plan kont',
 'Chart_of_Accounts_Subtitle' => 'Zarządzaj strukturą księgową z relacjami nadrzędny/podrzędny.',
+'Import_Chart_of_Accounts' => 'Importuj plan kont',
+'Only_CSV_allowed' => 'Plik musi być w formacie CSV',
+'Parent_Code' => 'Kod nadrzędny',
 'Yes' => 'Tak',
 'No' => 'Nie',
 'Edit_Account' => 'Edytuj konto',
@@ -1998,4 +2003,16 @@ return [
 'Total_Units_Adjusted' => 'Łączna Liczba Skorygowanych Jednostek',
 
 
+
+'Receiver_Account_Number' => 'Numer konta odbiorcy',
+'Payment_Reference_Number' => 'Numer referencyjny płatności',
+'Add_Other_Charges' => 'Dodaj wysyłkę i inne opłaty',
+'Charge_Name' => 'Nazwa opłaty',
+'Additional_Fields' => 'Dodatkowe pola (Waga / Tekst / Liczba)',
+'Field_Name' => 'Nazwa pola',
+'Field_Value' => 'Wartość',
+'Enable_Purchase_Extra_Charges' => 'Enable Extra Charges on Purchases',
+'Enable_Purchase_Extra_Charges_Help' => 'When enabled, the purchase create/edit form shows the "Add More Shipping And Other Charge" section. Charges are added to the purchase Grand Total.',
+'Enable_Purchase_Custom_Fields' => 'Enable Additional Fields on Purchases',
+'Enable_Purchase_Custom_Fields_Help' => 'When enabled, the purchase create/edit form shows the "Additional Fields (Weight / Text / Number)" section. These fields are informational and do not affect totals.',
 ];

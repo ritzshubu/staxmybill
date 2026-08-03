@@ -37,7 +37,7 @@
       <template slot="table-row" slot-scope="props">
           <span v-if="props.column.field == 'actions'">
             <a class="btn btn-primary"  @click="Edit_Client(props.row)">
-              <span class="text-white"><i class="i-Yes me-2 font-weight-bold"></i> Register Account</span>
+              <span class="text-white"><lucide-icon class="me-2 font-weight-bold" name="check" /> Register Account</span>
             </a>
            
           </span>
@@ -87,23 +87,28 @@
                 v-slot="validationContext"
               >
                 <b-form-group :label="$t('password') + ' ' + '*'">
-                  <b-form-input
-                    :state="getValidationState(validationContext)"
-                    aria-describedby="password-feedback"
-                    label="password"
-                    :type="showPassword ? 'text' : 'password'"
-                    v-model="client.password"
-                    :placeholder="$t('password')"
-                  ></b-form-input>
+                  <div class="position-relative">
+                    <b-form-input
+                      :state="getValidationState(validationContext)"
+                      aria-describedby="password-feedback"
+                      label="password"
+                      :type="showPassword ? 'text' : 'password'"
+                      v-model="client.password"
+                      :placeholder="$t('password')"
+                      style="padding-right: 2.5rem;"
+                    ></b-form-input>
+                    <!-- Show/Hide Password Button -->
+                    <button
+                      type="button"
+                      class="btn btn-link p-0 position-absolute text-secondary d-inline-flex align-items-center justify-content-center"
+                      style="top: 50%; right: 10px; transform: translateY(-50%); width: 1.25rem; height: 1.25rem; line-height: 1; z-index: 5;"
+                      :aria-label="showPassword ? $t('Hide') : $t('Show')"
+                      @click="showPassword = !showPassword"
+                    >
+                      <lucide-icon :name="showPassword ? 'eye-off' : 'eye'" :size="16" />
+                    </button>
+                  </div>
                   <b-form-invalid-feedback id="password-feedback">{{ validationContext.errors[0] }}</b-form-invalid-feedback>
-                      <!-- Show/Hide Password Button -->
-                      <b-button 
-                        variant="link" 
-                        class="position-absolute people-password-toggle"
-                        @click="showPassword = !showPassword"
-                      >
-                        {{ showPassword ? 'Hide' : 'Show' }}
-                    </b-button>
                 </b-form-group>
               </validation-provider>
             </b-col>
@@ -206,8 +211,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];

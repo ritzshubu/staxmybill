@@ -28,7 +28,7 @@
 
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button class="btn-rounded" variant="btn btn-primary btn-icon m-1" @click="openCreate">
-            <i class="i-Add"></i> {{$t('Add')}}
+            <lucide-icon name="plus" /> {{$t('Add')}}
           </b-button>
         </div>
 
@@ -36,10 +36,10 @@
           <!-- Actions -->
           <span v-if="props.column.field === 'actions'">
             <a v-b-tooltip.hover :title="$t('Edit')" @click="openEdit(props.row)">
-              <i class="i-Edit text-25 text-success"></i>
+              <lucide-icon class="text-25 text-success" name="pencil" />
             </a>
             <a v-b-tooltip.hover :title="$t('Delete')" class="ml-2" @click="removeOne(props.row.id)">
-              <i class="i-Close-Window text-25 text-danger"></i>
+              <lucide-icon class="text-25 text-danger" name="x" />
             </a>
           </span>
 
@@ -74,7 +74,7 @@
             <!-- Name -->
             <b-col md="12">
               <validation-provider name="Name subcategory" :rules="{ required: true }" v-slot="v">
-                <b-form-group :label="$t('Namecategorie') + ' *'">
+                <b-form-group :label="$t('SubCategoryName') + ' *'">
                   <b-form-input
                     v-model="form.name"
                     :placeholder="$t('Enter_name_category')"
@@ -109,7 +109,7 @@
             <!-- Submit -->
             <b-col md="12" class="mt-3">
               <b-button variant="primary" type="submit" :disabled="submitProcessing">
-                <i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}
+                <lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}
               </b-button>
               <div v-once class="typo__p" v-if="submitProcessing">
                 <div class="spinner sm spinner-primary mt-3"></div>
@@ -158,9 +158,9 @@ export default {
     columns() {
       return [
         { label: this.$t('Categorie'), field: 'category_name', tdClass: 'text-left', thClass: 'text-left' },
-        { label: this.$t('Namecategorie'), field: 'name', tdClass: 'text-left', thClass: 'text-left' },
+        { label: this.$t('SubCategoryName'), field: 'name', tdClass: 'text-left', thClass: 'text-left' },
         { label: this.$t('Status'), field: 'status_label', tdClass: 'text-left', thClass: 'text-left' },
-        { label: this.$t('Action'), field: 'actions', sortable: false, tdClass: 'text-right', thClass: 'text-right' }
+        { label: this.$t('Action'), field: 'actions', sortable: false, tdClass: 'text-left', thClass: 'text-left' }
       ]
     }
   },
@@ -347,7 +347,7 @@ export default {
 
   created() {
     // Load all parent categories for the select
-    axios.get('categories')
+    axios.get('categories', { params: { limit: -1 } })
       .then(({ data }) => {
         this.categories = data.categories || []
       })

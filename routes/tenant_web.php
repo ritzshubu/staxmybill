@@ -14,12 +14,22 @@ use App\Http\Controllers\Api\Store\MessageController;
 use App\Http\Controllers\Api\Store\MyOrdersApiController;
 use App\Http\Controllers\Api\Store\NewsletterController;
 use Illuminate\Http\Request as HttpRequest;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
 Route::get('password/find/{token}', 'PasswordResetController@find');
+
+// ------------------------------------------------------------------\\
+// Per-tenant PWA manifests (public — fetched by the browser without auth).
+// Served from /pwa/*.webmanifest so the web server doesn't shadow them with
+// the legacy static public/manifest-*.webmanifest files.
+Route::middleware('web')
+    ->get('pwa/{type}.webmanifest', [\App\Http\Controllers\PwaManifestController::class, 'manifest'])
+    ->where('type', 'app|store|customer-display|portal')
+    ->name('pwa.manifest');
 
 $installed = file_exists(base_path('storage/app/public/installed'));
 
@@ -38,9 +48,10 @@ if ($installed === true) {
 
             Route::get('/', [StoreFrontController::class, 'index'])->name('store.index');
             Route::get('/shop', [StoreFrontController::class, 'shop'])->name('store.shop');
+            Route::get('/search/suggestions', [StoreFrontController::class, 'searchSuggestions'])->name('store.search.suggestions');
             Route::get('/contact', [StoreFrontController::class, 'contact'])->name('store.contact');
-            Route::post('/contact', [StoreFrontController::class, 'sendContact'])->name('store.contact.send');
             Route::post('/store/orders', [CheckoutController::class, 'store'])->name('store.orders.store');
+            Route::post('/store/payment-intent', [CheckoutController::class, 'createPaymentIntent'])->name('store.payment.intent');
             Route::get('/collections/{slug}', [StoreFrontController::class, 'collection'])->name('store.collection.show');
             Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])->name('newsletter.subscribe');
             Route::post('/contact/send', [MessageController::class, 'store'])->name('store.contact.send');
@@ -117,6 +128,20 @@ Route::middleware(['web', 'auth:web'])->prefix('billing')->name('billing.')->gro
     Route::get('/history', [\App\Http\Controllers\Tenant\BillingController::class, 'history'])->name('history');
     Route::post('/retry/{payment}', [\App\Http\Controllers\Tenant\BillingController::class, 'retry'])->name('retry');
     Route::post('/payment/{payment}/cancel', [\App\Http\Controllers\Tenant\BillingController::class, 'cancelPayment'])->name('cancel-payment');
+});
+
+// ------------------------------------------------------------------\\
+// Tenant root — open the POS app (dashboard when authenticated, login
+// for guests). The online store stays reachable at /online_store.
+// Must be registered before the SPA catch-all.
+Route::middleware(['web'])->get('/', function () {
+    if (! file_exists(base_path('storage/app/public/installed'))) {
+        abort(503, 'Platform not ready');
+    }
+
+    return Auth::guard('web')->check()
+        ? redirect('/app/dashboard')
+        : redirect()->guest(route('login'));
 });
 
 // ------------------------------------------------------------------\\

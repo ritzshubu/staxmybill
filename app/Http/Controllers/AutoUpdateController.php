@@ -262,6 +262,13 @@ class AutoUpdateController extends Controller
                     Artisan::call('config:clear');
                     Artisan::call('view:clear');
                     Artisan::call('route:clear');
+                    // optimize:clear deletes the package/service manifests
+                    // (bootstrap/cache/packages.php + services.php). Regenerate them
+                    // here, while still in maintenance mode, so they are not rebuilt
+                    // (and raced by concurrent boots, e.g. the scheduler) under live
+                    // traffic once the app comes back up — which intermittently broke
+                    // tenant domain resolution.
+                    Artisan::call('package:discover');
                 } catch (\Throwable $cc) {
                 }
                 $this->logUpdate('Rollback executed successfully');
@@ -829,7 +836,6 @@ class AutoUpdateController extends Controller
 
     private function runFinalizationTasks(): void
     {
-        Artisan::call('config:cache');
         Artisan::call('config:clear');
 
         $role = Role::findOrFail(1);
@@ -916,6 +922,9 @@ class AutoUpdateController extends Controller
             77 => 'customer_display_screen_setup',
             78 => 'quickbooks_settings',
             79 => 'service_jobs',
+            80 => 'zatca_settings',
+            81 => 'promotion',
+            82 => 'shopify_settings',
         ];
 
         foreach ($permissions as $permission_slug) {
@@ -926,6 +935,7 @@ class AutoUpdateController extends Controller
 
         sms_gateway::firstOrCreate(['title' => 'infobip']);
         sms_gateway::firstOrCreate(['title' => 'termii']);
+        sms_gateway::firstOrCreate(['title' => 'custom']);
         $nexmoGateway = sms_gateway::where('title', 'nexmo')->first();
         if ($nexmoGateway) {
             $nexmoGateway->delete();
@@ -933,6 +943,8 @@ class AutoUpdateController extends Controller
 
         Artisan::call('db:seed', ['--class' => 'Database\\Seeders\\TranslationSeeder', '--force' => true]);
         Artisan::call('db:seed', ['--class' => 'Database\\Seeders\\StoreSettingSeeder', '--force' => true]);
+        Artisan::call('db:seed', ['--class' => 'Database\\Seeders\\Central\\CentralLanguagesSeeder', '--force' => true]);
+        Artisan::call('db:seed', ['--class' => 'Database\\Seeders\\Central\\PlanLimitsSyncSeeder', '--force' => true]);
 
         \App\Models\Product::where('name', 'REGEXP', '<|>')
             ->chunkById(200, function ($products) {

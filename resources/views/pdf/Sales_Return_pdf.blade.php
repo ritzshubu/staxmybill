@@ -22,20 +22,29 @@
                 default: return number_format($number, $decimals, '.', ',');
             }
         }
-        $pdfCssPath = public_path('css/sales_return_pdf.css');
     @endphp
-    @if (is_file($pdfCssPath) && is_readable($pdfCssPath))
-        <style>{!! file_get_contents($pdfCssPath) !!}</style>
-    @endif
+    <style>
+        @page { size: A4; margin: 10mm 15mm; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, body * { font-family: 'DejaVu Sans', sans-serif !important; }
+        body { font-size: 9pt; color: #1f2937; line-height: 1.4; padding: 15px 20px; max-width: 100%; }
+        body.rtl { direction: rtl; text-align: right; }
+        body.rtl table { direction: rtl; }
+    </style>
 </head>
 <body class="{{ $isRtl ? 'rtl' : '' }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
-    <table class="sret-header-table" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    <table style="width: 100%; margin-bottom: 12px;" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
         <tr>
-            <td class="sret-cell-logo">
+            <td style="width: 30%; vertical-align: top;">
                 @php
                     $logoSrc = null;
                     if (!empty($setting['logo'])) {
-                        $logoPath = public_path(upload_path('settings').'/'.$setting['logo']);
+                        // Tenant-aware upload location (images/tenants/{id}/settings or images/super/settings),
+                        // falling back to the legacy shared path for old files like logo-default.png.
+                        $logoPath = upload_public_path('settings/'.$setting['logo']);
+                        if (!is_file($logoPath)) {
+                            $logoPath = public_path('images/'.$setting['logo']);
+                        }
                         if (file_exists($logoPath) && is_readable($logoPath)) {
                             $logoData = @file_get_contents($logoPath);
                             if ($logoData !== false) {
@@ -49,23 +58,25 @@
                     }
                 @endphp
                 @if($logoSrc)
-                    <img src="{{ $logoSrc }}" alt="Logo" class="sret-logo">
+                    <img src="{{ $logoSrc }}" alt="Logo" style="max-height: 60px; max-width: 180px;">
                 @endif
             </td>
-            <td class="sret-cell-title">
-                <div class="sret-title">{{ __('pdf.sales_return') }}</div>
-                <div class="sret-ref-badge">{{$return_sale['Ref']}}</div>
-                <table class="sret-meta-table" cellpadding="3" cellspacing="0">
+            <td style="width: 70%; vertical-align: top; text-align: {{ $isRtl ? 'right' : 'right' }};">
+                <div style="font-size: 18pt; font-weight: bold; color: #ef4444; margin-bottom: 6px; letter-spacing: 0.5px;">{{ __('pdf.sales_return') }}</div>
+                <div style="display: inline-block; background: #fee2e2; padding: 5px 12px; border-radius: 4px; font-size: 10pt; font-weight: bold; color: #991b1b; margin-bottom: 8px;">{{$return_sale['Ref']}}</div>
+                <table style="width: 100%; font-size: 8pt; margin-top: 6px;" cellpadding="3" cellspacing="0">
                     <tr>
-                        <td class="sret-meta-label">{{ __('pdf.date') }}{{ $isRtl ? '' : ':' }}</td>
-                        <td class="sret-meta-value">
+                        <td style="text-align: right; color: #6b7280; font-weight: 600;">{{ __('pdf.date') }}{{ $isRtl ? '' : ':' }}</td>
+                        <td style="text-align: right; color: #1f2937; font-weight: 500;">
                             @php
                                 $dateFormat = $setting['date_format'] ?? 'YYYY-MM-DD';
                                 $dateTime = \Carbon\Carbon::parse($return_sale['date']);
                                 $phpDateFormat = str_replace(['YYYY', 'MM', 'DD'], ['Y', 'm', 'd'], $dateFormat);
+                                // Check if original date string contains time
                                 $hasTime = strpos($return_sale['date'], ' ') !== false && preg_match('/\d{1,2}:\d{2}/', $return_sale['date']);
                                 if ($hasTime) {
                                     $formattedDate = $dateTime->format($phpDateFormat . ' H:i');
+                                    // Preserve seconds if they exist
                                     if (preg_match('/:\d{2}:\d{2}/', $return_sale['date'])) {
                                         $formattedDate = $dateTime->format($phpDateFormat . ' H:i:s');
                                     }
@@ -77,41 +88,36 @@
                         </td>
                     </tr>
                     <tr>
-                        <td class="sret-meta-label">Return #:</td>
-                        <td class="sret-meta-value">{{$return_sale['Ref']}}</td>
+                        <td style="text-align: right; color: #6b7280; font-weight: 600;">Return #:</td>
+                        <td style="text-align: right; color: #1f2937; font-weight: 500;">{{$return_sale['Ref']}}</td>
                     </tr>
                     <tr>
-                        <td class="sret-meta-label">Sale Ref:</td>
-                        <td class="sret-meta-value">{{$return_sale['sale_ref']}}</td>
+                        <td style="text-align: right; color: #6b7280; font-weight: 600;">Sale Ref:</td>
+                        <td style="text-align: right; color: #1f2937; font-weight: 500;">{{$return_sale['sale_ref']}}</td>
                     </tr>
                     <tr>
-                        <td class="sret-meta-label">Status:</td>
-                        <td class="sret-meta-value--badge">
+                        <td style="text-align: right; color: #6b7280; font-weight: 600;">Status:</td>
+                        <td style="text-align: right;">
                             @php
-                                $sretStatusMap = [
-                                    'completed' => 'sret-badge sret-badge--ok',
-                                    'received' => 'sret-badge sret-badge--ok',
-                                    'pending' => 'sret-badge sret-badge--pending',
+                                $statusColors = [
+                                    'completed' => ['bg' => '#d1fae5', 'color' => '#065f46'],
+                                    'received' => ['bg' => '#d1fae5', 'color' => '#065f46'],
+                                    'pending' => ['bg' => '#fef3c7', 'color' => '#92400e'],
                                 ];
-                                $sretStatusKey = strtolower($return_sale['statut']);
-                                $sretStatusClass = $sretStatusMap[$sretStatusKey] ?? 'sret-badge sret-badge--default';
+                                $statusKey = strtolower($return_sale['statut']);
+                                $statusStyle = $statusColors[$statusKey] ?? ['bg' => '#e5e7eb', 'color' => '#374151'];
                             @endphp
-                            <span class="{{ $sretStatusClass }}">{{$return_sale['statut']}}</span>
+                            <span style="background: {{$statusStyle['bg']}}; color: {{$statusStyle['color']}}; padding: 3px 8px; border-radius: 3px; font-size: 7pt; font-weight: bold; text-transform: uppercase;">{{$return_sale['statut']}}</span>
                         </td>
                     </tr>
                     <tr>
-                        <td class="sret-meta-label">{{ __('pdf.payment') }}{{ $isRtl ? '' : ':' }}</td>
-                        <td class="sret-meta-value--badge">
+                        <td style="text-align: right; color: #6b7280; font-weight: 600;">{{ __('pdf.payment') }}{{ $isRtl ? '' : ':' }}</td>
+                        <td style="text-align: right;">
                             @php
-                                $sretPayMap = [
-                                    'completed' => 'sret-badge sret-badge--ok',
-                                    'received' => 'sret-badge sret-badge--ok',
-                                    'pending' => 'sret-badge sret-badge--pending',
-                                ];
-                                $sretPayKey = strtolower($return_sale['payment_status']);
-                                $sretPayClass = $sretPayMap[$sretPayKey] ?? 'sret-badge sret-badge--default';
+                                $paymentKey = strtolower($return_sale['payment_status']);
+                                $paymentStyle = $statusColors[$paymentKey] ?? ['bg' => '#e5e7eb', 'color' => '#374151'];
                             @endphp
-                            <span class="{{ $sretPayClass }}">{{$return_sale['payment_status']}}</span>
+                            <span style="background: {{$paymentStyle['bg']}}; color: {{$paymentStyle['color']}}; padding: 3px 8px; border-radius: 3px; font-size: 7pt; font-weight: bold; text-transform: uppercase;">{{$return_sale['payment_status']}}</span>
                         </td>
                     </tr>
                 </table>
@@ -119,54 +125,55 @@
         </tr>
     </table>
 
-    <div class="sret-divider"></div>
+    <!-- Divider -->
+    <div style="height: 2px; background: #ef4444; margin: 8px 0 10px 0;"></div>
 
-    <table class="sret-panels-table" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    <table style="width: 100%; margin-bottom: 12px;" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
         <tr>
-            <td class="sret-col-48">
-                <div class="sret-card">
-                    <div class="sret-card-hdr">
-                        <div class="sret-card-hdr-title">{{ __('pdf.customer_info') }}</div>
+            <td style="width: 48%; vertical-align: top;">
+                <div style="border: 1px solid #e5e7eb; border-radius: 4px; overflow: hidden;">
+                    <div style="background: #ef4444; padding: 5px 10px; border-bottom: 1px solid #dc2626; text-align: {{ $isRtl ? 'right' : 'left' }};">
+                        <div style="color: #ffffff; font-size: 9pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px;">{{ __('pdf.customer_info') }}</div>
                     </div>
-                    <div class="sret-card-body">
-                        <div class="sret-party-name">{{$return_sale['client_name']}}</div>
-                        <table class="sret-info-table" cellpadding="0" cellspacing="0">
+                    <div style="padding: 8px 10px; background: #fef2f2;">
+                        <div style="font-size: 10pt; font-weight: bold; color: #1f2937; margin-bottom: 4px; text-align: {{ $isRtl ? 'right' : 'left' }};">{{$return_sale['client_name']}}</div>
+                        <table style="width: 100%; font-size: 7.5pt; color: #6b7280; line-height: 1.5;" cellpadding="0" cellspacing="0">
                             @if($isRtl)
-                            <tr><td class="sret-info-cell-val">{{$return_sale['client_phone']}}</td><td class="sret-info-cell-lbl-rtl"><strong class="sret-strong">{{ __('pdf.phone') }}</strong></td></tr>
-                            <tr><td class="sret-info-cell-val">{{$return_sale['client_email']}}</td><td class="sret-info-cell-lbl-rtl"><strong class="sret-strong">{{ __('pdf.email') }}</strong></td></tr>
-                            <tr><td class="sret-info-cell-val">{{$return_sale['client_adr']}}</td><td class="sret-info-cell-lbl-rtl"><strong class="sret-strong">{{ __('pdf.address') }}</strong></td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left; direction: ltr;">{{$return_sale['client_phone']}}</td><td style="width: 32%; padding: 1px 0; vertical-align: top; text-align: right; direction: rtl;"><strong style="color: #1f2937;">{{ __('pdf.phone') }}</strong></td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left; direction: ltr;">{{$return_sale['client_email']}}</td><td style="padding: 1px 0; vertical-align: top; text-align: right; direction: rtl;"><strong style="color: #1f2937;">{{ __('pdf.email') }}</strong></td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left; direction: ltr;">{{$return_sale['client_adr']}}</td><td style="padding: 1px 0; vertical-align: top; text-align: right; direction: rtl;"><strong style="color: #1f2937;">{{ __('pdf.address') }}</strong></td></tr>
                             @if($return_sale['client_tax'])
-                            <tr><td class="sret-info-cell-val">{{$return_sale['client_tax']}}</td><td class="sret-info-cell-lbl-rtl"><strong class="sret-strong">{{ __('pdf.tax_no') }}</strong></td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left; direction: ltr;">{{$return_sale['client_tax']}}</td><td style="padding: 1px 0; vertical-align: top; text-align: right; direction: rtl;"><strong style="color: #1f2937;">{{ __('pdf.tax_no') }}</strong></td></tr>
                             @endif
                             @else
-                            <tr><td class="sret-info-cell-lbl-ltr"><strong class="sret-strong">{{ __('pdf.phone') }}:</strong></td><td class="sret-info-val-ltr">{{$return_sale['client_phone']}}</td></tr>
-                            <tr><td class="sret-info-cell-lbl-ltr"><strong class="sret-strong">{{ __('pdf.email') }}:</strong></td><td class="sret-info-val-ltr">{{$return_sale['client_email']}}</td></tr>
-                            <tr><td class="sret-info-cell-lbl-ltr"><strong class="sret-strong">{{ __('pdf.address') }}:</strong></td><td class="sret-info-val-ltr">{{$return_sale['client_adr']}}</td></tr>
+                            <tr><td style="width: 28%; padding: 1px 0; vertical-align: top; text-align: left;"><strong style="color: #1f2937;">{{ __('pdf.phone') }}:</strong></td><td style="padding: 1px 0; vertical-align: top; text-align: left;">{{$return_sale['client_phone']}}</td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left;"><strong style="color: #1f2937;">{{ __('pdf.email') }}:</strong></td><td style="padding: 1px 0; vertical-align: top; text-align: left;">{{$return_sale['client_email']}}</td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left;"><strong style="color: #1f2937;">{{ __('pdf.address') }}:</strong></td><td style="padding: 1px 0; vertical-align: top; text-align: left;">{{$return_sale['client_adr']}}</td></tr>
                             @if($return_sale['client_tax'])
-                            <tr><td class="sret-info-cell-lbl-ltr"><strong class="sret-strong">{{ __('pdf.tax_no') }}:</strong></td><td class="sret-info-val-ltr">{{$return_sale['client_tax']}}</td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left;"><strong style="color: #1f2937;">{{ __('pdf.tax_no') }}:</strong></td><td style="padding: 1px 0; vertical-align: top; text-align: left;">{{$return_sale['client_tax']}}</td></tr>
                             @endif
                             @endif
                         </table>
                     </div>
                 </div>
             </td>
-            <td class="sret-col-gap"></td>
-            <td class="sret-col-48">
-                <div class="sret-card">
-                    <div class="sret-card-hdr">
-                        <div class="sret-card-hdr-title">{{ __('pdf.company_info') }}</div>
+            <td style="width: 4%;"></td>
+            <td style="width: 48%; vertical-align: top;">
+                <div style="border: 1px solid #e5e7eb; border-radius: 4px; overflow: hidden;">
+                    <div style="background: #ef4444; padding: 5px 10px; border-bottom: 1px solid #dc2626; text-align: {{ $isRtl ? 'right' : 'left' }};">
+                        <div style="color: #ffffff; font-size: 9pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px;">{{ __('pdf.company_info') }}</div>
                     </div>
-                    <div class="sret-card-body">
-                        <div class="sret-party-name">{{$setting['CompanyName']}}</div>
-                        <table class="sret-info-table" cellpadding="0" cellspacing="0">
+                    <div style="padding: 8px 10px; background: #fef2f2;">
+                        <div style="font-size: 10pt; font-weight: bold; color: #1f2937; margin-bottom: 4px; text-align: {{ $isRtl ? 'right' : 'left' }};">{{$setting['CompanyName']}}</div>
+                        <table style="width: 100%; font-size: 7.5pt; color: #6b7280; line-height: 1.5;" cellpadding="0" cellspacing="0">
                             @if($isRtl)
-                            <tr><td class="sret-info-cell-val">{{$setting['CompanyPhone']}}</td><td class="sret-info-cell-lbl-rtl"><strong class="sret-strong">{{ __('pdf.phone') }}</strong></td></tr>
-                            <tr><td class="sret-info-cell-val">{{$setting['email']}}</td><td class="sret-info-cell-lbl-rtl"><strong class="sret-strong">{{ __('pdf.email') }}</strong></td></tr>
-                            <tr><td class="sret-info-cell-val">{{$setting['CompanyAdress']}}</td><td class="sret-info-cell-lbl-rtl"><strong class="sret-strong">{{ __('pdf.address') }}</strong></td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left; direction: ltr;">{{$setting['CompanyPhone']}}</td><td style="width: 32%; padding: 1px 0; vertical-align: top; text-align: right; direction: rtl;"><strong style="color: #1f2937;">{{ __('pdf.phone') }}</strong></td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left; direction: ltr;">{{$setting['email']}}</td><td style="padding: 1px 0; vertical-align: top; text-align: right; direction: rtl;"><strong style="color: #1f2937;">{{ __('pdf.email') }}</strong></td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left; direction: ltr;">{{$setting['CompanyAdress']}}</td><td style="padding: 1px 0; vertical-align: top; text-align: right; direction: rtl;"><strong style="color: #1f2937;">{{ __('pdf.address') }}</strong></td></tr>
                             @else
-                            <tr><td class="sret-info-cell-lbl-ltr"><strong class="sret-strong">{{ __('pdf.phone') }}:</strong></td><td class="sret-info-val-ltr">{{$setting['CompanyPhone']}}</td></tr>
-                            <tr><td class="sret-info-cell-lbl-ltr"><strong class="sret-strong">{{ __('pdf.email') }}:</strong></td><td class="sret-info-val-ltr">{{$setting['email']}}</td></tr>
-                            <tr><td class="sret-info-cell-lbl-ltr"><strong class="sret-strong">{{ __('pdf.address') }}:</strong></td><td class="sret-info-val-ltr">{{$setting['CompanyAdress']}}</td></tr>
+                            <tr><td style="width: 28%; padding: 1px 0; vertical-align: top; text-align: left;"><strong style="color: #1f2937;">{{ __('pdf.phone') }}:</strong></td><td style="padding: 1px 0; vertical-align: top; text-align: left;">{{$setting['CompanyPhone']}}</td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left;"><strong style="color: #1f2937;">{{ __('pdf.email') }}:</strong></td><td style="padding: 1px 0; vertical-align: top; text-align: left;">{{$setting['email']}}</td></tr>
+                            <tr><td style="padding: 1px 0; vertical-align: top; text-align: left;"><strong style="color: #1f2937;">{{ __('pdf.address') }}:</strong></td><td style="padding: 1px 0; vertical-align: top; text-align: left;">{{$setting['CompanyAdress']}}</td></tr>
                             @endif
                         </table>
                     </div>
@@ -175,76 +182,159 @@
         </tr>
     </table>
 
-    <table class="sret-items-table" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px; border: 1px solid #e5e7eb;" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
         <thead>
-            <tr class="sret-items-thead">
-                <th class="sret-th">{{ __('pdf.product') }}</th>
-                <th class="sret-th sret-th--right">{{ __('pdf.price') }}</th>
-                <th class="sret-th sret-th--right">{{ __('pdf.qty') }}</th>
-                <th class="sret-th sret-th--right">{{ __('pdf.disc') }}</th>
-                <th class="sret-th sret-th--right">{{ __('pdf.tax') }}</th>
-                <th class="sret-th sret-th--right">{{ __('pdf.total') }}</th>
+            <tr style="background: #ef4444;">
+                <th style="padding: 6px 5px; text-align: {{ $isRtl ? 'right' : 'left' }}; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; border-right: 1px solid rgba(255,255,255,0.2);">{{ __('pdf.product') }}</th>
+                <th style="padding: 6px 5px; text-align: right; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; border-right: 1px solid rgba(255,255,255,0.2);">{{ __('pdf.price') }}</th>
+                <th style="padding: 6px 5px; text-align: right; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; border-right: 1px solid rgba(255,255,255,0.2);">{{ __('pdf.qty') }}</th>
+                <th style="padding: 6px 5px; text-align: right; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; border-right: 1px solid rgba(255,255,255,0.2);">{{ __('pdf.disc') }}</th>
+                <th style="padding: 6px 5px; text-align: right; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; border-right: 1px solid rgba(255,255,255,0.2);">{{ __('pdf.tax') }}</th>
+                <th style="padding: 6px 5px; text-align: right; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase;">{{ __('pdf.total') }}</th>
             </tr>
         </thead>
         <tbody>
-            @php $rowIndex = 0; @endphp
-            @foreach ($details as $detail)
             @php
-                $sretRowClass = ($rowIndex % 2 == 0) ? 'sret-item-row sret-item-row--even' : 'sret-item-row sret-item-row--odd';
-                $rowIndex++;
+                $rowIndex = 0;
+                $pdfDateFormat = $setting['date_format'] ?? 'YYYY-MM-DD';
+                $phpBatchDateFormat = str_replace(['YYYY', 'MM', 'DD'], ['Y', 'm', 'd'], $pdfDateFormat);
+                $formatBatchDate = function ($d) use ($phpBatchDateFormat) {
+                    if (empty($d)) return null;
+                    try { return \Carbon\Carbon::parse($d)->format($phpBatchDateFormat); }
+                    catch (\Exception $e) { return (string) $d; }
+                };
             @endphp
-            <tr class="{{ $sretRowClass }}">
-                <td class="sret-item-main">
-                    <div class="sret-item-name">{{$detail['name']}}</div>
-                    <div class="sret-item-code">{{ __('pdf.code') }} {{$detail['code']}}</div>
+            @foreach ($details as $detail)
+            <tr style="border-bottom: 1px solid #e5e7eb; background: {{$rowIndex % 2 == 0 ? '#ffffff' : '#fef2f2'}};">
+                <td style="padding: 5px; vertical-align: top;">
+                    <div style="font-weight: 600; font-size: 8.5pt; color: #1f2937; margin-bottom: 1px;">{{$detail['name']}}</div>
+                    <div style="font-size: 7pt; color: #6b7280;">{{ __('pdf.code') }} {{$detail['code']}}</div>
                     @if($detail['is_imei'] && $detail['imei_number'] !==null)
-                        <div class="sret-item-imei">{{ __('pdf.sn') }} {{$detail['imei_number']}}</div>
+                        <div style="font-size: 7pt; color: #3b82f6; margin-top: 1px;">{{ __('pdf.sn') }} {{$detail['imei_number']}}</div>
                     @endif
                 </td>
-                <td class="sret-cell-num">{{$detail['price']}}</td>
-                <td class="sret-cell-num">{{$detail['quantity']}} {{$detail['unitSale']}}</td>
-                <td class="sret-cell-num sret-cell-disc">{{$detail['DiscountNet']}}</td>
-                <td class="sret-cell-num">{{$detail['taxe']}}</td>
-                <td class="sret-cell-num sret-cell-total">{{$detail['total']}}</td>
+                <td style="padding: 5px; text-align: right; font-size: 8.5pt; color: #1f2937;">{{$detail['price']}}</td>
+                <td style="padding: 5px; text-align: right; font-size: 8.5pt; color: #1f2937;">{{$detail['quantity']}} {{$detail['unitSale']}}</td>
+                <td style="padding: 5px; text-align: right; font-size: 8.5pt; color: #10b981;">{{$detail['DiscountNet']}}</td>
+                <td style="padding: 5px; text-align: right; font-size: 8.5pt; color: #1f2937;">{{$detail['taxe']}}</td>
+                <td style="padding: 5px; text-align: right; font-size: 9pt; font-weight: bold; color: #ef4444;">{{$detail['total']}}</td>
             </tr>
+            @if(!empty($detail['is_batch_tracked']) && !empty($detail['batches']))
+            <tr style="background: #ffffff;">
+                <td colspan="6" style="padding: 0; background: #ffffff;">
+                    <div style="margin: 4px 6px 8px 6px; border: 1px solid #e0e7ff; border-radius: 5px; overflow: hidden; background: #f8faff;">
+                        <table style="width: 100%; border-collapse: collapse;" cellpadding="0" cellspacing="0">
+                            <tr style="background: #4f46e5;">
+                                <td style="padding: 5px 10px; text-align: {{ $isRtl ? 'right' : 'left' }}; color: #ffffff; font-size: 8pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px;">{{ __('pdf.batches') }}</td>
+                                <td style="padding: 5px 10px; text-align: {{ $isRtl ? 'left' : 'right' }};">
+                                    <span style="display: inline-block; background: #6d6ff2; color: #ffffff; font-size: 7pt; font-weight: bold; padding: 1px 8px; border-radius: 8px;">{{ count($detail['batches']) }}</span>
+                                </td>
+                            </tr>
+                        </table>
+                        <table style="width: 100%; border-collapse: collapse; font-size: 7.5pt;" cellpadding="0" cellspacing="0">
+                            <thead>
+                                <tr style="background: #eef2ff;">
+                                    <th style="padding: 5px 8px; text-align: {{ $isRtl ? 'right' : 'left' }}; color: #3730a3; font-weight: bold; text-transform: uppercase; font-size: 7pt; letter-spacing: 0.3px; border-bottom: 1px solid #c7d2fe;">{{ __('pdf.batch_no') }}</th>
+                                    <th style="padding: 5px 8px; text-align: {{ $isRtl ? 'right' : 'left' }}; color: #3730a3; font-weight: bold; text-transform: uppercase; font-size: 7pt; letter-spacing: 0.3px; border-bottom: 1px solid #c7d2fe;">{{ __('pdf.mfg') }}</th>
+                                    <th style="padding: 5px 8px; text-align: {{ $isRtl ? 'right' : 'left' }}; color: #3730a3; font-weight: bold; text-transform: uppercase; font-size: 7pt; letter-spacing: 0.3px; border-bottom: 1px solid #c7d2fe;">{{ __('pdf.exp') }}</th>
+                                    <th style="padding: 5px 8px; text-align: right; color: #3730a3; font-weight: bold; text-transform: uppercase; font-size: 7pt; letter-spacing: 0.3px; border-bottom: 1px solid #c7d2fe;">{{ __('pdf.qty') }}</th>
+                                    <th style="padding: 5px 8px; text-align: right; color: #3730a3; font-weight: bold; text-transform: uppercase; font-size: 7pt; letter-spacing: 0.3px; border-bottom: 1px solid #c7d2fe;">{{ __('pdf.price') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($detail['batches'] as $bIdx => $b)
+                                    @php
+                                        $expiryStyle = 'background: #f3f4f6; color: #6b7280;';
+                                        if (!empty($b['expiry_date'])) {
+                                            try {
+                                                $expDate = \Carbon\Carbon::parse($b['expiry_date'])->startOfDay();
+                                                $today = \Carbon\Carbon::now()->startOfDay();
+                                                $diffDays = $today->diffInDays($expDate, false);
+                                                if ($diffDays < 0) { $expiryStyle = 'background: #fee2e2; color: #991b1b;'; }
+                                                elseif ($diffDays <= 30) { $expiryStyle = 'background: #fef3c7; color: #92400e;'; }
+                                                else { $expiryStyle = 'background: #d1fae5; color: #065f46;'; }
+                                            } catch (\Exception $e) {}
+                                        }
+                                        $qtyStr = number_format((float)($b['qty'] ?? 0), 2, '.', '');
+                                        $unitPrice = isset($b['unit_price']) && $b['unit_price'] !== null
+                                            ? $symbol.' '.formatPrice((float)$b['unit_price'], 2, $priceFormat)
+                                            : '—';
+                                        $rowBg = $bIdx % 2 === 1 ? '#f8faff' : '#ffffff';
+                                        $mfgFormatted = $formatBatchDate($b['mfg_date'] ?? null);
+                                        $expFormatted = $formatBatchDate($b['expiry_date'] ?? null);
+                                    @endphp
+                                    <tr style="background: {{ $rowBg }}; border-top: 1px solid #e0e7ff;">
+                                        <td style="padding: 5px 8px; text-align: {{ $isRtl ? 'right' : 'left' }}; font-weight: bold; color: #1f2937;">
+                                            @if(!empty($b['batch_no']))
+                                                {{ $b['batch_no'] }}
+                                            @else
+                                                <span style="color: #9ca3af; font-style: italic;">—</span>
+                                            @endif
+                                        </td>
+                                        <td style="padding: 5px 8px; text-align: {{ $isRtl ? 'right' : 'left' }}; color: #374151;">
+                                            @if($mfgFormatted)
+                                                {{ $mfgFormatted }}
+                                            @else
+                                                <span style="color: #9ca3af;">—</span>
+                                            @endif
+                                        </td>
+                                        <td style="padding: 5px 8px; text-align: {{ $isRtl ? 'right' : 'left' }};">
+                                            @if($expFormatted)
+                                                <span style="display: inline-block; padding: 2px 8px; border-radius: 8px; font-size: 7pt; font-weight: bold; {{ $expiryStyle }}">{{ $expFormatted }}</span>
+                                            @else
+                                                <span style="color: #9ca3af;">—</span>
+                                            @endif
+                                        </td>
+                                        <td style="padding: 5px 8px; text-align: right; color: #1f2937; font-weight: bold;">{{ $qtyStr }} {{ $detail['unitSale'] }}</td>
+                                        <td style="padding: 5px 8px; text-align: right; color: #4f46e5; font-weight: bold;">{{ $unitPrice }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </td>
+            </tr>
+            @endif
+            @php $rowIndex++; @endphp
             @endforeach
         </tbody>
     </table>
 
-    <table class="sret-summary-outer" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    @php $tdAmountLeft = 'padding: 5px 10px; font-size: 8.5pt; font-weight: 600; text-align: left; direction: ltr;'; $tdLabelRight = 'padding: 5px 10px; font-size: 8pt; font-weight: 600; text-align: right; direction: rtl;'; @endphp
+    <table style="width: 100%; margin-bottom: 10px;" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
         <tr>
-            <td class="sret-summary-spacer"></td>
-            <td class="sret-summary-cell">
-                <table class="sret-summary-table" cellpadding="0" cellspacing="0">
+            <td style="width: 58%;"></td>
+            <td style="width: 42%; vertical-align: top; text-align: {{ $isRtl ? 'right' : 'left' }};">
+                <table style="width: 100%; border: 1px solid #e5e7eb; border-radius: 4px; border-collapse: collapse;" cellpadding="0" cellspacing="0">
                     @if($isRtl)
-                    <tr class="sret-sum-row sret-sum-row--pink"><td class="sret-sum-amt-rtl">{{$symbol}} {{formatPrice((float)($return_sale['GrandTotal'] - $return_sale['TaxNet'] + $return_sale['discount'] - $return_sale['shipping']), 2, $priceFormat)}}</td><td class="sret-sum-lbl-rtl">{{ __('pdf.subtotal') }}{!! $rtlLabelSuffix !!}</td></tr>
-                    <tr class="sret-sum-row sret-sum-row--white"><td class="sret-sum-amt-rtl">{{$symbol}} {{formatPrice((float)$return_sale['TaxNet'], 2, $priceFormat)}}</td><td class="sret-sum-lbl-rtl">{{ __('pdf.order_tax') }}{!! $rtlLabelSuffix !!}</td></tr>
-                    <tr class="sret-sum-row sret-sum-row--pink"><td class="sret-sum-amt-rtl sret-sum-amt-rtl--disc">- {{$symbol}} {{formatPrice((float)$return_sale['discount'], 2, $priceFormat)}}</td><td class="sret-sum-lbl-rtl">{{ __('pdf.discount') }}{!! $rtlLabelSuffix !!}</td></tr>
-                    <tr class="sret-sum-row sret-sum-row--white"><td class="sret-sum-amt-rtl">{{$symbol}} {{formatPrice((float)$return_sale['shipping'], 2, $priceFormat)}}</td><td class="sret-sum-lbl-rtl">{{ __('pdf.shipping') }}{!! $rtlLabelSuffix !!}</td></tr>
-                    <tr class="sret-sum-row sret-sum-row--total"><td class="sret-sum-amt-total-rtl">{{$symbol}} {{formatPrice((float)$return_sale['GrandTotal'], 2, $priceFormat)}}</td><td class="sret-sum-lbl-total-rtl">{{ __('pdf.total_return') }}{!! $rtlLabelSuffix !!}</td></tr>
-                    <tr class="sret-sum-row sret-sum-row--paid"><td class="sret-sum-amt-paid-rtl">{{$symbol}} {{formatPrice((float)$return_sale['paid_amount'], 2, $priceFormat)}}</td><td class="sret-sum-lbl-paid-rtl">{{ __('pdf.refunded') }}{!! $rtlLabelSuffix !!}</td></tr>
-                    <tr class="sret-sum-row sret-sum-row--due"><td class="sret-sum-amt-due-rtl">{{$symbol}} {{formatPrice((float)$return_sale['due'], 2, $priceFormat)}}</td><td class="sret-sum-lbl-due-rtl">{{ __('pdf.amount_due') }}{!! $rtlLabelSuffix !!}</td></tr>
+                    <tr style="background: #fef2f2; border-bottom: 1px solid #e5e7eb;"><td style="{{ $tdAmountLeft }} color: #1f2937;">{{$symbol}} {{formatPrice((float)($return_sale['GrandTotal'] - $return_sale['TaxNet'] + $return_sale['discount'] - $return_sale['shipping']), 2, $priceFormat)}}</td><td style="{{ $tdLabelRight }} color: #6b7280;">{{ __('pdf.subtotal') }}{!! $rtlLabelSuffix !!}</td></tr>
+                    <tr style="background: #ffffff; border-bottom: 1px solid #e5e7eb;"><td style="{{ $tdAmountLeft }} color: #1f2937;">{{$symbol}} {{formatPrice((float)$return_sale['TaxNet'], 2, $priceFormat)}}</td><td style="{{ $tdLabelRight }} color: #6b7280;">{{ __('pdf.order_tax') }}{!! $rtlLabelSuffix !!}</td></tr>
+                    <tr style="background: #fef2f2; border-bottom: 1px solid #e5e7eb;"><td style="{{ $tdAmountLeft }} color: #10b981;">- {{$symbol}} {{formatPrice((float)$return_sale['discount'], 2, $priceFormat)}}</td><td style="{{ $tdLabelRight }} color: #6b7280;">{{ __('pdf.discount') }}{!! $rtlLabelSuffix !!}</td></tr>
+                    <tr style="background: #ffffff; border-bottom: 1px solid #e5e7eb;"><td style="{{ $tdAmountLeft }} color: #1f2937;">{{$symbol}} {{formatPrice((float)$return_sale['shipping'], 2, $priceFormat)}}</td><td style="{{ $tdLabelRight }} color: #6b7280;">{{ __('pdf.shipping') }}{!! $rtlLabelSuffix !!}</td></tr>
+                    <tr style="background: #ef4444;"><td style="padding: 8px 10px; font-size: 11pt; font-weight: bold; color: #ffffff; text-align: left; direction: ltr;">{{$symbol}} {{formatPrice((float)$return_sale['GrandTotal'], 2, $priceFormat)}}</td><td style="padding: 8px 10px; font-size: 10pt; font-weight: bold; color: #ffffff; text-align: right; direction: rtl;">{{ __('pdf.total_return') }}{!! $rtlLabelSuffix !!}</td></tr>
+                    <tr style="background: #d1fae5;"><td style="padding: 6px 10px; font-size: 9pt; font-weight: bold; color: #065f46; text-align: left; direction: ltr;">{{$symbol}} {{formatPrice((float)$return_sale['paid_amount'], 2, $priceFormat)}}</td><td style="padding: 6px 10px; font-size: 8.5pt; font-weight: bold; color: #065f46; text-align: right; direction: rtl;">{{ __('pdf.refunded') }}{!! $rtlLabelSuffix !!}</td></tr>
+                    <tr style="background: #fef3c7;"><td style="padding: 6px 10px; font-size: 9pt; font-weight: bold; color: #92400e; text-align: left; direction: ltr;">{{$symbol}} {{formatPrice((float)$return_sale['due'], 2, $priceFormat)}}</td><td style="padding: 6px 10px; font-size: 8.5pt; font-weight: bold; color: #92400e; text-align: right; direction: rtl;">{{ __('pdf.amount_due') }}{!! $rtlLabelSuffix !!}</td></tr>
                     @else
-                    <tr class="sret-sum-row sret-sum-row--pink"><td class="sret-sum-label-ltr">{{ __('pdf.subtotal') }}</td><td class="sret-sum-val-ltr">{{$symbol}} {{formatPrice((float)($return_sale['GrandTotal'] - $return_sale['TaxNet'] + $return_sale['discount'] - $return_sale['shipping']), 2, $priceFormat)}}</td></tr>
-                    <tr class="sret-sum-row sret-sum-row--white"><td class="sret-sum-label-ltr">{{ __('pdf.order_tax') }}</td><td class="sret-sum-val-ltr">{{$symbol}} {{formatPrice((float)$return_sale['TaxNet'], 2, $priceFormat)}}</td></tr>
-                    <tr class="sret-sum-row sret-sum-row--pink"><td class="sret-sum-label-ltr">{{ __('pdf.discount') }}</td><td class="sret-sum-val-ltr sret-sum-val-ltr--disc">- {{$symbol}} {{formatPrice((float)$return_sale['discount'], 2, $priceFormat)}}</td></tr>
-                    <tr class="sret-sum-row sret-sum-row--white"><td class="sret-sum-label-ltr">{{ __('pdf.shipping') }}</td><td class="sret-sum-val-ltr">{{$symbol}} {{formatPrice((float)$return_sale['shipping'], 2, $priceFormat)}}</td></tr>
-                    <tr class="sret-sum-row sret-sum-row--total"><td class="sret-sum-label-total-ltr">{{ __('pdf.total_return') }}</td><td class="sret-sum-val-total-ltr">{{$symbol}} {{formatPrice((float)$return_sale['GrandTotal'], 2, $priceFormat)}}</td></tr>
-                    <tr class="sret-sum-row sret-sum-row--paid"><td class="sret-sum-label-paid-ltr">{{ __('pdf.refunded') }}</td><td class="sret-sum-val-paid-ltr">{{$symbol}} {{formatPrice((float)$return_sale['paid_amount'], 2, $priceFormat)}}</td></tr>
-                    <tr class="sret-sum-row sret-sum-row--due"><td class="sret-sum-label-due-ltr">{{ __('pdf.amount_due') }}</td><td class="sret-sum-val-due-ltr">{{$symbol}} {{formatPrice((float)$return_sale['due'], 2, $priceFormat)}}</td></tr>
+                    <tr style="background: #fef2f2; border-bottom: 1px solid #e5e7eb;"><td style="padding: 5px 10px; font-size: 8pt; font-weight: 600; color: #6b7280;">{{ __('pdf.subtotal') }}</td><td style="padding: 5px 10px; text-align: right; font-size: 8.5pt; font-weight: 600; color: #1f2937;">{{$symbol}} {{formatPrice((float)($return_sale['GrandTotal'] - $return_sale['TaxNet'] + $return_sale['discount'] - $return_sale['shipping']), 2, $priceFormat)}}</td></tr>
+                    <tr style="background: #ffffff; border-bottom: 1px solid #e5e7eb;"><td style="padding: 5px 10px; font-size: 8pt; font-weight: 600; color: #6b7280;">{{ __('pdf.order_tax') }}</td><td style="padding: 5px 10px; text-align: right; font-size: 8.5pt; font-weight: 600; color: #1f2937;">{{$symbol}} {{formatPrice((float)$return_sale['TaxNet'], 2, $priceFormat)}}</td></tr>
+                    <tr style="background: #fef2f2; border-bottom: 1px solid #e5e7eb;"><td style="padding: 5px 10px; font-size: 8pt; font-weight: 600; color: #6b7280;">{{ __('pdf.discount') }}</td><td style="padding: 5px 10px; text-align: right; font-size: 8.5pt; font-weight: 600; color: #10b981;">- {{$symbol}} {{formatPrice((float)$return_sale['discount'], 2, $priceFormat)}}</td></tr>
+                    <tr style="background: #ffffff; border-bottom: 1px solid #e5e7eb;"><td style="padding: 5px 10px; font-size: 8pt; font-weight: 600; color: #6b7280;">{{ __('pdf.shipping') }}</td><td style="padding: 5px 10px; text-align: right; font-size: 8.5pt; font-weight: 600; color: #1f2937;">{{$symbol}} {{formatPrice((float)$return_sale['shipping'], 2, $priceFormat)}}</td></tr>
+                    <tr style="background: #ef4444;"><td style="padding: 8px 10px; font-size: 10pt; font-weight: bold; color: #ffffff;">{{ __('pdf.total_return') }}</td><td style="padding: 8px 10px; text-align: right; font-size: 11pt; font-weight: bold; color: #ffffff;">{{$symbol}} {{formatPrice((float)$return_sale['GrandTotal'], 2, $priceFormat)}}</td></tr>
+                    <tr style="background: #d1fae5;"><td style="padding: 6px 10px; font-size: 8.5pt; font-weight: bold; color: #065f46;">{{ __('pdf.refunded') }}</td><td style="padding: 6px 10px; text-align: right; font-size: 9pt; font-weight: bold; color: #065f46;">{{$symbol}} {{formatPrice((float)$return_sale['paid_amount'], 2, $priceFormat)}}</td></tr>
+                    <tr style="background: #fef3c7;"><td style="padding: 6px 10px; font-size: 8.5pt; font-weight: bold; color: #92400e;">{{ __('pdf.amount_due') }}</td><td style="padding: 6px 10px; text-align: right; font-size: 9pt; font-weight: bold; color: #92400e;">{{$symbol}} {{formatPrice((float)$return_sale['due'], 2, $priceFormat)}}</td></tr>
                     @endif
                 </table>
             </td>
         </tr>
     </table>
 
-    <div class="sret-footer">
+    <div style="margin-top: 15px; padding-top: 10px; border-top: 2px solid #e5e7eb; text-align: {{ $isRtl ? 'right' : 'left' }};">
         @if($setting['is_invoice_footer'] && $setting['invoice_footer'] !==null)
-            <div class="sret-footer-note {{ $isRtl ? 'sret-footer-note--rtl' : 'sret-footer-note--ltr' }}">
-                <p class="sret-footer-note-text">{{$setting['invoice_footer']}}</p>
+            <div style="padding: 8px 10px; background: #fef2f2; border-{{ $isRtl ? 'right' : 'left' }}: 3px solid #ef4444; border-radius: 3px; margin-bottom: 10px;">
+                <p style="font-size: 7.5pt; color: #6b7280; line-height: 1.5; margin: 0;">{{$setting['invoice_footer']}}</p>
             </div>
         @endif
-        <p class="sret-footer-thanks">{{ __('pdf.thank_you') }}</p>
+        <p style="font-size: 10pt; font-weight: bold; color: #ef4444; margin: 0; letter-spacing: 0.3px;">{{ __('pdf.thank_you') }}</p>
     </div>
 </body>
 </html>

@@ -477,6 +477,256 @@ class AccountingHelper
         });
     }
 
+    public static function fromPurchaseReturn($purchaseReturn): void
+    {
+        self::safe(function () use ($purchaseReturn) {
+            $apCoaId = self::getOrCreateCoa('2100-AP', 'Accounts Payable', 'liability');
+            $retCoaId = self::getOrCreateCoa('5010-PRET', 'Purchase Returns', 'expense');
+            $amount = (float) ($purchaseReturn->GrandTotal ?? 0);
+            if ($amount <= 0) {
+                return;
+            }
+            self::createBalancedEntry([
+                'journal' => [
+                    'date' => self::dateFrom($purchaseReturn->date ?? null),
+                    'description' => 'Purchase Return #'.($purchaseReturn->Ref ?? $purchaseReturn->id ?? ''),
+                    'reference_type' => 'purchase_return',
+                    'reference_id' => $purchaseReturn->id ?? null,
+                ],
+                'lines' => [
+                    ['coa_id' => $apCoaId,  'debit' => $amount, 'credit' => 0,       'memo' => 'Reduce A/P'],
+                    ['coa_id' => $retCoaId, 'debit' => 0,       'credit' => $amount, 'memo' => 'Purchase Return'],
+                ],
+            ]);
+        });
+    }
+
+    public static function fromPurchaseReturnAdjustment($purchaseReturn): void
+    {
+        self::safe(function () use ($purchaseReturn) {
+            $current = self::getPostedAmount('purchase_return', $purchaseReturn->id ?? 0);
+            $target = (float) ($purchaseReturn->GrandTotal ?? 0);
+            $delta = round($target - $current, 6);
+            if (abs($delta) <= 0.0001) {
+                return;
+            }
+            $apCoaId = self::getOrCreateCoa('2100-AP', 'Accounts Payable', 'liability');
+            $retCoaId = self::getOrCreateCoa('5010-PRET', 'Purchase Returns', 'expense');
+            if ($delta > 0) {
+                self::createBalancedEntry([
+                    'journal' => [
+                        'date' => self::dateFrom($purchaseReturn->date ?? null),
+                        'description' => 'Purchase Return Adjustment #'.($purchaseReturn->Ref ?? $purchaseReturn->id ?? ''),
+                        'reference_type' => 'purchase_return',
+                        'reference_id' => $purchaseReturn->id ?? null,
+                    ],
+                    'lines' => [
+                        ['coa_id' => $apCoaId,  'debit' => $delta, 'credit' => 0,      'memo' => 'A/P Adj'],
+                        ['coa_id' => $retCoaId, 'debit' => 0,      'credit' => $delta, 'memo' => 'Return Adj'],
+                    ],
+                ]);
+            } else {
+                $delta = abs($delta);
+                self::createBalancedEntry([
+                    'journal' => [
+                        'date' => self::dateFrom($purchaseReturn->date ?? null),
+                        'description' => 'Purchase Return Adjustment #'.($purchaseReturn->Ref ?? $purchaseReturn->id ?? ''),
+                        'reference_type' => 'purchase_return',
+                        'reference_id' => $purchaseReturn->id ?? null,
+                    ],
+                    'lines' => [
+                        ['coa_id' => $retCoaId, 'debit' => $delta, 'credit' => 0,      'memo' => 'Return Adj'],
+                        ['coa_id' => $apCoaId,  'debit' => 0,      'credit' => $delta, 'memo' => 'A/P Adj'],
+                    ],
+                ]);
+            }
+        });
+    }
+
+    public static function reversePurchaseReturn($purchaseReturn): void
+    {
+        self::reverseByReference('purchase_return', $purchaseReturn->id ?? 0, 'Reverse Purchase Return #'.($purchaseReturn->Ref ?? $purchaseReturn->id ?? ''));
+    }
+
+    public static function fromSaleReturnAdjustment($saleReturn): void
+    {
+        self::safe(function () use ($saleReturn) {
+            $current = self::getPostedAmount('sale_return', $saleReturn->id ?? 0);
+            $target = (float) ($saleReturn->GrandTotal ?? 0);
+            $delta = round($target - $current, 6);
+            if (abs($delta) <= 0.0001) {
+                return;
+            }
+            $arCoaId = self::getOrCreateCoa('1100-AR', 'Accounts Receivable', 'asset');
+            $retCoaId = self::getOrCreateCoa('4010-RET', 'Sales Returns', 'income');
+            if ($delta > 0) {
+                self::createBalancedEntry([
+                    'journal' => [
+                        'date' => self::dateFrom($saleReturn->date ?? null),
+                        'description' => 'Sale Return Adjustment #'.($saleReturn->Ref ?? $saleReturn->id ?? ''),
+                        'reference_type' => 'sale_return',
+                        'reference_id' => $saleReturn->id ?? null,
+                    ],
+                    'lines' => [
+                        ['coa_id' => $retCoaId, 'debit' => $delta, 'credit' => 0,      'memo' => 'Return Adj'],
+                        ['coa_id' => $arCoaId,  'debit' => 0,      'credit' => $delta, 'memo' => 'A/R Adj'],
+                    ],
+                ]);
+            } else {
+                $delta = abs($delta);
+                self::createBalancedEntry([
+                    'journal' => [
+                        'date' => self::dateFrom($saleReturn->date ?? null),
+                        'description' => 'Sale Return Adjustment #'.($saleReturn->Ref ?? $saleReturn->id ?? ''),
+                        'reference_type' => 'sale_return',
+                        'reference_id' => $saleReturn->id ?? null,
+                    ],
+                    'lines' => [
+                        ['coa_id' => $arCoaId,  'debit' => $delta, 'credit' => 0,      'memo' => 'A/R Adj'],
+                        ['coa_id' => $retCoaId, 'debit' => 0,      'credit' => $delta, 'memo' => 'Return Adj'],
+                    ],
+                ]);
+            }
+        });
+    }
+
+    public static function reverseSaleReturn($saleReturn): void
+    {
+        self::reverseByReference('sale_return', $saleReturn->id ?? 0, 'Reverse Sale Return #'.($saleReturn->Ref ?? $saleReturn->id ?? ''));
+    }
+
+    public static function fromPaymentSaleReturn($payment): void
+    {
+        self::safe(function () use ($payment) {
+            $cashCoaId = self::getOrCreateCoaForLegacyAccount($payment->account_id);
+            if (! $cashCoaId) {
+                $cashCoaId = self::getOrCreateCoa('1000-CASH', 'Cash', 'asset');
+            }
+            $arCoaId = self::getOrCreateCoa('1100-AR', 'Accounts Receivable', 'asset');
+            $amount = (float) ($payment->montant ?? $payment->amount ?? 0);
+            if ($amount <= 0) {
+                return;
+            }
+            self::createBalancedEntry([
+                'journal' => [
+                    'date' => self::dateFrom($payment->date ?? null),
+                    'description' => 'Payment Sale Return #'.($payment->id ?? ''),
+                    'reference_type' => 'payment_sale_return',
+                    'reference_id' => $payment->id ?? null,
+                ],
+                'lines' => [
+                    ['coa_id' => $arCoaId,   'debit' => $amount, 'credit' => 0,       'memo' => 'Settle Customer Credit'],
+                    ['coa_id' => $cashCoaId, 'debit' => 0,       'credit' => $amount, 'memo' => 'Cash Refunded'],
+                ],
+            ]);
+        });
+    }
+
+    public static function reversePaymentSaleReturn($payment): void
+    {
+        self::safe(function () use ($payment) {
+            $cashCoaId = self::getOrCreateCoaForLegacyAccount($payment->account_id);
+            if (! $cashCoaId) {
+                $cashCoaId = self::getOrCreateCoa('1000-CASH', 'Cash', 'asset');
+            }
+            $arCoaId = self::getOrCreateCoa('1100-AR', 'Accounts Receivable', 'asset');
+            $amount = (float) ($payment->montant ?? $payment->amount ?? 0);
+            if ($amount <= 0) {
+                return;
+            }
+            self::createBalancedEntry([
+                'journal' => [
+                    'date' => self::dateFrom($payment->date ?? null),
+                    'description' => 'Reversal Payment Sale Return #'.($payment->id ?? ''),
+                    'reference_type' => 'payment_sale_return',
+                    'reference_id' => $payment->id ?? null,
+                ],
+                'lines' => [
+                    ['coa_id' => $cashCoaId, 'debit' => $amount, 'credit' => 0,       'memo' => 'Cash Reinstated'],
+                    ['coa_id' => $arCoaId,   'debit' => 0,       'credit' => $amount, 'memo' => 'Reinstate Customer Credit'],
+                ],
+            ]);
+        });
+    }
+
+    public static function fromPaymentPurchaseReturn($payment): void
+    {
+        self::safe(function () use ($payment) {
+            $cashCoaId = self::getOrCreateCoaForLegacyAccount($payment->account_id);
+            if (! $cashCoaId) {
+                $cashCoaId = self::getOrCreateCoa('1000-CASH', 'Cash', 'asset');
+            }
+            $apCoaId = self::getOrCreateCoa('2100-AP', 'Accounts Payable', 'liability');
+            $amount = (float) ($payment->montant ?? $payment->amount ?? 0);
+            if ($amount <= 0) {
+                return;
+            }
+            self::createBalancedEntry([
+                'journal' => [
+                    'date' => self::dateFrom($payment->date ?? null),
+                    'description' => 'Payment Purchase Return #'.($payment->id ?? ''),
+                    'reference_type' => 'payment_purchase_return',
+                    'reference_id' => $payment->id ?? null,
+                ],
+                'lines' => [
+                    ['coa_id' => $cashCoaId, 'debit' => $amount, 'credit' => 0,       'memo' => 'Cash Received'],
+                    ['coa_id' => $apCoaId,   'debit' => 0,       'credit' => $amount, 'memo' => 'Settle Supplier Credit'],
+                ],
+            ]);
+        });
+    }
+
+    public static function reversePaymentPurchaseReturn($payment): void
+    {
+        self::safe(function () use ($payment) {
+            $cashCoaId = self::getOrCreateCoaForLegacyAccount($payment->account_id);
+            if (! $cashCoaId) {
+                $cashCoaId = self::getOrCreateCoa('1000-CASH', 'Cash', 'asset');
+            }
+            $apCoaId = self::getOrCreateCoa('2100-AP', 'Accounts Payable', 'liability');
+            $amount = (float) ($payment->montant ?? $payment->amount ?? 0);
+            if ($amount <= 0) {
+                return;
+            }
+            self::createBalancedEntry([
+                'journal' => [
+                    'date' => self::dateFrom($payment->date ?? null),
+                    'description' => 'Reversal Payment Purchase Return #'.($payment->id ?? ''),
+                    'reference_type' => 'payment_purchase_return',
+                    'reference_id' => $payment->id ?? null,
+                ],
+                'lines' => [
+                    ['coa_id' => $apCoaId,   'debit' => $amount, 'credit' => 0,       'memo' => 'Reinstate Supplier Credit'],
+                    ['coa_id' => $cashCoaId, 'debit' => 0,       'credit' => $amount, 'memo' => 'Cash Reversed'],
+                ],
+            ]);
+        });
+    }
+
+    public static function fromCashRegisterOpening($cashRegister): void
+    {
+        self::safe(function () use ($cashRegister) {
+            $amount = (float) ($cashRegister->opening_balance ?? 0);
+            if ($amount <= 0) {
+                return;
+            }
+            $cashCoaId = self::getOrCreateCoa('1000-CASH', 'Cash', 'asset');
+            $equityCoaId = self::getOrCreateCoa(Config::get('accounting_v2.codes.retained_earnings', '3100'), 'Retained Earnings', 'equity');
+            self::createBalancedEntry([
+                'journal' => [
+                    'date' => self::dateFrom($cashRegister->opened_at ?? $cashRegister->created_at ?? null),
+                    'description' => 'Cash Register Opening #'.($cashRegister->id ?? ''),
+                    'reference_type' => 'cash_register_open',
+                    'reference_id' => $cashRegister->id ?? null,
+                ],
+                'lines' => [
+                    ['coa_id' => $cashCoaId,   'debit' => $amount, 'credit' => 0,       'memo' => 'Opening Float'],
+                    ['coa_id' => $equityCoaId, 'debit' => 0,       'credit' => $amount, 'memo' => 'Opening Balance'],
+                ],
+            ]);
+        });
+    }
+
     public static function createBalancedEntry(array $data): void
     {
         self::safe(function () use ($data) {

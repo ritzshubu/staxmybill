@@ -11,6 +11,7 @@ class Sale extends Model
     protected $fillable = [
         'date', 'Ref', 'is_pos', 'client_id', 'GrandTotal', 'qte_retturn', 'TaxNet', 'tax_rate', 'notes',
         'total_retturn', 'warehouse_id', 'user_id', 'statut', 'discount', 'discount_Method', 'shipping', 'time', 'used_points', 'earned_points', 'discount_from_points',
+        'promotion_discount', 'promotion_code',
         'paid_amount', 'payment_statut', 'created_at', 'updated_at', 'deleted_at', 'shipping_status', 'subscription_id', 'sales_agent_id',
         // Idempotency key for POS sales; nullable for legacy rows and non-POS flows
         'sale_uuid',
@@ -34,6 +35,7 @@ class Sale extends Model
         'sales_agent_id' => 'integer',
         'subscription_id' => 'integer',
         'discount' => 'double',
+        'promotion_discount' => 'double',
         'shipping' => 'double',
         'TaxNet' => 'double',
         'tax_rate' => 'double',
@@ -56,6 +58,11 @@ class Sale extends Model
     }
 
     public function details()
+    {
+        return $this->hasMany('App\Models\SaleDetail');
+    }
+
+    public function saleDetails()
     {
         return $this->hasMany('App\Models\SaleDetail');
     }

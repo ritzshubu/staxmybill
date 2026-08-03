@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Central\Super;
 
 use App\Http\Controllers\Controller;
+use App\Models\Central\CentralLanguage;
 use App\Models\Central\GeneralSetting;
 use App\Models\Central\LandingCta;
 use App\Models\Central\LandingFaq;
@@ -16,6 +17,7 @@ use App\Models\Central\LandingPricing;
 use App\Models\Central\LandingPrivacyPolicy;
 use App\Models\Central\LandingSeo;
 use App\Models\Central\LandingStat;
+use App\Models\Central\LandingTermsConditions;
 use App\Models\Central\LandingTestimonial;
 use App\Services\LandingCmsService;
 use App\Support\LandingPageTemplate;
@@ -34,6 +36,15 @@ class LandingCmsController extends Controller
         $filename = uniqid() . '_' . preg_replace('/[^a-zA-Z0-9._-]/', '_', $file->getClientOriginalName());
         $uploadDir = public_path('images/' . $folder);
         $file->move($uploadDir, $filename);
+
+        return 'images/' . $folder . '/' . $filename;
+    }
+
+    /** Move an already-resolved uploaded file into public/images/{folder} and return its relative path. */
+    private function moveUpload(\Illuminate\Http\UploadedFile $file, string $folder = 'super'): string
+    {
+        $filename = uniqid() . '_' . preg_replace('/[^a-zA-Z0-9._-]/', '_', $file->getClientOriginalName());
+        $file->move(public_path('images/' . $folder), $filename);
 
         return 'images/' . $folder . '/' . $filename;
     }
@@ -72,7 +83,10 @@ class LandingCmsController extends Controller
             'is_active' => true,
         ]);
 
-        return view('central.super.cms.hero', compact('hero'));
+        $languages = CentralLanguage::active();
+        $baseLocale = config('app.fallback_locale', 'en');
+
+        return view('central.super.cms.hero', compact('hero', 'languages', 'baseLocale'));
     }
 
     public function heroUpdate(Request $request): RedirectResponse
@@ -85,33 +99,66 @@ class LandingCmsController extends Controller
             'primary_button_url' => ['nullable', 'string', 'max:500'],
             'secondary_button_text' => ['nullable', 'string', 'max:100'],
             'secondary_button_url' => ['nullable', 'string', 'max:500'],
-            'hero_image' => ['nullable', 'image', 'max:2048'],
-            'background_image' => ['nullable', 'image', 'max:2048'],
+            'hero_image' => ['nullable', 'array'],
+            'hero_image.*' => ['nullable', 'image', 'max:2048'],
+            'background_image' => ['nullable', 'array'],
+            'background_image.*' => ['nullable', 'image', 'max:2048'],
             'is_active' => ['boolean'],
         ]);
 
         $hero = LandingHero::firstOrCreate([]);
 
-        if ($request->boolean('remove_hero_image')) {
-            $this->deleteImage($hero->hero_image);
-            $validated['hero_image'] = null;
-        } elseif ($request->hasFile('hero_image')) {
-            $this->deleteImage($hero->hero_image);
-            $validated['hero_image'] = $this->storeImage($request, 'hero_image');
+        // Per-language hero / background images. The base columns hold the
+        // default-language image; other locales are stored in the translations JSON.
+        $baseLocale = config('app.fallback_locale', 'en');
+        foreach (CentralLanguage::active() as $lang) {
+            $this->syncHeroImage($request, $hero, 'hero_image', $lang->locale, $baseLocale);
+            $this->syncHeroImage($request, $hero, 'background_image', $lang->locale, $baseLocale);
         }
-        if ($request->boolean('remove_background_image')) {
-            $this->deleteImage($hero->background_image);
-            $validated['background_image'] = null;
-        } elseif ($request->hasFile('background_image')) {
-            $this->deleteImage($hero->background_image);
-            $validated['background_image'] = $this->storeImage($request, 'background_image');
-        }
-        $validated['is_active'] = $request->boolean('is_active');
 
-        $hero->update($validated);
+        // Text fields hold the default-language content (per-language text is
+        // managed in the Translations screen).
+        $hero->fill([
+            'title'                 => $validated['title'],
+            'subtitle'              => $validated['subtitle'] ?? null,
+            'description'           => $validated['description'] ?? null,
+            'primary_button_text'   => $validated['primary_button_text'] ?? null,
+            'primary_button_url'    => $validated['primary_button_url'] ?? null,
+            'secondary_button_text' => $validated['secondary_button_text'] ?? null,
+            'secondary_button_url'  => $validated['secondary_button_url'] ?? null,
+        ]);
+        $hero->is_active = $request->boolean('is_active');
+        $hero->save();
         $this->clearLandingCache();
 
         return redirect()->route('super.cms.hero')->with('success', 'Hero section updated successfully.');
+    }
+
+    /**
+     * Upload / remove an image field for a single locale.
+     * Default locale → base column; other locales → translations JSON.
+     */
+    private function syncHeroImage(Request $request, LandingHero $hero, string $field, string $locale, string $baseLocale): void
+    {
+        $remove  = (bool) $request->input("remove_{$field}.{$locale}");
+        $hasFile = $request->hasFile("{$field}.{$locale}");
+
+        if (! $remove && ! $hasFile) {
+            return; // nothing changed for this locale
+        }
+
+        // Delete the file currently owned by this locale (no base fallback).
+        $this->deleteImage($hero->ownTranslation($field, $locale));
+
+        $newPath = ($hasFile && ! $remove)
+            ? $this->moveUpload($request->file("{$field}.{$locale}"))
+            : null;
+
+        if ($locale === $baseLocale) {
+            $hero->setAttribute($field, $newPath);
+        } else {
+            $hero->setTranslation($field, $locale, $newPath);
+        }
     }
 
     // ── Features ─────────────────────────────────────────────────────────
@@ -591,6 +638,48 @@ class LandingCmsController extends Controller
         $this->clearLandingCache();
 
         return redirect()->route('super.cms.privacy-policy')->with('success', __('super.privacy.updated'));
+    }
+
+    // ── Terms & Conditions ────────────────────────────────────────────────
+
+    public function termsConditions(): View
+    {
+        $terms = LandingTermsConditions::firstOrCreate([], [
+            'acceptance'            => __('landing.terms_acceptance_text'),
+            'use_license'           => __('landing.terms_license_text'),
+            'user_accounts'         => __('landing.terms_accounts_text'),
+            'payments'              => __('landing.terms_payments_text'),
+            'prohibited'            => __('landing.terms_prohibited_text'),
+            'intellectual_property' => __('landing.terms_ip_text'),
+            'liability'             => __('landing.terms_liability_text'),
+            'governing_law'         => __('landing.terms_law_text'),
+            'last_updated'          => now()->toDateString(),
+            'is_active'             => true,
+        ]);
+
+        return view('central.super.cms.terms-conditions', compact('terms'));
+    }
+
+    public function termsConditionsUpdate(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'acceptance'            => ['nullable', 'string'],
+            'use_license'           => ['nullable', 'string'],
+            'user_accounts'         => ['nullable', 'string'],
+            'payments'              => ['nullable', 'string'],
+            'prohibited'            => ['nullable', 'string'],
+            'intellectual_property' => ['nullable', 'string'],
+            'liability'             => ['nullable', 'string'],
+            'governing_law'         => ['nullable', 'string'],
+            'last_updated'          => ['nullable', 'date'],
+        ]);
+
+        $validated['is_active'] = $request->boolean('is_active');
+
+        LandingTermsConditions::firstOrCreate([])->update($validated);
+        $this->clearLandingCache();
+
+        return redirect()->route('super.cms.terms-conditions')->with('success', __('super.terms.updated'));
     }
 
     // ── How It Works ──────────────────────────────────────────────────────

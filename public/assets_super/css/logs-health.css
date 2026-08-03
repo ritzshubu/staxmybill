@@ -1,5 +1,14 @@
 /* ── Logs & System Health ─────────────────────────────────── */
 
+/* Row-action dropdown menu uses Popper's strategy: 'fixed' so it escapes the
+   overflow-clipped .table-responsive / .table-wrap. Lift above the page. */
+.logs-table .dropdown-menu.show { z-index: 1080; }
+
+/* Actions column sits first in the logs tables — align left and keep narrow
+   (the shared .action-cell is right-aligned for its usual last position). */
+.logs-table .action-cell-start { text-align: left; width: 44px; }
+
+
 /* Health banner */
 .health-banner {
     display: flex;
@@ -243,6 +252,11 @@ body.dark-mode .badge-status-resolved   { color: #6ee7b7; }
 .tenant-link:hover { text-decoration: underline; }
 
 /* Detail page */
+/* Detail cards place content directly inside .content-card (no card-body
+   wrapper), which has no padding of its own — give them comfortable padding. */
+.log-detail-card { padding: 1.5rem 1.75rem; }
+@media (max-width: 576px) { .log-detail-card { padding: 1.25rem 1rem; } }
+
 .log-detail-section { margin-bottom: 24px; }
 .log-detail-section:last-child { margin-bottom: 0; }
 .log-detail-heading {

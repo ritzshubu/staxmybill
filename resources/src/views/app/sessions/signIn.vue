@@ -97,11 +97,11 @@ export default {
     axios.get("/api/get-logo-setting")
       .then(response => {
         this.logo = response.data.logo
-          ? `/images/${response.data.logo}`
-          : "/images/logo.png"; // fallback
+          ? this.$imgUrl('settings', response.data.logo)
+          : this.$imgUrl('settings', 'logo-default.png'); // fallback
       })
       .catch(() => {
-        this.logo = "/images/logo.png";
+        this.logo = this.$imgUrl('settings', 'logo-default.png');
       });
   },
 

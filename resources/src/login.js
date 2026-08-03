@@ -99,6 +99,8 @@ loadI18n().then(i18n => {
  store.commit('SetDefaultLanguage', { i18n, Language: i18n.locale });
   setupRouterGuards(i18n); // ✅ inject into router
 
+  try { store.dispatch('config/initPrimaryColor'); } catch (e) {}
+
   new Vue({
     el: '#login',
     store,

@@ -1,10 +1,10 @@
 <template>
   <span class="icon-arrow">
     <span class="when-opened">
-      <i class="dd-arrow i-Arrow-Up"></i>
+      <lucide-icon class="dd-arrow" name="arrow-up" />
     </span>
     <span class="when-closed">
-      <i class="dd-arrow i-Arrow-Down"></i>
+      <lucide-icon class="dd-arrow" name="chevron-down" />
     </span>
   </span>
 </template>

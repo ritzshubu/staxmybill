@@ -12,7 +12,9 @@ use App\Models\product_warehouse;
 use App\Models\ProductVariant;
 use App\Models\Provider;
 use App\Models\Purchase;
+use App\Models\PurchaseCustomField;
 use App\Models\PurchaseDetail;
+use App\Models\PurchaseExtraCharge;
 use App\Models\PurchaseReturn;
 use App\Models\Role;
 use App\Models\Setting;
@@ -22,6 +24,8 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Models\UserWarehouse;
 use App\Models\Warehouse;
+use App\Services\BatchService;
+use App\Services\SerialNumberService;
 use App\utils\helpers;
 use ArPHP\I18N\Arabic;
 use Carbon\Carbon;
@@ -30,6 +34,7 @@ use GuzzleHttp\Client as Client_guzzle;
 use GuzzleHttp\Client as Client_termi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Infobip\Api\SendSmsApi;
@@ -64,7 +69,7 @@ class PurchasesController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $helpers = new helpers;
         // Filter fields With Params to retrieve
         $param = [
@@ -144,9 +149,9 @@ class PurchasesController extends BaseController
             $item['provider_tele'] = $Purchase['provider']->phone;
             $item['provider_code'] = $Purchase['provider']->code;
             $item['provider_adr'] = $Purchase['provider']->adresse;
-            $item['GrandTotal'] = number_format($Purchase->GrandTotal, 2, '.', '');
-            $item['paid_amount'] = number_format($Purchase->paid_amount, 2, '.', '');
-            $item['due'] = number_format($item['GrandTotal'] - $item['paid_amount'], 2, '.', '');
+            $item['GrandTotal'] = number_format($Purchase->GrandTotal, helpers::price_decimals(), '.', '');
+            $item['paid_amount'] = number_format($Purchase->paid_amount, helpers::price_decimals(), '.', '');
+            $item['due'] = number_format($item['GrandTotal'] - $item['paid_amount'], helpers::price_decimals(), '.', '');
             $item['payment_status'] = $Purchase->payment_statut;
 
             if (PurchaseReturn::where('purchase_id', $Purchase['id'])->where('deleted_at', '=', null)->exists()) {
@@ -221,6 +226,8 @@ class PurchasesController extends BaseController
 
             $order->save();
 
+            $this->syncExtraChargesAndCustomFields($order->id, $request);
+
             $data = $request['details'];
             foreach ($data as $key => $value) {
                 $unit = Unit::where('id', $value['purchase_unit_id'])->first();
@@ -236,7 +243,7 @@ class PurchasesController extends BaseController
                     'product_id' => $value['product_id'],
                     'product_variant_id' => $value['product_variant_id'],
                     'total' => $value['subtotal'],
-                    'imei_number' => $value['imei_number'],
+                    'imei_number' => $this->resolveImeiString($value),
                 ];
 
                 if ($order->statut == 'received') {
@@ -274,9 +281,92 @@ class PurchasesController extends BaseController
                 }
             }
             PurchaseDetail::insert($orderDetails);
+
+            // Pharmacy: link captured batches to the freshly inserted PurchaseDetail rows.
+            // Re-fetch in id order so position matches the input array order.
+            $batchService = app(BatchService::class);
+            if ($batchService->isSupported() && $order->statut == 'received') {
+                $persisted = PurchaseDetail::where('purchase_id', $order->id)
+                    ->orderBy('id', 'asc')
+                    ->get();
+                $batchService->applyForPurchase($order, $data, $persisted);
+            }
+
+            // Serial / IMEI: register one ledger row per received unit.
+            $serialService = app(SerialNumberService::class);
+            if ($serialService->isSupported() && $order->statut == 'received') {
+                $persistedSerials = PurchaseDetail::where('purchase_id', $order->id)
+                    ->orderBy('id', 'asc')
+                    ->get();
+                foreach (array_values($data) as $i => $row) {
+                    $detail = $persistedSerials->get($i);
+                    if (! $detail) {
+                        continue;
+                    }
+                    $serialService->receiveOnPurchase($order, $detail, $row['serial_numbers'] ?? null);
+                }
+            }
         }, 10);
 
         return response()->json(['success' => true, 'message' => 'Purchase Created !!']);
+    }
+
+    /**
+     * Back-compat: collapse a detail row's serial_numbers (array or delimited
+     * string) into the legacy comma-separated imei_number text column so existing
+     * invoice/receipt templates keep working. Falls back to the raw imei_number.
+     */
+    private function resolveImeiString($value)
+    {
+        $serials = $value['serial_numbers'] ?? null;
+        if (is_string($serials)) {
+            $serials = preg_split('/[\r\n,;\t]+/', $serials) ?: [];
+        }
+        if (is_array($serials)) {
+            $clean = array_values(array_filter(array_map(fn ($s) => trim((string) $s), $serials), fn ($s) => $s !== ''));
+            if (! empty($clean)) {
+                return implode(',', $clean);
+            }
+        }
+
+        return $value['imei_number'] ?? null;
+    }
+
+    /**
+     * Replace a purchase's extra charges (name + amount, included in GrandTotal)
+     * and custom fields (name + free text value, informational only) with the
+     * arrays sent by the create/edit forms.
+     */
+    private function syncExtraChargesAndCustomFields($purchaseId, Request $request)
+    {
+        PurchaseExtraCharge::where('purchase_id', $purchaseId)->whereNull('deleted_at')
+            ->update(['deleted_at' => Carbon::now()]);
+        PurchaseCustomField::where('purchase_id', $purchaseId)->whereNull('deleted_at')
+            ->update(['deleted_at' => Carbon::now()]);
+
+        foreach ((array) $request['extra_charges'] as $charge) {
+            $name = trim((string) ($charge['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            PurchaseExtraCharge::create([
+                'purchase_id' => $purchaseId,
+                'name' => $name,
+                'amount' => is_numeric($charge['amount'] ?? null) ? $charge['amount'] : 0,
+            ]);
+        }
+
+        foreach ((array) $request['custom_fields'] as $field) {
+            $name = trim((string) ($field['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            PurchaseCustomField::create([
+                'purchase_id' => $purchaseId,
+                'name' => $name,
+                'value' => $field['value'] ?? null,
+            ]);
+        }
     }
 
     // --------- Update Purchase  -------------\\
@@ -331,6 +421,22 @@ class PurchasesController extends BaseController
                 $old_purchase_details = PurchaseDetail::where('purchase_id', $id)->get();
                 $new_purchase_details = $request['details'];
                 $length = count($new_purchase_details);
+
+                // Pharmacy: reverse all existing batch links for this purchase before
+                // re-applying. The legacy stock-adjustment block below already reverses
+                // and re-applies product_warehouse qte; we mirror that for batches.
+                $batchService = app(BatchService::class);
+                if ($batchService->isSupported()) {
+                    $batchService->reverseForPurchaseDetails($old_purchase_details);
+                }
+
+                // Serial / IMEI: only touch the serial ledger when the edit payload
+                // actually carries serials (forms without serial UI must not wipe them).
+                $serialService = app(SerialNumberService::class);
+                $serialPayloadPresent = $serialService->payloadHasSerials($new_purchase_details);
+                if ($serialService->isSupported() && $serialPayloadPresent) {
+                    $serialService->reverseForPurchaseDetails($old_purchase_details);
+                }
 
                 // Get Ids for new Details
                 $new_products_id = [];
@@ -455,7 +561,7 @@ class PurchasesController extends BaseController
                         $orderDetails['product_id'] = $prod_detail['product_id'];
                         $orderDetails['product_variant_id'] = $prod_detail['product_variant_id'];
                         $orderDetails['total'] = $prod_detail['subtotal'];
-                        $orderDetails['imei_number'] = $prod_detail['imei_number'];
+                        $orderDetails['imei_number'] = $this->resolveImeiString($prod_detail);
 
                         if (! in_array($prod_detail['id'], $old_products_id)) {
                             PurchaseDetail::Create($orderDetails);
@@ -487,6 +593,58 @@ class PurchasesController extends BaseController
                     'GrandTotal' => $request['GrandTotal'],
                     'payment_statut' => $payment_statut,
                 ]);
+
+                $this->syncExtraChargesAndCustomFields($id, $request);
+
+                // Pharmacy: re-apply batches to the now-persisted PurchaseDetail rows.
+                if ($batchService->isSupported() && $current_Purchase->statut == 'received') {
+                    // Build aligned arrays: skip rows the controller skipped (no_unit === 0).
+                    $alignedInput = [];
+                    foreach ($new_purchase_details as $row) {
+                        if (($row['no_unit'] ?? 1) !== 0) {
+                            $alignedInput[] = $row;
+                        }
+                    }
+                    $persisted = PurchaseDetail::where('purchase_id', $id)
+                        ->orderBy('id', 'asc')
+                        ->get();
+                    // Match by (product_id, product_variant_id) preserving input order.
+                    $aligned = [];
+                    $persistedByKey = [];
+                    foreach ($persisted as $d) {
+                        $k = $d->product_id . '|' . ($d->product_variant_id ?? '');
+                        $persistedByKey[$k][] = $d;
+                    }
+                    foreach ($alignedInput as $row) {
+                        $k = ($row['product_id'] ?? '') . '|' . ($row['product_variant_id'] ?? '');
+                        $match = isset($persistedByKey[$k]) ? array_shift($persistedByKey[$k]) : null;
+                        $aligned[] = $match;
+                    }
+                    $batchService->applyForPurchase($current_Purchase, $alignedInput, $aligned);
+                }
+
+                // Serial / IMEI: re-create serials for the now-persisted details.
+                if ($serialService->isSupported() && $serialPayloadPresent && $current_Purchase->statut == 'received') {
+                    $sInput = [];
+                    foreach ($new_purchase_details as $row) {
+                        if (($row['no_unit'] ?? 1) !== 0) {
+                            $sInput[] = $row;
+                        }
+                    }
+                    $sPersisted = PurchaseDetail::where('purchase_id', $id)
+                        ->orderBy('id', 'asc')
+                        ->get();
+                    $sByKey = [];
+                    foreach ($sPersisted as $d) {
+                        $sByKey[$d->product_id . '|' . ($d->product_variant_id ?? '')][] = $d;
+                    }
+                    $sAligned = [];
+                    foreach ($sInput as $row) {
+                        $k = ($row['product_id'] ?? '') . '|' . ($row['product_variant_id'] ?? '');
+                        $sAligned[] = isset($sByKey[$k]) ? array_shift($sByKey[$k]) : null;
+                    }
+                    $serialService->resyncPurchaseSerials($current_Purchase, $sInput, $sAligned);
+                }
             }
 
         }, 10);
@@ -591,6 +749,18 @@ class PurchasesController extends BaseController
                     }
                 }
 
+                // Pharmacy: reverse batch links before soft-deleting the details.
+                $batchService = app(BatchService::class);
+                if ($batchService->isSupported()) {
+                    $batchService->reverseForPurchaseDetails($old_purchase_details);
+                }
+
+                // Serial / IMEI: release (or block) serials before deleting the details.
+                $serialService = app(SerialNumberService::class);
+                if ($serialService->isSupported()) {
+                    $serialService->reverseForPurchaseDetails($old_purchase_details);
+                }
+
                 $current_Purchase->details()->delete();
                 $current_Purchase->update([
                     'deleted_at' => Carbon::now(),
@@ -665,6 +835,14 @@ class PurchasesController extends BaseController
                         // Check If User->id === current_Purchase->id
                         $this->authorizeForUser($request->user('api'), 'check_record', $current_Purchase);
                     }
+
+                    // Pharmacy: reverse batch consumption (subtracts qty from product_batches,
+                    // removes pivot rows) before warehouse stock is decremented below.
+                    $batchService = app(BatchService::class);
+                    if ($batchService->isSupported() && $current_Purchase->statut == 'received') {
+                        $batchService->reverseForPurchaseDetails($old_purchase_details);
+                    }
+
                     foreach ($old_purchase_details as $key => $value) {
 
                         // check if detail has purchase_unit_id Or Null
@@ -752,7 +930,7 @@ class PurchasesController extends BaseController
         // New way: Check user's record_view field (user-level boolean)
         // Backward compatibility: If record_view is null, fall back to role permission check
         $view_records = $user->hasRecordView();
-        $purchase = Purchase::with('details.product.unitPurchase')
+        $purchase = Purchase::with('details.product.unitPurchase', 'details.batches.batch')
             ->where('deleted_at', '=', null)
             ->findOrFail($id);
 
@@ -778,10 +956,14 @@ class PurchasesController extends BaseController
         $purchase_data['supplier_adr'] = $purchase['provider']->adresse;
         $purchase_data['supplier_tax'] = $purchase['provider']->tax_number;
         $purchase_data['warehouse'] = $purchase['warehouse']->name;
-        $purchase_data['GrandTotal'] = number_format($purchase->GrandTotal, 2, '.', '');
-        $purchase_data['paid_amount'] = number_format($purchase->paid_amount, 2, '.', '');
-        $purchase_data['due'] = number_format($purchase_data['GrandTotal'] - $purchase_data['paid_amount'], 2, '.', '');
+        $purchase_data['GrandTotal'] = number_format($purchase->GrandTotal, helpers::price_decimals(), '.', '');
+        $purchase_data['paid_amount'] = number_format($purchase->paid_amount, helpers::price_decimals(), '.', '');
+        $purchase_data['due'] = number_format($purchase_data['GrandTotal'] - $purchase_data['paid_amount'], helpers::price_decimals(), '.', '');
         $purchase_data['payment_status'] = $purchase->payment_statut;
+        $purchase_data['extra_charges'] = PurchaseExtraCharge::where('purchase_id', $id)
+            ->whereNull('deleted_at')->orderBy('id')->get(['id', 'name', 'amount']);
+        $purchase_data['custom_fields'] = PurchaseCustomField::where('purchase_id', $id)
+            ->whereNull('deleted_at')->orderBy('id')->get(['id', 'name', 'value']);
 
         if (PurchaseReturn::where('purchase_id', $id)->where('deleted_at', '=', null)->exists()) {
             $PurchaseReturn = PurchaseReturn::where('purchase_id', $id)->where('deleted_at', '=', null)->first();
@@ -842,6 +1024,22 @@ class PurchasesController extends BaseController
 
             $data['is_imei'] = $detail['product']['is_imei'];
             $data['imei_number'] = $detail->imei_number;
+
+            $data['is_batch_tracked'] = (bool) ($detail['product']['is_batch_tracked'] ?? false);
+            $data['batches'] = $detail->batches->map(function ($b) {
+                $expiry = optional($b->batch)->expiry_date;
+                $mfg = optional($b->batch)->mfg_date;
+
+                return [
+                    'batch_no'    => optional($b->batch)->batch_no,
+                    'expiry_date' => $expiry ? (is_string($expiry) ? $expiry : $expiry->toDateString()) : null,
+                    'mfg_date'    => $mfg ? (is_string($mfg) ? $mfg : $mfg->toDateString()) : null,
+                    'qty'         => $b->qty,
+                    'unit_cost'   => $b->unit_cost,
+                    'barcode'     => optional($b->batch)->barcode,
+                    'notes'       => optional($b->batch)->notes,
+                ];
+            })->toArray();
 
             $details[] = $data;
         }
@@ -930,21 +1128,28 @@ class PurchasesController extends BaseController
             ->where('deleted_at', '=', null)
             ->findOrFail($id);
 
+        $purchaseBatchesByDetail = app(BatchService::class)
+            ->batchesForPurchaseDetails($Purchase_data['details']);
+
         $purchase['supplier_name'] = $Purchase_data['provider']->name;
         $purchase['supplier_phone'] = $Purchase_data['provider']->phone;
         $purchase['supplier_adr'] = $Purchase_data['provider']->adresse;
         $purchase['supplier_email'] = $Purchase_data['provider']->email;
         $purchase['supplier_tax'] = $Purchase_data['provider']->tax_number;
-        $purchase['TaxNet'] = number_format($Purchase_data->TaxNet, 2, '.', '');
-        $purchase['discount'] = number_format($Purchase_data->discount, 2, '.', '');
-        $purchase['shipping'] = number_format($Purchase_data->shipping, 2, '.', '');
+        $purchase['TaxNet'] = number_format($Purchase_data->TaxNet, helpers::price_decimals(), '.', '');
+        $purchase['discount'] = number_format($Purchase_data->discount, helpers::price_decimals(), '.', '');
+        $purchase['shipping'] = number_format($Purchase_data->shipping, helpers::price_decimals(), '.', '');
         $purchase['statut'] = $Purchase_data->statut;
         $purchase['Ref'] = $Purchase_data->Ref;
         $purchase['date'] = $Purchase_data->date.' '.$Purchase_data->time;
-        $purchase['GrandTotal'] = number_format($Purchase_data->GrandTotal, 2, '.', '');
-        $purchase['paid_amount'] = number_format($Purchase_data->paid_amount, 2, '.', '');
-        $purchase['due'] = number_format($purchase['GrandTotal'] - $purchase['paid_amount'], 2, '.', '');
+        $purchase['GrandTotal'] = number_format($Purchase_data->GrandTotal, helpers::price_decimals(), '.', '');
+        $purchase['paid_amount'] = number_format($Purchase_data->paid_amount, helpers::price_decimals(), '.', '');
+        $purchase['due'] = number_format($purchase['GrandTotal'] - $purchase['paid_amount'], helpers::price_decimals(), '.', '');
         $purchase['payment_status'] = $Purchase_data->payment_statut;
+        $purchase['extra_charges'] = PurchaseExtraCharge::where('purchase_id', $id)
+            ->whereNull('deleted_at')->orderBy('id')->get(['id', 'name', 'amount']);
+        $purchase['custom_fields'] = PurchaseCustomField::where('purchase_id', $id)
+            ->whereNull('deleted_at')->orderBy('id')->get(['id', 'name', 'value']);
 
         $detail_id = 0;
         foreach ($Purchase_data['details'] as $detail) {
@@ -972,32 +1177,34 @@ class PurchasesController extends BaseController
             }
 
             $data['detail_id'] = $detail_id += 1;
-            $data['quantity'] = number_format($detail->quantity, 2, '.', '');
-            $data['total'] = number_format($detail->total, 2, '.', '');
+            $data['quantity'] = number_format($detail->quantity, helpers::price_decimals(), '.', '');
+            $data['total'] = number_format($detail->total, helpers::price_decimals(), '.', '');
             $data['unit_purchase'] = $unit->ShortName;
-            $data['cost'] = number_format($detail->cost, 2, '.', '');
+            $data['cost'] = number_format($detail->cost, helpers::price_decimals(), '.', '');
 
             if ($detail->discount_method == '2') {
-                $data['DiscountNet'] = number_format($detail->discount, 2, '.', '');
+                $data['DiscountNet'] = number_format($detail->discount, helpers::price_decimals(), '.', '');
             } else {
-                $data['DiscountNet'] = number_format($detail->cost * $detail->discount / 100, 2, '.', '');
+                $data['DiscountNet'] = number_format($detail->cost * $detail->discount / 100, helpers::price_decimals(), '.', '');
             }
 
             $tax_cost = $detail->TaxNet * (($detail->cost - $data['DiscountNet']) / 100);
-            $data['Unit_cost'] = number_format($detail->cost, 2, '.', '');
-            $data['discount'] = number_format($detail->discount, 2, '.', '');
+            $data['Unit_cost'] = number_format($detail->cost, helpers::price_decimals(), '.', '');
+            $data['discount'] = number_format($detail->discount, helpers::price_decimals(), '.', '');
 
             if ($detail->tax_method == '1') {
 
                 $data['Net_cost'] = $detail->cost - $data['DiscountNet'];
-                $data['taxe'] = number_format($tax_cost, 2, '.', '');
+                $data['taxe'] = number_format($tax_cost, helpers::price_decimals(), '.', '');
             } else {
                 $data['Net_cost'] = ($detail->cost - $data['DiscountNet'] - $tax_cost);
-                $data['taxe'] = number_format($detail->cost - $data['Net_cost'] - $data['DiscountNet'], 2, '.', '');
+                $data['taxe'] = number_format($detail->cost - $data['Net_cost'] - $data['DiscountNet'], helpers::price_decimals(), '.', '');
             }
 
             $data['is_imei'] = $detail['product']['is_imei'];
             $data['imei_number'] = $detail->imei_number;
+            $data['is_batch_tracked'] = (bool) ($detail['product']['is_batch_tracked'] ?? false);
+            $data['batches'] = $purchaseBatchesByDetail[(int) $detail->id] ?? [];
 
             $details[] = $data;
         }
@@ -1040,21 +1247,28 @@ class PurchasesController extends BaseController
             ->where('deleted_at', '=', null)
             ->findOrFail($id);
 
+        $purchaseBatchesByDetail = app(BatchService::class)
+            ->batchesForPurchaseDetails($Purchase_data['details']);
+
         $purchase['supplier_name'] = $Purchase_data['provider']->name;
         $purchase['supplier_phone'] = $Purchase_data['provider']->phone;
         $purchase['supplier_adr'] = $Purchase_data['provider']->adresse;
         $purchase['supplier_email'] = $Purchase_data['provider']->email;
         $purchase['supplier_tax'] = $Purchase_data['provider']->tax_number;
-        $purchase['TaxNet'] = number_format($Purchase_data->TaxNet, 2, '.', '');
-        $purchase['discount'] = number_format($Purchase_data->discount, 2, '.', '');
-        $purchase['shipping'] = number_format($Purchase_data->shipping, 2, '.', '');
+        $purchase['TaxNet'] = number_format($Purchase_data->TaxNet, helpers::price_decimals(), '.', '');
+        $purchase['discount'] = number_format($Purchase_data->discount, helpers::price_decimals(), '.', '');
+        $purchase['shipping'] = number_format($Purchase_data->shipping, helpers::price_decimals(), '.', '');
         $purchase['statut'] = $Purchase_data->statut;
         $purchase['Ref'] = $Purchase_data->Ref;
         $purchase['date'] = $Purchase_data->date.' '.$Purchase_data->time;
-        $purchase['GrandTotal'] = number_format($Purchase_data->GrandTotal, 2, '.', '');
-        $purchase['paid_amount'] = number_format($Purchase_data->paid_amount, 2, '.', '');
-        $purchase['due'] = number_format($purchase['GrandTotal'] - $purchase['paid_amount'], 2, '.', '');
+        $purchase['GrandTotal'] = number_format($Purchase_data->GrandTotal, helpers::price_decimals(), '.', '');
+        $purchase['paid_amount'] = number_format($Purchase_data->paid_amount, helpers::price_decimals(), '.', '');
+        $purchase['due'] = number_format($purchase['GrandTotal'] - $purchase['paid_amount'], helpers::price_decimals(), '.', '');
         $purchase['payment_status'] = $Purchase_data->payment_statut;
+        $purchase['extra_charges'] = PurchaseExtraCharge::where('purchase_id', $id)
+            ->whereNull('deleted_at')->orderBy('id')->get(['id', 'name', 'amount']);
+        $purchase['custom_fields'] = PurchaseCustomField::where('purchase_id', $id)
+            ->whereNull('deleted_at')->orderBy('id')->get(['id', 'name', 'value']);
 
         $detail_id = 0;
         foreach ($Purchase_data['details'] as $detail) {
@@ -1082,32 +1296,34 @@ class PurchasesController extends BaseController
             }
 
             $data['detail_id'] = $detail_id += 1;
-            $data['quantity'] = number_format($detail->quantity, 2, '.', '');
-            $data['total'] = number_format($detail->total, 2, '.', '');
+            $data['quantity'] = number_format($detail->quantity, helpers::price_decimals(), '.', '');
+            $data['total'] = number_format($detail->total, helpers::price_decimals(), '.', '');
             $data['unit_purchase'] = $unit ? $unit->ShortName : '';
-            $data['cost'] = number_format($detail->cost, 2, '.', '');
+            $data['cost'] = number_format($detail->cost, helpers::price_decimals(), '.', '');
 
             if ($detail->discount_method == '2') {
-                $data['DiscountNet'] = number_format($detail->discount, 2, '.', '');
+                $data['DiscountNet'] = number_format($detail->discount, helpers::price_decimals(), '.', '');
             } else {
-                $data['DiscountNet'] = number_format($detail->cost * $detail->discount / 100, 2, '.', '');
+                $data['DiscountNet'] = number_format($detail->cost * $detail->discount / 100, helpers::price_decimals(), '.', '');
             }
 
             $tax_cost = $detail->TaxNet * (($detail->cost - $data['DiscountNet']) / 100);
-            $data['Unit_cost'] = number_format($detail->cost, 2, '.', '');
-            $data['discount'] = number_format($detail->discount, 2, '.', '');
+            $data['Unit_cost'] = number_format($detail->cost, helpers::price_decimals(), '.', '');
+            $data['discount'] = number_format($detail->discount, helpers::price_decimals(), '.', '');
 
             if ($detail->tax_method == '1') {
 
                 $data['Net_cost'] = $detail->cost - $data['DiscountNet'];
-                $data['taxe'] = number_format($tax_cost, 2, '.', '');
+                $data['taxe'] = number_format($tax_cost, helpers::price_decimals(), '.', '');
             } else {
                 $data['Net_cost'] = ($detail->cost - $data['DiscountNet'] - $tax_cost);
-                $data['taxe'] = number_format($detail->cost - $data['Net_cost'] - $data['DiscountNet'], 2, '.', '');
+                $data['taxe'] = number_format($detail->cost - $data['Net_cost'] - $data['DiscountNet'], helpers::price_decimals(), '.', '');
             }
 
             $data['is_imei'] = $detail['product']['is_imei'];
             $data['imei_number'] = $detail->imei_number;
+            $data['is_batch_tracked'] = (bool) ($detail['product']['is_batch_tracked'] ?? false);
+            $data['batches'] = $purchaseBatchesByDetail[(int) $detail->id] ?? [];
 
             $details[] = $data;
         }
@@ -1169,9 +1385,13 @@ class PurchasesController extends BaseController
 
         $suppliers = Provider::where('deleted_at', '=', null)->get(['id', 'name']);
 
+        $setting = Setting::where('deleted_at', '=', null)->first();
+
         return response()->json([
             'warehouses' => $warehouses,
             'suppliers' => $suppliers,
+            'purchase_extra_charges_enabled' => (bool) ($setting->purchase_extra_charges_enabled ?? false),
+            'purchase_custom_fields_enabled' => (bool) ($setting->purchase_custom_fields_enabled ?? false),
         ]);
     }
 
@@ -1247,6 +1467,14 @@ class PurchasesController extends BaseController
             $purchase['shipping'] = $Purchase_data->shipping;
             $purchase['statut'] = $Purchase_data->statut;
             $purchase['notes'] = $Purchase_data->notes;
+            $purchase['extra_charges'] = PurchaseExtraCharge::where('purchase_id', $id)
+                ->whereNull('deleted_at')->orderBy('id')->get(['id', 'name', 'amount']);
+            $purchase['custom_fields'] = PurchaseCustomField::where('purchase_id', $id)
+                ->whereNull('deleted_at')->orderBy('id')->get(['id', 'name', 'value']);
+
+            // Pharmacy: prefetch batch links keyed by purchase_detail_id.
+            $batchService = app(BatchService::class);
+            $batchesByDetail = $batchService->batchesForPurchaseDetails($Purchase_data['details']);
 
             $detail_id = 0;
             foreach ($Purchase_data['details'] as $detail) {
@@ -1341,6 +1569,10 @@ class PurchasesController extends BaseController
                     $data['subtotal'] = ($data['Net_cost'] * $data['quantity']) + ($tax_cost * $data['quantity']);
                 }
 
+                // Pharmacy: attach is_batch_tracked + existing batches for this line.
+                $data['is_batch_tracked'] = (bool) ($detail['product']['is_batch_tracked'] ?? false);
+                $data['batches'] = $batchesByDetail[(int) $detail->id] ?? [];
+
                 $details[] = $data;
             }
 
@@ -1355,11 +1587,15 @@ class PurchasesController extends BaseController
 
             $suppliers = Provider::where('deleted_at', '=', null)->get(['id', 'name']);
 
+            $setting = Setting::where('deleted_at', '=', null)->first();
+
             return response()->json([
                 'details' => $details,
                 'purchase' => $purchase,
                 'suppliers' => $suppliers,
                 'warehouses' => $warehouses,
+                'purchase_extra_charges_enabled' => (bool) ($setting->purchase_extra_charges_enabled ?? false),
+                'purchase_custom_fields_enabled' => (bool) ($setting->purchase_custom_fields_enabled ?? false),
             ]);
         }
     }
@@ -1579,7 +1815,7 @@ class PurchasesController extends BaseController
 
             $item['barcode'] = $barcodeValue;
             $item['Type_barcode'] = $product->Type_barcode ?: 'CODE128';
-            $item['Net_price'] = number_format($net_price, 2, '.', '');
+            $item['Net_price'] = number_format($net_price, helpers::price_decimals(), '.', '');
             $item['qte'] = $detail->quantity;
 
             $products[] = $item;
@@ -1622,9 +1858,9 @@ class PurchasesController extends BaseController
 
         $invoice_number = $purchase->Ref;
 
-        $total_amount = $currency.' '.number_format($purchase->GrandTotal, 2, '.', ',');
-        $paid_amount = $currency.' '.number_format($purchase->paid_amount, 2, '.', ',');
-        $due_amount = $currency.' '.number_format($purchase->GrandTotal - $purchase->paid_amount, 2, '.', ',');
+        $total_amount = $currency.' '.number_format($purchase->GrandTotal, helpers::price_decimals(), '.', ',');
+        $paid_amount = $currency.' '.number_format($purchase->paid_amount, helpers::price_decimals(), '.', ',');
+        $due_amount = $currency.' '.number_format($purchase->GrandTotal - $purchase->paid_amount, helpers::price_decimals(), '.', ',');
 
         $contact_name = $purchase['provider']->name;
         $business_name = $settings->CompanyName;
@@ -1686,9 +1922,9 @@ class PurchasesController extends BaseController
         $invoice_url = url('/api/purchase_pdf/'.$request->id.'?'.$random_number);
         $invoice_number = $purchase->Ref;
 
-        $total_amount = $currency.' '.number_format($purchase->GrandTotal, 2, '.', ',');
-        $paid_amount = $currency.' '.number_format($purchase->paid_amount, 2, '.', ',');
-        $due_amount = $currency.' '.number_format($purchase->GrandTotal - $purchase->paid_amount, 2, '.', ',');
+        $total_amount = $currency.' '.number_format($purchase->GrandTotal, helpers::price_decimals(), '.', ',');
+        $paid_amount = $currency.' '.number_format($purchase->paid_amount, helpers::price_decimals(), '.', ',');
+        $due_amount = $currency.' '.number_format($purchase->GrandTotal - $purchase->paid_amount, helpers::price_decimals(), '.', ',');
 
         $contact_name = $purchase['provider']->name;
         $business_name = $settings->CompanyName;
@@ -1706,83 +1942,17 @@ class PurchasesController extends BaseController
         $message_text = str_replace('{paid_amount}', $paid_amount, $message_text);
         $message_text = str_replace('{due_amount}', $due_amount, $message_text);
 
-        // twilio
-        if ($default_sms_gateway->title == 'twilio') {
-            try {
-
-                $account_sid = env('TWILIO_SID');
-                $auth_token = env('TWILIO_TOKEN');
-                $twilio_number = env('TWILIO_FROM');
-
-                $client = new Client_Twilio($account_sid, $auth_token);
-                $client->messages->create($receiverNumber, [
-                    'from' => $twilio_number,
-                    'body' => $message_text]);
-
-            } catch (Exception $e) {
-                return response()->json(['message' => $e->getMessage()], 500);
-            }
+        if (! $default_sms_gateway) {
+            return response()->json(['status' => 'error', 'message' => 'SMS gateway is not configured'], 500);
         }
-        // termii
-        elseif ($default_sms_gateway->title == 'termii') {
 
-            $client = new Client_termi;
-            $url = 'https://api.ng.termii.com/api/sms/send';
+        // credentials are resolved from the tenant's own sms_settings table
+        try {
+            app(\App\Services\SmsOtpSender::class)->sendVia($default_sms_gateway->title, $receiverNumber, $message_text);
+        } catch (\Throwable $e) {
+            Log::error('SMS Error: '.$e->getMessage());
 
-            $payload = [
-                'to' => $receiverNumber,
-                'from' => env('TERMI_SENDER'),
-                'sms' => $message_text,
-                'type' => 'plain',
-                'channel' => 'generic',
-                'api_key' => env('TERMI_KEY'),
-            ];
-
-            try {
-                $response = $client->post($url, [
-                    'json' => $payload,
-                ]);
-
-                $result = json_decode($response->getBody(), true);
-
-                return response()->json($result);
-            } catch (\Exception $e) {
-                Log::error('Termii SMS Error: '.$e->getMessage());
-
-                return response()->json(['status' => 'error', 'message' => 'Failed to send SMS'], 500);
-            }
-
-        }
-        // ---- infobip
-        elseif ($default_sms_gateway->title == 'infobip') {
-
-            $BASE_URL = env('base_url');
-            $API_KEY = env('api_key');
-            $SENDER = env('sender_from');
-
-            $configuration = (new Configuration)
-                ->setHost($BASE_URL)
-                ->setApiKeyPrefix('Authorization', 'App')
-                ->setApiKey('Authorization', $API_KEY);
-
-            $client = new Client_guzzle;
-
-            $sendSmsApi = new SendSMSApi($client, $configuration);
-            $destination = (new SmsDestination)->setTo($receiverNumber);
-            $message = (new SmsTextualMessage)
-                ->setFrom($SENDER)
-                ->setText($message_text)
-                ->setDestinations([$destination]);
-
-            $request = (new SmsAdvancedTextualRequest)->setMessages([$message]);
-
-            try {
-                $smsResponse = $sendSmsApi->sendSmsMessage($request);
-                echo 'Response body: '.$smsResponse;
-            } catch (Throwable $apiException) {
-                echo 'HTTP Code: '.$apiException->getCode()."\n";
-            }
-
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
 
         return response()->json(['success' => true]);
@@ -1816,9 +1986,9 @@ class PurchasesController extends BaseController
         $invoice_url = url('/api/purchase_pdf/'.$request->id.'?'.$random_number);
         $invoice_number = $purchase->Ref;
 
-        $total_amount = $currency.' '.number_format($purchase->GrandTotal, 2, '.', ',');
-        $paid_amount = $currency.' '.number_format($purchase->paid_amount, 2, '.', ',');
-        $due_amount = $currency.' '.number_format($purchase->GrandTotal - $purchase->paid_amount, 2, '.', ',');
+        $total_amount = $currency.' '.number_format($purchase->GrandTotal, helpers::price_decimals(), '.', ',');
+        $paid_amount = $currency.' '.number_format($purchase->paid_amount, helpers::price_decimals(), '.', ',');
+        $due_amount = $currency.' '.number_format($purchase->GrandTotal - $purchase->paid_amount, helpers::price_decimals(), '.', ',');
 
         $contact_name = $purchase['provider']->name;
         $business_name = $settings->CompanyName;
@@ -1869,6 +2039,64 @@ class PurchasesController extends BaseController
         ]);
     }
 
+    // ------ preview_import_purchases (parse CSV without saving) -------------\\
+
+    public function preview_import_purchases(Request $request)
+    {
+        $this->authorizeForUser($request->user('api'), 'create', Purchase::class);
+
+        $data = $this->request_products_csv($request);
+
+        // request_products_csv returns a JsonResponse when parsing/validation fails
+        if ($data instanceof \Illuminate\Http\JsonResponse) {
+            return $data;
+        }
+
+        if ($data === null || !is_array($data)) {
+            return response()->json([
+                'status' => false,
+                'msg' => 'Invalid CSV file',
+            ]);
+        }
+
+        $rows = [];
+        $subtotal = 0;
+
+        foreach ($data as $row) {
+            $product = Product::with('unitPurchase')
+                ->where('deleted_at', '=', null)
+                ->where('code', $row['productcode'])
+                ->first();
+
+            if (!$product) {
+                continue;
+            }
+
+            $qty = (float) ($row['qty'] ?? 0);
+            $cost = (float) $product->cost;
+            $total = $qty * $cost;
+            $subtotal += $total;
+
+            $rows[] = [
+                'code' => $product->code,
+                'name' => $product->name,
+                'qty' => $qty,
+                'cost' => $cost,
+                'total' => $total,
+                'unit' => optional($product->unitPurchase)->ShortName,
+                'is_batch_tracked' => (bool) ($product->is_batch_tracked ?? false),
+                'product_id' => $product->id,
+            ];
+        }
+
+        return response()->json([
+            'status' => true,
+            'rows' => $rows,
+            'subtotal' => $subtotal,
+            'count' => count($rows),
+        ]);
+    }
+
     // ------ store_import_purchases -------------\\
 
     public function store_import_purchases(Request $request)
@@ -1882,7 +2110,17 @@ class PurchasesController extends BaseController
             'warehouse_id' => 'required',
         ]);
 
-        \DB::transaction(function () use ($request, $data) {
+        // Pharmacy: decode batches payload (map of productcode → batches[]).
+        $batchesByCode = [];
+        $rawBatches = $request->input('batches_by_code');
+        if (is_string($rawBatches) && $rawBatches !== '') {
+            $decoded = json_decode($rawBatches, true);
+            if (is_array($decoded)) {
+                $batchesByCode = $decoded;
+            }
+        }
+
+        \DB::transaction(function () use ($request, $data, $batchesByCode) {
             $order = new Purchase;
 
             $order->date = $request->date;
@@ -1903,6 +2141,7 @@ class PurchasesController extends BaseController
             $order->save();
 
             $total = 0;
+            $inputDetailsForBatches = [];
             foreach ($data as $key => $value) {
 
                 $product = Product::where('deleted_at', '=', null)->where('code', $value['productcode'])->first();
@@ -1925,6 +2164,11 @@ class PurchasesController extends BaseController
                     'imei_number' => null,
                 ];
 
+                $inputDetailsForBatches[] = [
+                    'product_id' => $product->id,
+                    'batches' => $batchesByCode[$value['productcode']] ?? [],
+                ];
+
                 if ($order->statut == 'received') {
 
                     $product_warehouse = product_warehouse::where('deleted_at', '=', null)
@@ -1943,6 +2187,15 @@ class PurchasesController extends BaseController
                 }
             }
             PurchaseDetail::insert($orderDetails);
+
+            // Pharmacy: link captured batches to the freshly inserted PurchaseDetail rows.
+            $batchService = app(BatchService::class);
+            if ($batchService->isSupported() && $order->statut == 'received') {
+                $persisted = PurchaseDetail::where('purchase_id', $order->id)
+                    ->orderBy('id', 'asc')
+                    ->get();
+                $batchService->applyForPurchase($order, $inputDetailsForBatches, $persisted);
+            }
 
             //  Calculte Grand_Total
             $purchase_data = Purchase::where('id', $order->id)->first();

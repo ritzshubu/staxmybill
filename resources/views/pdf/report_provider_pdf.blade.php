@@ -6,13 +6,16 @@
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <title>Supplier Report - {{$provider['provider_name']}}</title>
     @php
+        // Price formatting helper function
         $priceFormat = $setting['price_format'] ?? null;
         function formatPrice($number, $decimals = 2, $priceFormat = null) {
             $number = (float) $number;
             $decimals = (int) $decimals;
+            
             if (empty($priceFormat)) {
                 return number_format($number, $decimals, '.', ',');
             }
+            
             switch ($priceFormat) {
                 case 'comma_dot':
                     return number_format($number, $decimals, '.', ',');
@@ -24,20 +27,33 @@
                     return number_format($number, $decimals, '.', ',');
             }
         }
-        $pdfCssPath = public_path('css/report_provider_pdf.css');
     @endphp
-    @if (is_file($pdfCssPath) && is_readable($pdfCssPath))
-        <style>{!! file_get_contents($pdfCssPath) !!}</style>
-    @endif
+    <style>
+        @page { 
+            size: A4;
+            margin: 10mm 15mm; 
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, body * { font-family: 'DejaVu Sans', sans-serif !important; }
+        body { font-size: 9pt; color: #1f2937; line-height: 1.4; padding: 15px 20px; max-width: 100%; }
+        body.rtl { direction: rtl; text-align: right; }
+        body.rtl table { direction: rtl; }
+    </style>
 </head>
 <body class="{{ $isRtl ? 'rtl' : '' }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
-    <table class="rptp-header-table" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    <!-- Header Section -->
+    <table style="width: 100%; margin-bottom: 12px;" cellpadding="0" cellspacing="0">
         <tr>
-            <td class="rptp-cell-logo">
+            <td style="width: 30%; vertical-align: top;">
                 @php
                     $logoSrc = null;
                     if (!empty($setting['logo'])) {
-                        $logoPath = public_path(upload_path('settings').'/'.$setting['logo']);
+                        // Tenant-aware upload location (images/tenants/{id}/settings or images/super/settings),
+                        // falling back to the legacy shared path for old files like logo-default.png.
+                        $logoPath = upload_public_path('settings/'.$setting['logo']);
+                        if (!is_file($logoPath)) {
+                            $logoPath = public_path('images/'.$setting['logo']);
+                        }
                         if (file_exists($logoPath) && is_readable($logoPath)) {
                             $logoData = @file_get_contents($logoPath);
                             if ($logoData !== false) {
@@ -51,52 +67,54 @@
                     }
                 @endphp
                 @if($logoSrc)
-                    <img src="{{ $logoSrc }}" alt="Logo" class="rptp-logo">
+                    <img src="{{ $logoSrc }}" alt="Logo" style="max-height: 60px; max-width: 180px;">
                 @endif
             </td>
-            <td class="rptp-cell-title">
-                <div class="rptp-title">{{ __('pdf.supplier_report') }}</div>
-                <div class="rptp-ref-badge">{{$provider['provider_name']}}</div>
+            <td style="width: 70%; vertical-align: top; text-align: right;">
+                <div style="font-size: 18pt; font-weight: bold; color: #8b5cf6; margin-bottom: 6px; letter-spacing: 0.5px;">{{ __('pdf.supplier_report') }}</div>
+                <div style="display: inline-block; background: #ede9fe; padding: 5px 12px; border-radius: 4px; font-size: 10pt; font-weight: bold; color: #6b21a8; margin-bottom: 8px;">{{$provider['provider_name']}}</div>
             </td>
         </tr>
     </table>
 
-    <div class="rptp-divider"></div>
+    <!-- Divider -->
+    <div style="height: 2px; background: #8b5cf6; margin: 8px 0 10px 0;"></div>
 
-    <table class="rptp-panels-table" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    <!-- Supplier & Company Info Section -->
+    <table style="width: 100%; margin-bottom: 15px;" cellpadding="0" cellspacing="0">
         <tr>
-            <td class="rptp-col-48">
-                <div class="rptp-card">
-                    <div class="rptp-card-hdr">
-                        <div class="rptp-card-hdr-title">{{ __('pdf.supplier_details') }}</div>
+            <td style="width: 48%; vertical-align: top;">
+                <div style="border: 1px solid #e5e7eb; border-radius: 4px; overflow: hidden;">
+                    <div style="background: #8b5cf6; padding: 5px 10px; border-bottom: 1px solid #7c3aed;">
+                        <div style="color: #ffffff; font-size: 9pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px;">{{ __('pdf.supplier_details') }}</div>
                     </div>
-                    <div class="rptp-card-body">
-                        <div class="rptp-party-name">{{$provider['provider_name']}}</div>
-                        <div class="rptp-details">
-                            <div class="rptp-detail-line"><strong class="rptp-strong">{{ __('pdf.phone') }}{{ $isRtl ? '' : ':' }}</strong> {{$provider['phone']}}</div>
-                            <div class="rptp-detail-line"><strong class="rptp-strong">{{ __('pdf.total_purchases') }}{{ $isRtl ? '' : ':' }}</strong> {{$provider['total_purchase']}}</div>
-                            <div class="rptp-totals-block">
-                                <div class="rptp-detail-line"><strong class="rptp-strong">{{ __('pdf.total_amount') }}{{ $isRtl ? '' : ':' }}</strong> {{$symbol}} {{formatPrice((float)$provider['total_amount'], 2, $priceFormat)}}</div>
-                                <div class="rptp-detail-line"><strong class="rptp-strong">{{ __('pdf.total_paid') }}{{ $isRtl ? '' : ':' }}</strong> {{$symbol}} {{formatPrice((float)$provider['total_paid'], 2, $priceFormat)}}</div>
-                                <div class="rptp-detail-line"><strong class="rptp-strong rptp-strong--due">{{ __('pdf.purchase_due') }}{{ $isRtl ? '' : ':' }}</strong> {{$symbol}} {{formatPrice((float)$provider['due'], 2, $priceFormat)}}</div>
-                                <div class="rptp-detail-line"><strong class="rptp-strong rptp-strong--ret">{{ __('pdf.return_due') }}{{ $isRtl ? '' : ':' }}</strong> {{$symbol}} {{formatPrice((float)$provider['return_Due'], 2, $priceFormat)}}</div>
+                    <div style="padding: 10px; background: #faf5ff;">
+                        <div style="font-size: 10pt; font-weight: bold; color: #1f2937; margin-bottom: 8px;">{{$provider['provider_name']}}</div>
+                        <div style="font-size: 7.5pt; color: #6b7280; line-height: 1.7;">
+                            <div><strong style="color: #1f2937;">{{ __('pdf.phone') }}{{ $isRtl ? '' : ':' }}</strong> {{$provider['phone']}}</div>
+                            <div><strong style="color: #1f2937;">{{ __('pdf.total_purchases') }}{{ $isRtl ? '' : ':' }}</strong> {{$provider['total_purchase']}}</div>
+                            <div style="margin-top: 5px; padding-top: 5px; border-top: 1px solid #ddd6fe;">
+                                <div><strong style="color: #1f2937;">{{ __('pdf.total_amount') }}{{ $isRtl ? '' : ':' }}</strong> {{$symbol}} {{formatPrice((float)$provider['total_amount'], 2, $priceFormat)}}</div>
+                                <div><strong style="color: #1f2937;">{{ __('pdf.total_paid') }}{{ $isRtl ? '' : ':' }}</strong> {{$symbol}} {{formatPrice((float)$provider['total_paid'], 2, $priceFormat)}}</div>
+                                <div><strong style="color: #ef4444;">{{ __('pdf.purchase_due') }}{{ $isRtl ? '' : ':' }}</strong> {{$symbol}} {{formatPrice((float)$provider['due'], 2, $priceFormat)}}</div>
+                                <div><strong style="color: #f59e0b;">{{ __('pdf.return_due') }}{{ $isRtl ? '' : ':' }}</strong> {{$symbol}} {{formatPrice((float)$provider['return_Due'], 2, $priceFormat)}}</div>
                             </div>
                         </div>
                     </div>
                 </div>
             </td>
-            <td class="rptp-col-gap"></td>
-            <td class="rptp-col-48">
-                <div class="rptp-card">
-                    <div class="rptp-card-hdr">
-                        <div class="rptp-card-hdr-title">{{ __('pdf.company_info') }}</div>
+            <td style="width: 4%;"></td>
+            <td style="width: 48%; vertical-align: top;">
+                <div style="border: 1px solid #e5e7eb; border-radius: 4px; overflow: hidden;">
+                    <div style="background: #8b5cf6; padding: 5px 10px; border-bottom: 1px solid #7c3aed;">
+                        <div style="color: #ffffff; font-size: 9pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px;">{{ __('pdf.company_info') }}</div>
                     </div>
-                    <div class="rptp-card-body">
-                        <div class="rptp-party-name">{{$setting['CompanyName']}}</div>
-                        <div class="rptp-details">
-                            <div class="rptp-detail-line"><strong class="rptp-strong">{{ __('pdf.phone') }}{{ $isRtl ? '' : ':' }}</strong> {{$setting['CompanyPhone']}}</div>
-                            <div class="rptp-detail-line"><strong class="rptp-strong">{{ __('pdf.email') }}{{ $isRtl ? '' : ':' }}</strong> {{$setting['email']}}</div>
-                            <div class="rptp-detail-line"><strong class="rptp-strong">{{ __('pdf.address') }}{{ $isRtl ? '' : ':' }}</strong> {{$setting['CompanyAdress']}}</div>
+                    <div style="padding: 10px; background: #faf5ff;">
+                        <div style="font-size: 10pt; font-weight: bold; color: #1f2937; margin-bottom: 5px;">{{$setting['CompanyName']}}</div>
+                        <div style="font-size: 7.5pt; color: #6b7280; line-height: 1.7;">
+                            <div><strong style="color: #1f2937;">{{ __('pdf.phone') }}{{ $isRtl ? '' : ':' }}</strong> {{$setting['CompanyPhone']}}</div>
+                            <div><strong style="color: #1f2937;">{{ __('pdf.email') }}{{ $isRtl ? '' : ':' }}</strong> {{$setting['email']}}</div>
+                            <div><strong style="color: #1f2937;">{{ __('pdf.address') }}{{ $isRtl ? '' : ':' }}</strong> {{$setting['CompanyAdress']}}</div>
                         </div>
                     </div>
                 </div>
@@ -104,42 +122,35 @@
         </tr>
     </table>
 
-    <div class="rptp-section-bar">
-        <h3 class="rptp-section-title">{{ __('pdf.all_purchases') }}</h3>
+    <!-- Purchases List -->
+    <div style="margin-bottom: 10px; padding: 8px; background: #faf5ff; border-left: 3px solid #8b5cf6;">
+        <h3 style="font-size: 10pt; color: #8b5cf6; margin: 0;">{{ __('pdf.all_purchases') }}</h3>
     </div>
 
-    <table class="rptp-purchases-table" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    <table style="width: 100%; border-collapse: collapse; border: 1px solid #e5e7eb;" cellpadding="0" cellspacing="0">
         <thead>
-            <tr class="rptp-purchases-thead">
-                <th class="rptp-th">{{ __('pdf.date') }}</th>
-                <th class="rptp-th">{{ __('pdf.ref') }}</th>
-                <th class="rptp-th rptp-th--right">{{ __('pdf.paid') }}</th>
-                <th class="rptp-th rptp-th--right">{{ __('pdf.due') }}</th>
-                <th class="rptp-th">{{ __('pdf.payment_status') }}</th>
+            <tr style="background: #8b5cf6;">
+                <th style="padding: 8px 8px; text-align: left; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; border-right: 1px solid rgba(255,255,255,0.2);">{{ __('pdf.date') }}</th>
+                <th style="padding: 8px 8px; text-align: left; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; border-right: 1px solid rgba(255,255,255,0.2);">{{ __('pdf.ref') }}</th>
+                <th style="padding: 8px 8px; text-align: right; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; border-right: 1px solid rgba(255,255,255,0.2);">{{ __('pdf.paid') }}</th>
+                <th style="padding: 8px 8px; text-align: right; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; border-right: 1px solid rgba(255,255,255,0.2);">{{ __('pdf.due') }}</th>
+                <th style="padding: 8px 8px; text-align: left; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase;">{{ __('pdf.payment_status') }}</th>
             </tr>
         </thead>
         <tbody>
             @php $rowIndex = 0; @endphp
             @foreach ($purchases as $purchase)
-            @php
-                $rptpPillMap = [
-                    'paid' => 'rptp-pill rptp-pill--paid',
-                    'partial' => 'rptp-pill rptp-pill--partial',
-                    'unpaid' => 'rptp-pill rptp-pill--unpaid',
-                ];
-                $rptpPillKey = strtolower($purchase['payment_status']);
-                $rptpPillClass = $rptpPillMap[$rptpPillKey] ?? 'rptp-pill rptp-pill--default';
-                $rptpRowClass = ($rowIndex % 2 == 0) ? 'rptp-row rptp-row--even' : 'rptp-row rptp-row--odd';
-            @endphp
-            <tr class="{{ $rptpRowClass }}">
-                <td class="rptp-cell">
+            <tr style="border-bottom: 1px solid #e5e7eb; background: {{$rowIndex % 2 == 0 ? '#ffffff' : '#faf5ff'}};">
+                <td style="padding: 8px; font-size: 8.5pt; color: #1f2937;">
                     @php
                         $dateFormat = $setting['date_format'] ?? 'YYYY-MM-DD';
                         $dateTime = \Carbon\Carbon::parse($purchase['date']);
                         $phpDateFormat = str_replace(['YYYY', 'MM', 'DD'], ['Y', 'm', 'd'], $dateFormat);
+                        // Check if original date string contains time
                         $hasTime = strpos($purchase['date'], ' ') !== false && preg_match('/\d{1,2}:\d{2}/', $purchase['date']);
                         if ($hasTime) {
                             $formattedDate = $dateTime->format($phpDateFormat . ' H:i');
+                            // Preserve seconds if they exist
                             if (preg_match('/:\d{2}:\d{2}/', $purchase['date'])) {
                                 $formattedDate = $dateTime->format($phpDateFormat . ' H:i:s');
                             }
@@ -149,11 +160,20 @@
                     @endphp
                     {{$formattedDate}}
                 </td>
-                <td class="rptp-cell rptp-cell--ref">{{$purchase['Ref']}}</td>
-                <td class="rptp-cell rptp-cell--right rptp-cell--paid">{{$symbol}} {{formatPrice((float)$purchase['paid_amount'], 2, $priceFormat)}}</td>
-                <td class="rptp-cell rptp-cell--right rptp-cell--due">{{$symbol}} {{formatPrice((float)$purchase['due'], 2, $priceFormat)}}</td>
-                <td class="rptp-cell rptp-cell--status">
-                    <span class="{{ $rptpPillClass }}">{{$purchase['payment_status']}}</span>
+                <td style="padding: 8px; font-size: 8.5pt; font-weight: 600; color: #8b5cf6;">{{$purchase['Ref']}}</td>
+                <td style="padding: 8px; text-align: right; font-size: 8.5pt; color: #10b981;">{{$symbol}} {{formatPrice((float)$purchase['paid_amount'], 2, $priceFormat)}}</td>
+                <td style="padding: 8px; text-align: right; font-size: 8.5pt; font-weight: bold; color: #ef4444;">{{$symbol}} {{formatPrice((float)$purchase['due'], 2, $priceFormat)}}</td>
+                <td style="padding: 8px; font-size: 8pt;">
+                    @php
+                        $paymentColors = [
+                            'paid' => ['bg' => '#d1fae5', 'color' => '#065f46'],
+                            'partial' => ['bg' => '#fef3c7', 'color' => '#92400e'],
+                            'unpaid' => ['bg' => '#fee2e2', 'color' => '#991b1b'],
+                        ];
+                        $paymentKey = strtolower($purchase['payment_status']);
+                        $paymentStyle = $paymentColors[$paymentKey] ?? ['bg' => '#e5e7eb', 'color' => '#374151'];
+                    @endphp
+                    <span style="background: {{$paymentStyle['bg']}}; color: {{$paymentStyle['color']}}; padding: 3px 6px; border-radius: 3px; font-size: 7pt; font-weight: bold; text-transform: uppercase;">{{$purchase['payment_status']}}</span>
                 </td>
             </tr>
             @php $rowIndex++; @endphp
@@ -161,8 +181,9 @@
         </tbody>
     </table>
 
-    <div class="rptp-footer">
-        <p class="rptp-footer-text">{{ __('pdf.supplier_report') }}</p>
+    <!-- Footer -->
+    <div style="margin-top: 20px; padding-top: 10px; border-top: 2px solid #e5e7eb; text-align: center;">
+        <p style="font-size: 9pt; color: #8b5cf6; font-weight: bold; margin: 0;">{{ __('pdf.supplier_report') }}</p>
     </div>
 </body>
 </html>

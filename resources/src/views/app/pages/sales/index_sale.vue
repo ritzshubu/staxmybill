@@ -34,11 +34,11 @@
         </div>
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button variant="outline-info ripple m-1" size="sm" v-b-toggle.sidebar-right>
-            <i class="i-Filter-2"></i>
+            <lucide-icon name="filter" />
             {{ $t("Filter") }}
           </b-button>
           <b-button @click="Sales_PDF()" size="sm" variant="outline-success ripple m-1">
-            <i class="i-File-Copy"></i> PDF
+            <lucide-icon name="copy" /> PDF
           </b-button>
           <vue-excel-xlsx
               class="btn btn-sm btn-outline-danger ripple m-1"
@@ -48,7 +48,7 @@
               :file-type="'xlsx'"
               :sheet-name="'sales'"
               >
-              <i class="i-File-Excel"></i> EXCEL
+              <lucide-icon name="file-spreadsheet" /> EXCEL
           </vue-excel-xlsx>
           <router-link
             class="btn-sm btn btn-primary ripple btn-icon m-1"
@@ -56,7 +56,7 @@
             to="/app/sales/store"
           >
             <span class="ul-btn__icon">
-              <i class="i-Add"></i>
+              <lucide-icon name="plus" />
             </span>
             <span class="ul-btn__text ml-1">{{$t('Add')}}</span>
           </router-link>
@@ -81,7 +81,7 @@
                 </template>
                 <b-navbar-nav>
                   <b-dropdown-item title="Show" :to="'/app/sales/detail/'+props.row.id">
-                    <i class="nav-icon i-Eye font-weight-bold mr-2"></i>
+                    <lucide-icon class="nav-icon font-weight-bold mr-2" name="eye" />
                     {{$t('SaleDetail')}}
                   </b-dropdown-item>
                 </b-navbar-nav>
@@ -91,7 +91,7 @@
                   v-if="currentUserPermissions.includes('Sales_edit') && props.row.sale_has_return == 'no'"
                   :to="'/app/sales/edit/'+props.row.id"
                 >
-                  <i class="nav-icon i-Pen-2 font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="pen" />
                   {{$t('EditSale')}}
                 </b-dropdown-item>
 
@@ -100,7 +100,7 @@
                   v-if="currentUserPermissions.includes('Sale_Returns_add') && props.row.sale_has_return == 'no' && props.row.statut == 'completed'"
                   :to="'/app/sales/sale_return/'+props.row.id"
                 >
-                  <i class="nav-icon i-Back font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="arrow-left" />
                   {{$t('Sell_Return')}}
                 </b-dropdown-item>
 
@@ -109,7 +109,7 @@
                   v-if="currentUserPermissions.includes('Sale_Returns_add') && props.row.sale_has_return == 'yes'"
                   :to="'/app/sale_return/edit/'+props.row.salereturn_id+'/'+props.row.id"
                 >
-                  <i class="nav-icon i-Back font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="arrow-left" />
                   {{$t('Sell_Return')}}
                 </b-dropdown-item>
 
@@ -117,7 +117,7 @@
                   v-if="currentUserPermissions.includes('payment_sales_view')"
                   @click="Show_Payments(props.row.id , props.row)"
                 >
-                  <i class="nav-icon i-Money-Bag font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="wallet" />
                   {{$t('ShowPayment')}}
                 </b-dropdown-item>
 
@@ -125,7 +125,7 @@
                   v-if="currentUserPermissions.includes('payment_sales_add') && props.row.statut =='completed'"
                   @click="New_Payment(props.row)"
                 >
-                  <i class="nav-icon i-Add font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="plus" />
                   {{$t('AddPayment')}}
                 </b-dropdown-item>
 
@@ -133,38 +133,38 @@
                   v-if="currentUserPermissions.includes('shipment')"
                   @click="Edit_Shipment(props.row.id)"
                 >
-                  <i class="nav-icon i-Pen-2 font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="pen" />
                   {{$t('Edit_Shipping')}}
                 </b-dropdown-item>
 
 
                 <b-dropdown-item title="Invoice" @click="Invoice_POS(props.row.id)">
-                  <i class="nav-icon i-File-TXT font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="file-text" />
                   {{$t('Invoice_POS')}}
                 </b-dropdown-item>
 
                 <b-dropdown-item title="PDF" @click="Invoice_PDF(props.row , props.row.id)">
-                  <i class="nav-icon i-File-TXT font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="file-text" />
                   {{$t('DownloadPdf')}}
                 </b-dropdown-item>
 
                 <b-dropdown-item title=" WhatsApp Notification" @click="Send_WhatsApp(props.row.id)">
-                  <i class="nav-icon i-Envelope-2 font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="mail" />
                   WhatsApp Notification
                 </b-dropdown-item>
 
                 <b-dropdown-item title="Email" @click="Send_Email(props.row.id)">
-                  <i class="nav-icon i-Envelope-2 font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="mail" />
                   {{$t('email_notification')}}
                 </b-dropdown-item>
 
                 <b-dropdown-item title="SMS" @click="Sale_SMS(props.row.id)">
-                  <i class="nav-icon i-Speach-Bubble font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="message-square" />
                   {{$t('sms_notification')}}
                 </b-dropdown-item>
 
                 <b-dropdown-item title="Attach Documents" @click="Manage_Documents(props.row.id)">
-                  <i class="nav-icon i-File font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="file" />
                   {{$t('Attach_Documents')}}
                 </b-dropdown-item>
 
@@ -173,7 +173,7 @@
                   v-if="currentUserPermissions.includes('Sales_delete')"
                   @click="Remove_Sale(props.row.id , props.row.sale_has_return)"
                 >
-                  <i class="nav-icon i-Close-Window font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="x" />
                   {{$t('DeleteSale')}}
                 </b-dropdown-item>
               </b-dropdown>
@@ -243,11 +243,11 @@
               >
                 <span class="ul-btn__text ml-1">{{props.row.Ref}}</span>
               </router-link> <br>
-              <small v-if="props.row.sale_has_return == 'yes'"><i class="text-15 text-danger i-Back"></i></small>
+              <small v-if="props.row.sale_has_return == 'yes'"><lucide-icon class="text-15 text-danger" name="arrow-left" /></small>
             </div>
             <div v-else-if="props.column.field == 'documents'">
               <span v-if="props.row.documents_count > 0" class="badge badge-info">
-                <i class="i-File"></i> {{props.row.documents_count}}
+                <lucide-icon name="file" /> {{props.row.documents_count}}
               </span>
               <span v-else class="text-muted">-</span>
             </div>
@@ -356,13 +356,13 @@
               variant="primary btn-block ripple m-1"
               size="sm"
             >
-              <i class="i-Filter-2"></i>
+              <lucide-icon name="filter" />
               {{ $t("Filter") }}
             </b-button>
           </b-col>
           <b-col md="6" sm="12">
             <b-button @click="Reset_Filter()" variant="danger ripple btn-block m-1" size="sm">
-              <i class="i-Power-2"></i>
+              <lucide-icon name="power" />
               {{ $t("Reset") }}
             </b-button>
           </b-col>
@@ -401,7 +401,7 @@
                         class="btn btn-icon btn-info btn-sm"
                         @click="Payment_Sale_PDF(payment,payment.id)"
                       >
-                        <i class="i-Billing"></i>
+                        <lucide-icon name="receipt" />
                       </span>
                       <span
                         v-if="currentUserPermissions.includes('payment_sales_edit')"
@@ -409,21 +409,21 @@
                         class="btn btn-icon btn-success btn-sm"
                         @click="Edit_Payment(payment)"
                       >
-                        <i class="i-Pen-2"></i>
+                        <lucide-icon name="pen" />
                       </span>
                       <span
                         title="Email"
                         class="btn btn-icon btn-primary btn-sm"
                         @click="Send_Email_Payment(payment.id)"
                       >
-                        <i class="i-Envelope"></i>
+                        <lucide-icon name="mail" />
                       </span>
                       <span
                         title="SMS"
                         class="btn btn-icon btn-secondary btn-sm"
                         @click="Payment_Sale_SMS(payment.id)"
                       >
-                        <i class="i-Speach-Bubble"></i>
+                        <lucide-icon name="message-square" />
                       </span>
                       <span
                         v-if="currentUserPermissions.includes('payment_sales_delete')"
@@ -431,7 +431,7 @@
                         class="btn btn-icon btn-danger btn-sm"
                         @click="Remove_Payment(payment.id)"
                       >
-                        <i class="i-Close"></i>
+                        <lucide-icon name="x" />
                       </span>
                     </div>
                   </td>
@@ -557,7 +557,7 @@
               <label>{{$t('Change')}} :</label>
               <p
                 class="change_amount"
-              >{{parseFloat(payment.received_amount - payment.montant).toFixed(2)}}</p>
+              >{{parseFloat(payment.received_amount - payment.montant).toFixed(priceDecimals)}}</p>
             </b-col>
 
             <!-- Account -->
@@ -588,7 +588,7 @@
                 variant="primary"
                 type="submit"
                 :disabled="paymentProcessing"
-              ><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+              ><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
               <div v-once class="typo__p" v-if="paymentProcessing">
                 <div class="spinner sm spinner-primary mt-3"></div>
               </div>
@@ -664,7 +664,7 @@
                 variant="primary"
                 type="submit"
                 :disabled="Submit_Processing_shipment"
-              ><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+              ><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
               <div v-once class="typo__p" v-if="Submit_Processing_shipment">
                 <div class="spinner sm spinner-primary mt-3"></div>
               </div>
@@ -675,9 +675,9 @@
     </validation-observer>
 
     <!-- Modal Show Invoice POS-->
-    <b-modal hide-footer size="sm" scrollable id="Show_invoice" :title="$t('Invoice_POS')" @shown="renderZatcaQr">
+    <b-modal hide-footer size="sm" scrollable id="Show_invoice" :title="$t('Invoice_POS')" @shown="onInvoiceModalShown">
       <div id="invoice-POS">
-        <div class="invoice-pos-shell">
+        <div style="max-width:400px;margin:0px auto">
 
           <!-- Layout 1 - Standard -->
           <div v-if="currentReceiptLayout === 1">
@@ -722,7 +722,7 @@
               </p>
             </div>
 
-            <table class="invoice-pos-table-full">
+            <table style="width: 100%;">
               <tbody>
                 <tr v-for="detail_invoice in invoice_pos.details">
                   <td colspan="3">
@@ -733,35 +733,39 @@
                     </span>
                     <br>
                     <span>
-                      {{formatNumber(detail_invoice.quantity,2)}} {{detail_invoice.unit_sale}}
+                      {{formatNumber(detail_invoice.quantity,2)}} {{ packLineUnit(detail_invoice) }}
                       x
                       {{ formatPriceDisplay(detail_invoice.total/detail_invoice.quantity,2) }}
                     </span>
+                    <br v-if="detail_invoice.pack_name && Number(detail_invoice.pack_multiplier) > 1">
+                    <small v-if="detail_invoice.pack_name && Number(detail_invoice.pack_multiplier) > 1" style="color:#666;">(×{{ detail_invoice.pack_multiplier }}) = {{ formatNumber(detail_invoice.quantity * detail_invoice.pack_multiplier, 2) }} {{ detail_invoice.unit_sale || ($t('Pcs') || 'pcs') }}</small>
+                    <br v-if="pos_settings.show_product_discount !== 0 && Number(detail_invoice.DiscountNet || 0) > 0">
+                    <small v-if="pos_settings.show_product_discount !== 0 && Number(detail_invoice.DiscountNet || 0) > 0" style="color:#888;font-style:italic;">{{$t('Discount')}}: -{{ formatPriceDisplay(Number(detail_invoice.DiscountNet) * Number(detail_invoice.quantity), 2) }}</small>
                   </td>
-                  <td class="invoice-pos-cell-right invoice-pos-cell-valign-bottom">
+                  <td style="text-align:right;vertical-align:bottom">
                     {{ formatPriceDisplay(detail_invoice.total,2) }}
                   </td>
                 </tr>
 
                 <!-- Subtotal (before tax/discount/shipping) -->
-                <tr class="invoice-pos-tr-gap">
+                <tr style="margin-top:10px">
                   <td colspan="3" class="total">{{$t('pos.Subtotal')}}</td>
-                  <td class="total invoice-pos-cell-right">
+                  <td style="text-align:right;" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, invoiceSubtotal, 2) }}
                   </td>
                 </tr>
 
-                <tr class="invoice-pos-tr-gap" v-show="pos_settings.show_tax">
+                <tr style="margin-top:10px" v-show="pos_settings.show_tax">
                   <td colspan="3" class="total">{{$t('OrderTax')}}</td>
-                  <td class="total invoice-pos-cell-right">
+                  <td style="text-align:right;" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.taxe ,2) }}
                     ({{formatNumber(invoice_pos.sale.tax_rate,2)}} %)
                   </td>
                 </tr>
 
-                <tr class="invoice-pos-tr-gap" v-show="pos_settings.show_discount">
+                <tr style="margin-top:10px" v-show="pos_settings.show_discount">
                   <td colspan="3" class="total">{{$t('Discount')}}</td>
-                  <td class="total invoice-pos-cell-right">
+                  <td style="text-align:right;" class="total">
                     <!-- If percentage: show percent value AND manual discount amount; else amount only -->
                     <template v-if="String(invoice_pos.sale.discount_Method || '2') === '1'">
                       {{ formatNumber(invoice_pos.sale.discount, 2) }}%
@@ -774,39 +778,39 @@
                 </tr>
 
                 <tr
-                  class="invoice-pos-tr-gap-sm"
+                  style="margin-top:2px"
                   v-show="pos_settings.show_discount && invoice_pos.sale.discount_from_points && Number(invoice_pos.sale.discount_from_points) > 0"
                 >
                   <td colspan="3" class="total">{{$t('Discount_from_Points')}}</td>
-                  <td class="total invoice-pos-cell-right">
+                  <td style="text-align:right;" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.discount_from_points ,2) }}
                   </td>
                 </tr>
 
-                <tr class="invoice-pos-tr-gap" v-show="pos_settings.show_shipping">
+                <tr style="margin-top:10px" v-show="pos_settings.show_shipping">
                   <td colspan="3" class="total">{{$t('Shipping')}}</td>
-                  <td class="total invoice-pos-cell-right">
+                  <td style="text-align:right;" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.shipping ,2) }}
                   </td>
                 </tr>
 
-                <tr class="invoice-pos-tr-gap">
+                <tr style="margin-top:10px">
                   <td colspan="3" class="total">{{$t('Total')}}</td>
-                  <td class="total invoice-pos-cell-right">
+                  <td style="text-align:right;" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.GrandTotal ,2) }}
                   </td>
                 </tr>
 
                 <tr v-show="pos_settings.show_paid !== 0">
                   <td colspan="3" class="total">{{$t('Paid')}}</td>
-                  <td class="total invoice-pos-cell-right">
+                  <td style="text-align:right;" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.paid_amount ,2) }}
                   </td>
                 </tr>
 
                 <tr v-show="pos_settings.show_due !== 0">
                   <td colspan="3" class="total">{{$t('Due')}}</td>
-                  <td class="total invoice-pos-cell-right">
+                  <td style="text-align:right;" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, (invoice_pos.sale.GrandTotal - invoice_pos.sale.paid_amount), 2) }}
                   </td>
                 </tr>
@@ -814,58 +818,65 @@
             </table>
 
             <table
-              class="change mt-3 invoice-pos-payments-table"
+              class="change mt-3"
+              style="font-size: 10px;width: 100%;"
               v-show="pos_settings.show_payments !== 0 && invoice_pos.sale.paid_amount > 0"
             >
               <thead>
-                <tr class="invoice-pos-tr-muted">
-                  <th class="invoice-pos-th-left" colspan="1">{{$t('PayeBy')}}:</th>
-                  <th class="invoice-pos-th-center" colspan="2">{{$t('Amount')}}:</th>
-                  <th class="invoice-pos-th-right" colspan="1">{{$t('Change')}}:</th>
+                <tr style="background: #eee;">
+                  <th style="text-align: left;" colspan="1">{{$t('PayeBy')}}:</th>
+                  <th style="text-align: center;" colspan="2">{{$t('Amount')}}:</th>
+                  <th style="text-align: right;" colspan="1">{{$t('Change')}}:</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="payment_pos in payments">
-                  <td class="invoice-pos-td-left" colspan="1">
-                    {{payment_pos.payment_method?payment_pos.payment_method.name:'---'}}
-                  </td>
-                  <td class="invoice-pos-td-center" colspan="2">
-                    {{ formatPriceDisplay(payment_pos.montant ,2) }}
-                  </td>
-                  <td class="invoice-pos-td-right" colspan="1">
-                    {{ formatPriceDisplay(payment_pos.change ,2) }}
-                  </td>
-                </tr>
+                <template v-for="payment_pos in payments">
+                  <tr :key="'pay-' + payment_pos.id">
+                    <td style="text-align: left;" colspan="1">
+                      {{payment_pos.payment_method?payment_pos.payment_method.name:'---'}}
+                    </td>
+                    <td style="text-align: center;" colspan="2">
+                      {{ formatPriceDisplay(payment_pos.montant ,2) }}
+                    </td>
+                    <td style="text-align: right;" colspan="1">
+                      {{ formatPriceDisplay(payment_pos.change ,2) }}
+                    </td>
+                  </tr>
+                  <tr v-if="payment_pos.notes" :key="'pay-note-' + payment_pos.id">
+                    <td colspan="4" style="font-size:9px;font-style:italic;padding-bottom:4px;white-space:pre-line;">
+                      {{$t('Payment_note')}}: {{payment_pos.notes}}
+                    </td>
+                  </tr>
+                </template>
               </tbody>
             </table>
 
             <div id="legalcopy" class="ml-2">
+              <p v-if="invoice_pos.sale && invoice_pos.sale.notes" style="font-size:9px;font-style:italic;padding-bottom:4px;white-space:pre-line;margin:0;">
+                {{$t('sale_note')}}: {{invoice_pos.sale.notes}}
+              </p>
               <p class="legal" v-show="pos_settings.show_note">
                 <strong>{{pos_settings.note_customer}}</strong>
               </p>
-              <!-- ZATCA (Fatoorah) QR Code (responsive) -->
+              <!-- Receipt QR codes (ZATCA + Invoice URL) -->
               <div
-                v-if="invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0"
-                class="mt-2 text-center"
+                v-if="(invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0) || (pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref)"
+                class="receipt-qr-row mt-2"
               >
-                <div class="zatca-qr">
-                  <div class="zatca-qr-title">ZATCA</div>
-                  <div ref="zatcaQrcode"></div>
+                <div
+                  v-if="invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0"
+                  class="receipt-qr-block"
+                >
+                  <div class="receipt-qr-title">ZATCA QR</div>
+                  <div class="receipt-qr-canvas" ref="zatcaQrcode"></div>
                 </div>
-              </div>
-              <!-- Barcode from Ref -->
-              <div
-                v-if="pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref"
-                class="mt-2 text-center"
-              >
-                <barcode
-                  :value="invoice_pos.sale.Ref"
-                  :format="barcodeFormat"
-                  textmargin="0"
-                  fontSize="12"
-                  height="40"
-                  width="1"
-                ></barcode>
+                <div
+                  v-if="pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref"
+                  class="receipt-qr-block"
+                >
+                  <div class="receipt-qr-title">Invoice QR</div>
+                  <div class="receipt-qr-canvas" ref="invoiceUrlQr"></div>
+                </div>
               </div>
             </div>
           </div>
@@ -920,57 +931,69 @@
               </div>
             </div>
 
-            <table class="table_data mt-2 invoice-pos-table-compact">
+            <table class="table_data mt-2" style="width:100%; font-size:11px;">
               <thead>
                 <tr>
-                  <th class="invoice-pos-th-left">{{$t('ProductName')}}</th>
-                  <th class="invoice-pos-th-center">{{$t('Quantity')}}</th>
-                  <th class="invoice-pos-th-right">{{$t('Price')}}</th>
-                  <th class="invoice-pos-th-right">{{$t('Total')}}</th>
+                  <th style="text-align:left">{{$t('ProductName')}}</th>
+                  <th style="text-align:center">{{$t('Quantity')}}</th>
+                  <th style="text-align:right">{{$t('Price')}}</th>
+                  <th style="text-align:right">{{$t('Total')}}</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="detail_invoice in invoice_pos.details">
-                  <td>
-                    {{detail_invoice.name}}
-                    <br v-show="detail_invoice.is_imei && detail_invoice.imei_number !==null">
-                    <small
-                      v-show="detail_invoice.is_imei && detail_invoice.imei_number !==null "
-                    >
-                      {{$t('IMEI_SN')}} : {{detail_invoice.imei_number}}
-                    </small>
-                  </td>
-                  <td class="invoice-pos-td-center">
-                    {{formatNumber(detail_invoice.quantity,2)}} {{detail_invoice.unit_sale}}
-                  </td>
-                  <td class="invoice-pos-td-right">
-                    {{formatNumber(detail_invoice.total/detail_invoice.quantity,2)}}
-                  </td>
-                  <td class="invoice-pos-td-right">
-                    {{formatNumber(detail_invoice.total,2)}}
-                  </td>
-                </tr>
+                <template v-for="detail_invoice in invoice_pos.details">
+                  <tr :key="'sl2-item-' + detail_invoice.id">
+                    <td>
+                      {{detail_invoice.name}}
+                      <br v-show="detail_invoice.is_imei && detail_invoice.imei_number !==null">
+                      <small
+                        v-show="detail_invoice.is_imei && detail_invoice.imei_number !==null "
+                      >
+                        {{$t('IMEI_SN')}} : {{detail_invoice.imei_number}}
+                      </small>
+                      <br v-if="detail_invoice.pack_name && Number(detail_invoice.pack_multiplier) > 1">
+                      <small v-if="detail_invoice.pack_name && Number(detail_invoice.pack_multiplier) > 1" style="color:#666;">(×{{ detail_invoice.pack_multiplier }}) = {{ formatNumber(detail_invoice.quantity * detail_invoice.pack_multiplier, 2) }} {{ detail_invoice.unit_sale || ($t('Pcs') || 'pcs') }}</small>
+                    </td>
+                    <td style="text-align:center">
+                      {{formatNumber(detail_invoice.quantity,2)}} {{ packLineUnit(detail_invoice) }}
+                    </td>
+                    <td style="text-align:right">
+                      {{formatNumber(detail_invoice.total/detail_invoice.quantity,2)}}
+                    </td>
+                    <td style="text-align:right">
+                      {{formatNumber(detail_invoice.total,2)}}
+                    </td>
+                  </tr>
+                  <tr
+                    v-if="pos_settings.show_product_discount !== 0 && Number(detail_invoice.DiscountNet || 0) > 0"
+                    :key="'sl2-disc-' + detail_invoice.id"
+                  >
+                    <td colspan="4" style="color:#888;font-style:italic;font-size:10px;padding-left:8px;">
+                      {{$t('Discount')}}: -{{ formatPriceDisplay(Number(detail_invoice.DiscountNet) * Number(detail_invoice.quantity), 2) }}
+                    </td>
+                  </tr>
+                </template>
               </tbody>
             </table>
 
-            <table class="table_data mt-2 invoice-pos-table-compact">
+            <table class="table_data mt-2" style="width:100%; font-size:11px;">
               <tbody>
                 <tr>
                   <td class="total">{{$t('pos.Subtotal')}}</td>
-                  <td class="total invoice-pos-td-right">
+                  <td style="text-align:right" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, invoiceSubtotal, 2) }}
                   </td>
                 </tr>
                 <tr v-show="pos_settings.show_tax">
                   <td class="total">{{$t('OrderTax')}}</td>
-                  <td class="total invoice-pos-td-right">
+                  <td style="text-align:right" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.taxe ,2) }}
                     ({{formatNumber(invoice_pos.sale.tax_rate,2)}} %)
                   </td>
                 </tr>
                 <tr v-show="pos_settings.show_discount">
                   <td class="total">{{$t('Discount')}}</td>
-                  <td class="total invoice-pos-td-right">
+                  <td style="text-align:right" class="total">
                     <!-- If percentage: show percent value AND manual discount amount; else amount only -->
                     <template v-if="String(invoice_pos.sale.discount_Method || '2') === '1'">
                       {{ formatNumber(invoice_pos.sale.discount, 2) }}%
@@ -985,31 +1008,31 @@
                   v-show="pos_settings.show_discount && invoice_pos.sale.discount_from_points && Number(invoice_pos.sale.discount_from_points) > 0"
                 >
                   <td class="total">{{$t('Discount_from_Points')}}</td>
-                  <td class="total invoice-pos-td-right">
+                  <td style="text-align:right" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.discount_from_points ,2) }}
                   </td>
                 </tr>
                 <tr v-show="pos_settings.show_shipping">
                   <td class="total">{{$t('Shipping')}}</td>
-                  <td class="total invoice-pos-td-right">
+                  <td style="text-align:right" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.shipping ,2) }}
                   </td>
                 </tr>
                 <tr>
                   <td class="total">{{$t('Total')}}</td>
-                  <td class="total invoice-pos-td-right">
+                  <td style="text-align:right" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.GrandTotal ,2) }}
                   </td>
                 </tr>
                 <tr v-show="pos_settings.show_paid !== 0">
                   <td class="total">{{$t('Paid')}}</td>
-                  <td class="total invoice-pos-td-right">
+                  <td style="text-align:right" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.paid_amount ,2) }}
                   </td>
                 </tr>
                 <tr v-show="pos_settings.show_due !== 0">
                   <td class="total">{{$t('Due')}}</td>
-                  <td class="total invoice-pos-td-right">
+                  <td style="text-align:right" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, (invoice_pos.sale.GrandTotal - invoice_pos.sale.paid_amount), 2) }}
                   </td>
                 </tr>
@@ -1017,63 +1040,71 @@
             </table>
 
             <table
-              class="change mt-2 invoice-pos-payments-table"
+              class="change mt-2"
+              style="font-size: 10px;width: 100%;"
               v-show="pos_settings.show_payments !== 0 && invoice_pos.sale.paid_amount > 0"
             >
               <thead>
-                <tr class="invoice-pos-tr-muted">
-                  <th class="invoice-pos-th-left" colspan="1">{{$t('PayeBy')}}:</th>
-                  <th class="invoice-pos-th-center" colspan="2">{{$t('Amount')}}:</th>
-                  <th class="invoice-pos-th-right" colspan="1">{{$t('Change')}}:</th>
+                <tr style="background: #eee;">
+                  <th style="text-align: left;" colspan="1">{{$t('PayeBy')}}:</th>
+                  <th style="text-align: center;" colspan="2">{{$t('Amount')}}:</th>
+                  <th style="text-align: right;" colspan="1">{{$t('Change')}}:</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="payment_pos in payments">
-                  <td class="invoice-pos-td-left" colspan="1">
-                    {{payment_pos.payment_method?payment_pos.payment_method.name:'---'}}
-                  </td>
-                  <td class="invoice-pos-td-center" colspan="2">
-                    {{formatNumber(payment_pos.montant ,2)}}
-                  </td>
-                  <td class="invoice-pos-td-right" colspan="1">
-                    {{formatNumber(payment_pos.change ,2)}}
-                  </td>
-                </tr>
+                <template v-for="payment_pos in payments">
+                  <tr :key="'pay2-' + payment_pos.id">
+                    <td style="text-align: left;" colspan="1">
+                      {{payment_pos.payment_method?payment_pos.payment_method.name:'---'}}
+                    </td>
+                    <td style="text-align: center;" colspan="2">
+                      {{formatNumber(payment_pos.montant ,2)}}
+                    </td>
+                    <td style="text-align: right;" colspan="1">
+                      {{formatNumber(payment_pos.change ,2)}}
+                    </td>
+                  </tr>
+                  <tr v-if="payment_pos.notes" :key="'pay2-note-' + payment_pos.id">
+                    <td colspan="4" style="font-size:9px;font-style:italic;padding-bottom:4px;white-space:pre-line;">
+                      {{$t('Payment_note')}}: {{payment_pos.notes}}
+                    </td>
+                  </tr>
+                </template>
               </tbody>
             </table>
 
             <div id="legalcopy" class="ml-2">
+              <p v-if="invoice_pos.sale && invoice_pos.sale.notes" style="font-size:9px;font-style:italic;padding-bottom:4px;white-space:pre-line;margin:0;">
+                {{$t('sale_note')}}: {{invoice_pos.sale.notes}}
+              </p>
               <p class="legal" v-show="pos_settings.show_note">
                 <strong>{{pos_settings.note_customer}}</strong>
               </p>
+              <!-- Receipt QR codes (ZATCA + Invoice URL) -->
               <div
-                v-if="invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0"
-                class="mt-2 text-center"
+                v-if="(invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0) || (pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref)"
+                class="receipt-qr-row mt-2"
               >
-                <div class="zatca-qr">
-                  <div class="zatca-qr-title">ZATCA</div>
-                  <div ref="zatcaQrcode"></div>
+                <div
+                  v-if="invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0"
+                  class="receipt-qr-block"
+                >
+                  <div class="receipt-qr-title">ZATCA QR</div>
+                  <div class="receipt-qr-canvas" ref="zatcaQrcode"></div>
                 </div>
-              </div>
-              <!-- Barcode from Ref -->
-              <div
-                v-if="pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref"
-                class="mt-2 text-center"
-              >
-                <barcode
-                  :value="invoice_pos.sale.Ref"
-                  :format="barcodeFormat"
-                  textmargin="0"
-                  fontSize="12"
-                  height="40"
-                  width="1"
-                ></barcode>
+                <div
+                  v-if="pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref"
+                  class="receipt-qr-block"
+                >
+                  <div class="receipt-qr-title">Invoice QR</div>
+                  <div class="receipt-qr-canvas" ref="invoiceUrlQr"></div>
+                </div>
               </div>
             </div>
           </div>
 
           <!-- Layout 3 - Detailed -->
-          <div v-else>
+          <div v-else-if="currentReceiptLayout === 3">
             <div class="info mb-2">
               <div class="d-flex justify-content-between">
                 <div>
@@ -1102,7 +1133,7 @@
                   >
                 </div>
               </div>
-              <div class="mt-2 invoice-pos-meta-sm">
+              <div class="mt-2" style="font-size:11px;">
                 <div
                   v-if="invoice_pos.sale && invoice_pos.sale.Ref && pos_settings.show_reference !== 0"
                 >
@@ -1123,7 +1154,7 @@
               </div>
             </div>
 
-            <table class="table_data w-100 mb-2 invoice-pos-table-compact">
+            <table class="table_data w-100 mb-2" style="font-size:11px;">
               <tbody>
                 <tr v-for="detail_invoice in invoice_pos.details">
                   <td colspan="2">
@@ -1136,36 +1167,40 @@
                     </span>
                     <br>
                     <small>
-                      {{formatNumber(detail_invoice.quantity,2)}} {{detail_invoice.unit_sale}}
+                      {{formatNumber(detail_invoice.quantity,2)}} {{ packLineUnit(detail_invoice) }}
                       x
                       {{ formatPriceDisplay(detail_invoice.total/detail_invoice.quantity,2) }}
                     </small>
+                    <br v-if="detail_invoice.pack_name && Number(detail_invoice.pack_multiplier) > 1">
+                    <small v-if="detail_invoice.pack_name && Number(detail_invoice.pack_multiplier) > 1" style="color:#666;">(×{{ detail_invoice.pack_multiplier }}) = {{ formatNumber(detail_invoice.quantity * detail_invoice.pack_multiplier, 2) }} {{ detail_invoice.unit_sale || ($t('Pcs') || 'pcs') }}</small>
+                    <br v-if="pos_settings.show_product_discount !== 0 && Number(detail_invoice.DiscountNet || 0) > 0">
+                    <small v-if="pos_settings.show_product_discount !== 0 && Number(detail_invoice.DiscountNet || 0) > 0" style="color:#888;font-style:italic;">{{$t('Discount')}}: -{{ formatPriceDisplay(Number(detail_invoice.DiscountNet) * Number(detail_invoice.quantity), 2) }}</small>
                   </td>
-                  <td class="invoice-pos-cell-right invoice-pos-cell-valign-bottom">
+                  <td style="text-align:right;vertical-align:bottom">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, detail_invoice.total, 2) }}
                   </td>
                 </tr>
               </tbody>
             </table>
 
-            <table class="table_data w-100 mt-2 invoice-pos-table-compact">
+            <table class="table_data w-100 mt-2" style="font-size:11px;">
               <tbody>
                 <tr>
                   <td class="total">{{$t('pos.Subtotal')}}</td>
-                  <td class="total invoice-pos-cell-right">
+                  <td style="text-align:right;" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, invoiceSubtotal, 2) }}
                   </td>
                 </tr>
                 <tr v-show="pos_settings.show_tax">
                   <td class="total">{{$t('OrderTax')}}</td>
-                  <td class="total invoice-pos-cell-right">
+                  <td style="text-align:right;" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.taxe ,2) }}
                     ({{formatNumber(invoice_pos.sale.tax_rate,2)}} %)
                   </td>
                 </tr>
                 <tr v-show="pos_settings.show_discount">
                   <td class="total">{{$t('Discount')}}</td>
-                  <td class="total invoice-pos-cell-right">
+                  <td style="text-align:right;" class="total">
                     <!-- If percentage: show percent value AND manual discount amount; else amount only -->
                     <template v-if="String(invoice_pos.sale.discount_Method || '2') === '1'">
                       {{ formatNumber(invoice_pos.sale.discount, 2) }}%
@@ -1180,31 +1215,31 @@
                   v-show="pos_settings.show_discount && invoice_pos.sale.discount_from_points && Number(invoice_pos.sale.discount_from_points) > 0"
                 >
                   <td class="total">{{$t('Discount_from_Points')}}</td>
-                  <td class="total invoice-pos-cell-right">
+                  <td style="text-align:right;" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.discount_from_points ,2) }}
                   </td>
                 </tr>
                 <tr v-show="pos_settings.show_shipping">
                   <td class="total">{{$t('Shipping')}}</td>
-                  <td class="total invoice-pos-cell-right">
+                  <td style="text-align:right;" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.shipping ,2) }}
                   </td>
                 </tr>
                 <tr>
                   <td class="total">{{$t('Total')}}</td>
-                  <td class="total invoice-pos-cell-right">
+                  <td style="text-align:right;" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.GrandTotal ,2) }}
                   </td>
                 </tr>
                 <tr v-show="pos_settings.show_paid !== 0">
                   <td class="total">{{$t('Paid')}}</td>
-                  <td class="total invoice-pos-cell-right">
+                  <td style="text-align:right;" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.paid_amount ,2) }}
                   </td>
                 </tr>
                 <tr v-show="pos_settings.show_due !== 0">
                   <td class="total">{{$t('Due')}}</td>
-                  <td class="total invoice-pos-cell-right">
+                  <td style="text-align:right;" class="total">
                     {{ formatPriceWithSymbol(invoice_pos.symbol, (invoice_pos.sale.GrandTotal - invoice_pos.sale.paid_amount), 2) }}
                   </td>
                 </tr>
@@ -1212,57 +1247,414 @@
             </table>
 
             <table
-              class="change mt-3 invoice-pos-payments-table"
+              class="change mt-3"
+              style="font-size: 10px;width: 100%;"
               v-show="pos_settings.show_payments !== 0 && invoice_pos.sale.paid_amount > 0"
             >
               <thead>
-                <tr class="invoice-pos-tr-muted">
-                  <th class="invoice-pos-th-left" colspan="1">{{$t('PayeBy')}}:</th>
-                  <th class="invoice-pos-th-center" colspan="2">{{$t('Amount')}}:</th>
-                  <th class="invoice-pos-th-right" colspan="1">{{$t('Change')}}:</th>
+                <tr style="background: #eee;">
+                  <th style="text-align: left;" colspan="1">{{$t('PayeBy')}}:</th>
+                  <th style="text-align: center;" colspan="2">{{$t('Amount')}}:</th>
+                  <th style="text-align: right;" colspan="1">{{$t('Change')}}:</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="payment_pos in payments">
-                  <td class="invoice-pos-td-left" colspan="1">
-                    {{payment_pos.payment_method?payment_pos.payment_method.name:'---'}}
-                  </td>
-                  <td class="invoice-pos-td-center" colspan="2">
-                    {{formatNumber(payment_pos.montant ,2)}}
-                  </td>
-                  <td class="invoice-pos-td-right" colspan="1">
-                    {{formatNumber(payment_pos.change ,2)}}
-                  </td>
-                </tr>
+                <template v-for="payment_pos in payments">
+                  <tr :key="'pay3-' + payment_pos.id">
+                    <td style="text-align: left;" colspan="1">
+                      {{payment_pos.payment_method?payment_pos.payment_method.name:'---'}}
+                    </td>
+                    <td style="text-align: center;" colspan="2">
+                      {{formatNumber(payment_pos.montant ,2)}}
+                    </td>
+                    <td style="text-align: right;" colspan="1">
+                      {{formatNumber(payment_pos.change ,2)}}
+                    </td>
+                  </tr>
+                  <tr v-if="payment_pos.notes" :key="'pay3-note-' + payment_pos.id">
+                    <td colspan="4" style="font-size:9px;font-style:italic;padding-bottom:4px;white-space:pre-line;">
+                      {{$t('Payment_note')}}: {{payment_pos.notes}}
+                    </td>
+                  </tr>
+                </template>
               </tbody>
             </table>
 
             <div id="legalcopy" class="ml-2">
+              <p v-if="invoice_pos.sale && invoice_pos.sale.notes" style="font-size:9px;font-style:italic;padding-bottom:4px;white-space:pre-line;margin:0;">
+                {{$t('sale_note')}}: {{invoice_pos.sale.notes}}
+              </p>
               <p class="legal" v-show="pos_settings.show_note">
                 <strong>{{pos_settings.note_customer}}</strong>
               </p>
+              <!-- Receipt QR codes (ZATCA + Invoice URL) -->
               <div
-                v-if="invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0"
-                class="mt-2 text-center"
+                v-if="(invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0) || (pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref)"
+                class="receipt-qr-row mt-2"
               >
-                <div class="zatca-qr">
-                  <div class="zatca-qr-title">ZATCA</div>
-                  <div ref="zatcaQrcode"></div>
+                <div
+                  v-if="invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0"
+                  class="receipt-qr-block"
+                >
+                  <div class="receipt-qr-title">ZATCA QR</div>
+                  <div class="receipt-qr-canvas" ref="zatcaQrcode"></div>
+                </div>
+                <div
+                  v-if="pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref"
+                  class="receipt-qr-block"
+                >
+                  <div class="receipt-qr-title">Invoice QR</div>
+                  <div class="receipt-qr-canvas" ref="invoiceUrlQr"></div>
                 </div>
               </div>
-              <!-- Barcode from Ref -->
+            </div>
+          </div>
+
+          <!-- Layout 4 - Bilingual (Arabic + English) -->
+          <div v-else-if="currentReceiptLayout === 4" class="receipt-layout-4">
+            <div class="info text-center">
+              <div class="invoice_logo mb-2" v-show="pos_settings.show_logo !== 0">
+                <img :src="$imgUrl('settings', invoice_pos.setting.logo)" alt :width="pos_settings.logo_size || 60" :height="pos_settings.logo_size || 60">
+              </div>
+              <div>
+                <strong style="font-size:13px;">{{invoice_pos.setting.company_name_ar}}</strong><br>
+                <strong style="font-size:12px;">{{invoice_pos.setting.CompanyName}}</strong>
+              </div>
+              <div v-if="invoice_pos.setting.CompanyAdress" style="font-size:10px;margin-top:2px;">{{invoice_pos.setting.CompanyAdress}}</div>
+              <div v-if="invoice_pos.setting.CompanyPhone" style="font-size:10px;">{{invoice_pos.setting.CompanyPhone}}</div>
+              <div v-if="invoice_pos.setting.email" v-show="pos_settings.show_email" style="font-size:10px;">{{invoice_pos.setting.email}}</div>
+              <div v-if="invoice_pos.setting.vat_number" style="font-size:11px;font-weight:bold;margin-top:4px;">
+                الرقم الضريبي / TRN : {{invoice_pos.setting.vat_number}}
+              </div>
+              <div class="mt-2 mb-2" style="border-top:1px dashed #000;border-bottom:1px dashed #000;padding:4px 0;">
+                <strong>فاتورة ضريبية مبسطة</strong><br>
+                <strong>Simplified Tax Invoice</strong>
+              </div>
+            </div>
+
+            <div style="font-size:10px;">
+              <div v-if="invoice_pos.sale && invoice_pos.sale.Ref && pos_settings.show_reference !== 0" style="display:flex;justify-content:space-between;">
+                <span>Invoice No</span>
+                <span>{{invoice_pos.sale.Ref}}</span>
+                <span>رقم الفاتورة</span>
+              </div>
+              <div v-show="pos_settings.show_date !== 0" style="display:flex;justify-content:space-between;">
+                <span>Date</span>
+                <span>{{invoice_pos.sale.date}}</span>
+                <span>تاريخ</span>
+              </div>
+              <div v-show="pos_settings.show_seller !== 0" style="display:flex;justify-content:space-between;">
+                <span>Seller</span>
+                <span>{{invoice_pos.sale.seller_name}}</span>
+                <span>البائع</span>
+              </div>
+              <div v-show="pos_settings.show_customer" style="display:flex;justify-content:space-between;">
+                <span>Customer</span>
+                <span>{{invoice_pos.sale.client_name}}</span>
+                <span>العميل</span>
+              </div>
+              <div v-show="pos_settings.show_Warehouse" style="display:flex;justify-content:space-between;">
+                <span>Warehouse</span>
+                <span>{{invoice_pos.sale.warehouse_name}}</span>
+                <span>المستودع</span>
+              </div>
+            </div>
+
+            <table style="width:100%;margin-top:8px;font-size:10px;border-top:1px dashed #000;">
+              <thead>
+                <tr>
+                  <th style="text-align:left;padding:4px 0;">Product<br>المنتج</th>
+                  <th style="text-align:center;padding:4px 0;">Qty<br>كمية</th>
+                  <th style="text-align:center;padding:4px 0;">Rate<br>معدل</th>
+                  <th style="text-align:right;padding:4px 0;">Amount<br>مجموع</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="detail_invoice in invoice_pos.details" style="border-bottom:1px dashed #eee;">
+                  <td>
+                    {{detail_invoice.name}}
+                    <br v-if="Number(detail_invoice.tax_percent || detail_invoice.tax_rate || 0) > 0">
+                    <small v-if="Number(detail_invoice.tax_percent || detail_invoice.tax_rate || 0) > 0">VAT @ {{ formatNumber(Number(detail_invoice.tax_percent || detail_invoice.tax_rate || 0),2) }}% ({{ formatPriceDisplay(detail_invoice.total * Number(detail_invoice.tax_percent || detail_invoice.tax_rate || 0) / 100, 2) }})</small>
+                    <br v-if="pos_settings.show_product_discount !== 0 && Number(detail_invoice.DiscountNet || 0) > 0">
+                    <small v-if="pos_settings.show_product_discount !== 0 && Number(detail_invoice.DiscountNet || 0) > 0" style="color:#666;font-style:italic;">Discount / تخفيض: -{{ formatPriceDisplay(Number(detail_invoice.DiscountNet) * Number(detail_invoice.quantity), 2) }}</small>
+                    <br v-show="detail_invoice.is_imei && detail_invoice.imei_number !==null">
+                    <span v-show="detail_invoice.is_imei && detail_invoice.imei_number !==null ">IMEI/SN الرقم التسلسلي : {{detail_invoice.imei_number}}</span>
+                    <br v-if="detail_invoice.pack_name && Number(detail_invoice.pack_multiplier) > 1">
+                    <small v-if="detail_invoice.pack_name && Number(detail_invoice.pack_multiplier) > 1" style="color:#666;">(×{{ detail_invoice.pack_multiplier }}) = {{ formatNumber(detail_invoice.quantity * detail_invoice.pack_multiplier, 2) }} {{ detail_invoice.unit_sale || ($t('Pcs') || 'pcs') }}</small>
+                  </td>
+                  <td style="text-align:center">{{formatNumber(detail_invoice.quantity,2)}} {{ packLineUnit(detail_invoice) }}</td>
+                  <td style="text-align:center">{{ formatPriceDisplay(detail_invoice.total/detail_invoice.quantity,2) }}</td>
+                  <td style="text-align:right">{{ formatPriceDisplay(detail_invoice.total,2) }}</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <table style="width:100%;font-size:10px;border-top:1px dashed #000;margin-top:4px;">
+              <colgroup><col style="width:35%"><col style="width:5%"><col style="width:25%"><col style="width:35%"></colgroup>
+              <tbody>
+                <tr>
+                  <td style="text-align:left" class="total">Sub Total</td>
+                  <td class="total">:</td>
+                  <td style="text-align:center" class="total">{{ formatPriceWithSymbol(invoice_pos.symbol, invoiceSubtotal - invoiceDetailsTaxTotal, 2) }}</td>
+                  <td style="text-align:right" class="total">المجموع الفرعي</td>
+                </tr>
+                <tr v-show="pos_settings.show_discount">
+                  <td style="text-align:left" class="total">Discount</td>
+                  <td class="total">:</td>
+                  <td style="text-align:center" class="total">
+                    <template v-if="String(invoice_pos.sale.discount_Method || '2') === '1'">
+                      {{ formatNumber(invoice_pos.sale.discount, 2) }}% ({{ formatPriceWithSymbol(invoice_pos.symbol, manualSaleDiscountAmount ,2) }})
+                    </template>
+                    <template v-else>
+                      {{ formatPriceWithSymbol(invoice_pos.symbol, manualSaleDiscountAmount ,2) }}
+                    </template>
+                  </td>
+                  <td style="text-align:right" class="total">تخفيض</td>
+                </tr>
+                <tr v-show="pos_settings.show_discount && invoice_pos.sale.discount_from_points && Number(invoice_pos.sale.discount_from_points) > 0">
+                  <td style="text-align:left" class="total">Discount from Points</td>
+                  <td class="total">:</td>
+                  <td style="text-align:center" class="total">{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.discount_from_points ,2) }}</td>
+                  <td style="text-align:right" class="total">خصم من النقاط</td>
+                </tr>
+                <tr v-show="pos_settings.show_tax && Number(invoice_pos.sale.taxe || 0) > 0">
+                  <td style="text-align:left" class="total">VAT @ Total</td>
+                  <td class="total">:</td>
+                  <td style="text-align:center" class="total">{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.taxe ,2) }}</td>
+                  <td style="text-align:right" class="total">قيمة الضريبة</td>
+                </tr>
+                <tr v-show="pos_settings.show_shipping">
+                  <td style="text-align:left" class="total">Shipping</td>
+                  <td class="total">:</td>
+                  <td style="text-align:center" class="total">{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.shipping ,2) }}</td>
+                  <td style="text-align:right" class="total">الشحن</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <table style="width:100%;font-size:10px;font-weight:bold;border-top:1px dashed #000;border-bottom:1px dashed #000;margin-top:4px;padding:4px 0;">
+              <colgroup><col style="width:35%"><col style="width:5%"><col style="width:25%"><col style="width:35%"></colgroup>
+              <tbody>
+                <tr>
+                  <td style="text-align:left">Grand Total</td>
+                  <td>:</td>
+                  <td style="text-align:center">{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.GrandTotal ,2) }}</td>
+                  <td style="text-align:right">المبلغ الإجمالي</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <table style="width:100%;font-size:10px;margin-top:4px;">
+              <colgroup><col style="width:35%"><col style="width:5%"><col style="width:25%"><col style="width:35%"></colgroup>
+              <tbody>
+                <tr v-show="pos_settings.show_paid !== 0">
+                  <td style="text-align:left"><strong>Paid Amount</strong></td>
+                  <td><strong>:</strong></td>
+                  <td style="text-align:center">{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.paid_amount ,2) }}</td>
+                  <td style="text-align:right"><strong>المبلغ المدفوع</strong></td>
+                </tr>
+                <tr v-show="pos_settings.show_due !== 0">
+                  <td style="text-align:left"><strong>Balance</strong></td>
+                  <td><strong>:</strong></td>
+                  <td style="text-align:center">{{ formatPriceWithSymbol(invoice_pos.symbol, (invoice_pos.sale.GrandTotal - invoice_pos.sale.paid_amount), 2) }}</td>
+                  <td style="text-align:right"><strong>الرصيد</strong></td>
+                </tr>
+              </tbody>
+            </table>
+
+            <table class="change mt-3" style="font-size:10px;width:100%;" v-show="pos_settings.show_payments !== 0 && invoice_pos.sale.paid_amount > 0">
+              <thead>
+                <tr style="background:#eee;">
+                  <th style="text-align:left;" colspan="1">Paid By / طريقة الدفع:</th>
+                  <th style="text-align:center;" colspan="2">Amount / المبلغ:</th>
+                  <th style="text-align:right;" colspan="1">Change / الباقي:</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template v-for="payment_pos in payments">
+                  <tr :key="'pay4-' + payment_pos.id">
+                    <td style="text-align:left;" colspan="1">{{payment_pos.payment_method?payment_pos.payment_method.name:'---'}}</td>
+                    <td style="text-align:center;" colspan="2">{{ formatPriceDisplay(payment_pos.montant ,2) }}</td>
+                    <td style="text-align:right;" colspan="1">{{ formatPriceDisplay(payment_pos.change ,2) }}</td>
+                  </tr>
+                  <tr v-if="payment_pos.notes" :key="'pay4-note-' + payment_pos.id">
+                    <td colspan="4" style="font-size:9px;font-style:italic;padding-bottom:4px;white-space:pre-line;">
+                      {{$t('Payment_note')}} / ملاحظة الدفع: {{payment_pos.notes}}
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+
+            <div id="legalcopy" class="ml-2">
+              <div v-if="invoice_pos.sale && invoice_pos.sale.notes" style="font-size:9px;font-style:italic;padding-bottom:4px;white-space:pre-line;">
+                {{$t('sale_note')}} / ملاحظة البيع: {{invoice_pos.sale.notes}}
+              </div>
+              <div v-show="pos_settings.show_note && pos_settings.note_customer" class="mt-3" style="border-top:1px dashed #000;padding-top:6px;font-size:9px;line-height:1.5;text-align:center;white-space:pre-line;">
+                <strong>{{pos_settings.note_customer}}</strong>
+              </div>
+
+              <!-- Receipt QR codes (ZATCA + Invoice URL) -->
+              <div
+                v-if="(invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0) || (pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref)"
+                class="receipt-qr-row mt-2"
+              >
+                <div
+                  v-if="invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0"
+                  class="receipt-qr-block"
+                >
+                  <div class="receipt-qr-title">ZATCA QR</div>
+                  <div class="receipt-qr-canvas" ref="zatcaQrcode"></div>
+                </div>
+                <div
+                  v-if="pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref"
+                  class="receipt-qr-block"
+                >
+                  <div class="receipt-qr-title">Invoice QR</div>
+                  <div class="receipt-qr-canvas" ref="invoiceUrlQr"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Layout 5 - Minimal -->
+          <div v-else class="receipt-layout-5">
+            <div class="info text-center mb-2">
+              <div class="invoice_logo mb-2" v-show="pos_settings.show_logo !== 0">
+                <img :src="$imgUrl('settings', invoice_pos.setting.logo)" alt :width="pos_settings.logo_size || 60" :height="pos_settings.logo_size || 60">
+              </div>
+              <div class="minimal-store-name" v-show="pos_settings.show_store_name !== 0">{{invoice_pos.setting.CompanyName}}</div>
+              <div class="minimal-contact" v-if="invoice_pos.setting.CompanyAdress || invoice_pos.setting.CompanyPhone">
+                <span v-show="pos_settings.show_address">{{invoice_pos.setting.CompanyAdress}}</span>
+                <span v-show="pos_settings.show_address && pos_settings.show_phone"> &middot; </span>
+                <span v-show="pos_settings.show_phone">{{invoice_pos.setting.CompanyPhone}}</span>
+              </div>
+              <div class="minimal-contact" v-show="pos_settings.show_email" v-if="invoice_pos.setting.email">{{invoice_pos.setting.email}}</div>
+            </div>
+
+            <div class="minimal-divider"></div>
+
+            <div class="minimal-meta">
+              <div v-if="invoice_pos.sale && invoice_pos.sale.Ref && pos_settings.show_reference !== 0" class="minimal-meta-row">
+                <span>{{$t('Reference')}}</span><span>{{invoice_pos.sale.Ref}}</span>
+              </div>
+              <div v-show="pos_settings.show_date !== 0" class="minimal-meta-row">
+                <span>{{$t('date')}}</span><span>{{invoice_pos.sale.date}}</span>
+              </div>
+              <div v-show="pos_settings.show_seller !== 0" class="minimal-meta-row">
+                <span>{{$t('Seller')}}</span><span>{{invoice_pos.sale.seller_name}}</span>
+              </div>
+              <div v-show="pos_settings.show_customer" class="minimal-meta-row">
+                <span>{{$t('Customer')}}</span><span>{{invoice_pos.sale.client_name}}</span>
+              </div>
+              <div v-show="pos_settings.show_Warehouse" class="minimal-meta-row">
+                <span>{{$t('warehouse')}}</span><span>{{invoice_pos.sale.warehouse_name}}</span>
+              </div>
+            </div>
+
+            <div class="minimal-divider"></div>
+
+            <table class="minimal-items">
+              <tbody>
+                <tr v-for="detail_invoice in invoice_pos.details" :key="'min-item-' + detail_invoice.id">
+                  <td>
+                    <div class="minimal-item-name">{{detail_invoice.name}}</div>
+                    <div class="minimal-item-qty">{{formatNumber(detail_invoice.quantity,2)}} {{ packLineUnit(detail_invoice) }} &times; {{ formatPriceDisplay(detail_invoice.total/detail_invoice.quantity,2) }}</div>
+                    <div class="minimal-item-qty" v-if="detail_invoice.pack_name && Number(detail_invoice.pack_multiplier) > 1">(×{{ detail_invoice.pack_multiplier }}) = {{ formatNumber(detail_invoice.quantity * detail_invoice.pack_multiplier, 2) }} {{ detail_invoice.unit_sale || ($t('Pcs') || 'pcs') }}</div>
+                    <div class="minimal-item-discount" v-if="pos_settings.show_product_discount !== 0 && Number(detail_invoice.DiscountNet || 0) > 0">{{$t('Discount')}} &minus;{{ formatPriceDisplay(Number(detail_invoice.DiscountNet) * Number(detail_invoice.quantity), 2) }}</div>
+                    <div class="minimal-item-qty" v-show="detail_invoice.is_imei && detail_invoice.imei_number !== null">IMEI/SN: {{detail_invoice.imei_number}}</div>
+                  </td>
+                  <td class="minimal-item-total">{{ formatPriceDisplay(detail_invoice.total,2) }}</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div class="minimal-divider"></div>
+
+            <table class="minimal-totals">
+              <tbody>
+                <tr>
+                  <td>{{$t('Subtotal')}}</td>
+                  <td>{{ formatPriceWithSymbol(invoice_pos.symbol, invoiceSubtotal - invoiceDetailsTaxTotal, 2) }}</td>
+                </tr>
+                <tr v-show="pos_settings.show_tax && Number(invoice_pos.sale.taxe || 0) > 0">
+                  <td>{{$t('Tax')}}</td>
+                  <td>{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.taxe, 2) }}</td>
+                </tr>
+                <tr v-show="pos_settings.show_discount">
+                  <td>{{$t('Discount')}}</td>
+                  <td>
+                    <template v-if="String(invoice_pos.sale.discount_Method || '2') === '1'">
+                      {{ formatNumber(invoice_pos.sale.discount, 2) }}%
+                    </template>
+                    <template v-else>
+                      {{ formatPriceWithSymbol(invoice_pos.symbol, manualSaleDiscountAmount, 2) }}
+                    </template>
+                  </td>
+                </tr>
+                <tr v-show="pos_settings.show_discount && invoice_pos.sale.discount_from_points && Number(invoice_pos.sale.discount_from_points) > 0">
+                  <td>{{$t('Discount_from_Points')}}</td>
+                  <td>{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.discount_from_points, 2) }}</td>
+                </tr>
+                <tr v-show="pos_settings.show_shipping">
+                  <td>{{$t('Shipping')}}</td>
+                  <td>{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.shipping, 2) }}</td>
+                </tr>
+                <tr class="minimal-grand">
+                  <td>{{$t('Total')}}</td>
+                  <td>{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.GrandTotal, 2) }}</td>
+                </tr>
+                <tr v-show="pos_settings.show_paid !== 0">
+                  <td>{{$t('Paid')}}</td>
+                  <td>{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.paid_amount, 2) }}</td>
+                </tr>
+                <tr v-show="pos_settings.show_due !== 0">
+                  <td>{{$t('Due')}}</td>
+                  <td>{{ formatPriceWithSymbol(invoice_pos.symbol, (invoice_pos.sale.GrandTotal - invoice_pos.sale.paid_amount), 2) }}</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <table class="minimal-payments" v-show="pos_settings.show_payments !== 0 && invoice_pos.sale.paid_amount > 0">
+              <thead>
+                <tr>
+                  <th>{{$t('PayeBy')}}</th>
+                  <th>{{$t('Amount')}}</th>
+                  <th>{{$t('Change')}}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template v-for="payment_pos in payments">
+                  <tr :key="'pay5-' + payment_pos.id">
+                    <td>{{payment_pos.payment_method?payment_pos.payment_method.name:'---'}}</td>
+                    <td>{{ formatPriceDisplay(payment_pos.montant, 2) }}</td>
+                    <td>{{ formatPriceDisplay(payment_pos.change, 2) }}</td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+
+            <p class="minimal-note" v-show="pos_settings.show_note && pos_settings.note_customer" style="white-space:pre-line;">
+              {{pos_settings.note_customer}}
+            </p>
+
+            <div
+              v-if="(invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0) || (pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref)"
+              class="receipt-qr-row mt-2"
+            >
+              <div
+                v-if="invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0"
+                class="receipt-qr-block"
+              >
+                <div class="receipt-qr-title">ZATCA QR</div>
+                <div class="receipt-qr-canvas" ref="zatcaQrcode"></div>
+              </div>
               <div
                 v-if="pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref"
-                class="mt-2 text-center"
+                class="receipt-qr-block"
               >
-                <barcode
-                  :value="invoice_pos.sale.Ref"
-                  :format="barcodeFormat"
-                  textmargin="0"
-                  fontSize="12"
-                  height="40"
-                  width="1"
-                ></barcode>
+                <div class="receipt-qr-title">Invoice QR</div>
+                <div class="receipt-qr-canvas" ref="invoiceUrlQr"></div>
               </div>
             </div>
           </div>
@@ -1270,7 +1662,7 @@
         </div>
       </div>
       <button @click="print_it()" class="btn btn-outline-primary mt-3">
-        <i class="i-Billing"></i>
+        <lucide-icon name="receipt" />
         {{$t('print')}}
       </button>
     </b-modal>
@@ -1301,7 +1693,7 @@
             @click="Upload_Documents"
             :disabled="!selectedFiles || selectedFiles.length === 0 || uploadProcessing"
           >
-            <i class="i-Upload"></i> {{$t('Upload')}}
+            <lucide-icon name="upload" /> {{$t('Upload')}}
           </b-button>
           <div v-if="uploadProcessing" class="mt-2">
             <div class="spinner sm spinner-primary"></div>
@@ -1327,7 +1719,7 @@
                 </tr>
                 <tr v-for="document in documents" :key="document.id">
                   <td>
-                    <i class="i-File mr-1"></i>
+                    <lucide-icon class="mr-1" name="file" />
                     {{document.name}}
                   </td>
                   <td>{{formatFileSize(document.size)}}</td>
@@ -1339,14 +1731,14 @@
                         class="btn btn-icon btn-success btn-sm"
                         @click="Download_Document(document)"
                       >
-                        <i class="i-Download"></i>
+                        <lucide-icon name="download" />
                       </button>
                       <button
                         title="Delete"
                         class="btn btn-icon btn-danger btn-sm"
                         @click="Remove_Document(document.id)"
                       >
-                        <i class="i-Close"></i>
+                        <lucide-icon name="x" />
                       </button>
                     </div>
                   </td>
@@ -1370,7 +1762,8 @@ import VueBarcode from "vue-barcode";
 import Util from "../../../../utils";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 export default {
   components: {
@@ -1443,6 +1836,7 @@ export default {
         },
         zatca_qr: ""
       },
+      public_invoice_url: '',
       accounts: [],
       payments: [],
       payment: {},
@@ -1484,13 +1878,33 @@ export default {
   computed: {
     ...mapGetters(["currentUserPermissions", "currentUser"]),
 
-    // Normalize POS receipt layout selection (1, 2, or 3)
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
+
+    // Sum of per-product VAT (total * tax_percent / 100)
+    invoiceDetailsTaxTotal() {
+      const details = (this.invoice_pos && Array.isArray(this.invoice_pos.details)) ? this.invoice_pos.details : [];
+      return details.reduce((sum, d) => {
+        const total = Number(d.total || 0);
+        const rate = Number(d.tax_percent || d.tax_rate || 0);
+        return sum + (total * rate / 100);
+      }, 0);
+    },
+
+    // Signed public URL for barcode so scanning opens the invoice (no login required)
+    invoiceBarcodeUrl() {
+      return this.public_invoice_url || '';
+    },
+
+    // Normalize POS receipt layout selection (1, 2, 3, 4, or 5)
     currentReceiptLayout() {
       const raw = this.pos_settings && this.pos_settings.receipt_layout != null
         ? this.pos_settings.receipt_layout
         : 1;
       const n = Number(raw) || 1;
-      return [1, 2, 3].includes(n) ? n : 1;
+      return [1, 2, 3, 4, 5].includes(n) ? n : 1;
     },
 
     // Calculate order-level discount amount for invoice display based on discount_Method
@@ -1512,10 +1926,10 @@ export default {
 
         if (discMethod === '1') {
           // Percentage discount: use subtotal * %
-          return parseFloat((subtotal * (discVal / 100)).toFixed(2));
+          return parseFloat((subtotal * (discVal / 100)).toFixed(this.priceDecimals));
         }
         // Fixed discount
-        return parseFloat(Math.min(discVal, subtotal).toFixed(2));
+        return parseFloat(Math.min(discVal, subtotal).toFixed(this.priceDecimals));
       } catch (e) {
         return 0;
       }
@@ -1539,10 +1953,10 @@ export default {
 
         if (discMethod === '1') {
           // Percentage discount: use subtotal * %
-          return parseFloat((subtotal * (discVal / 100)).toFixed(2));
+          return parseFloat((subtotal * (discVal / 100)).toFixed(this.priceDecimals));
         }
         // Fixed discount
-        return parseFloat(Math.min(discVal, subtotal).toFixed(2));
+        return parseFloat(Math.min(discVal, subtotal).toFixed(this.priceDecimals));
       } catch (e) {
         return 0;
       }
@@ -1567,8 +1981,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         },
         {
@@ -1653,7 +2067,7 @@ export default {
   watch: {
     'invoice_pos.zatca_qr'(val){
       if(val){
-        this.$nextTick(() => this.renderZatcaQr());
+        this.$nextTick(() => { this.renderZatcaQr(); this.renderInvoiceUrlQr(); });
       }
     }
   },
@@ -1661,20 +2075,34 @@ export default {
 
   
     //------------------------------ Print -------------------------\\
+    // Gated on awaitQrReady() — the popup gets a clone of #invoice-POS via
+    // innerHTML, and a <canvas>'s pixel data does not survive that clone.
+    // Only the data-URL <img> created by ensureQrImg() does, so we must
+    // wait for that conversion before snapshotting (otherwise the printed
+    // QR is blank, especially on slow mobile networks where the qrcodejs
+    // CDN takes longer to load).
     print_it() {
-      var divContents = document.getElementById("invoice-POS").innerHTML;
-      var a = window.open("", "", "height=500, width=500");
-      a.document.write(
-        '<link rel="stylesheet" href="/css/pos_print.css"><html>'
-      );
-      a.document.write("<body >");
-      a.document.write(divContents);
-      a.document.write("</body></html>");
-      a.document.close();
-      
-      setTimeout(() => {
-         a.print();
-      }, 1000);
+      this.awaitQrReady().then(() => {
+        var el = document.getElementById("invoice-POS");
+        if (!el) return;
+        var divContents = el.innerHTML;
+        var a = window.open("", "", "height=500, width=500");
+        if (!a) return;
+        a.document.write(
+          '<html><head><link rel="stylesheet" href="/css/pos_print.css"></head>'
+        );
+        // Wrap in #invoice-POS so all the receipt CSS in pos_print.css
+        // (which is scoped under that id, including the .receipt-qr-row
+        // QR layout rules) actually applies to the printed content.
+        a.document.write('<body><div id="invoice-POS">');
+        a.document.write(divContents);
+        a.document.write("</div></body></html>");
+        a.document.close();
+
+        setTimeout(() => {
+          a.print();
+        }, 300);
+      });
     },
 
 
@@ -1840,12 +2268,20 @@ export default {
       return `${value[0]}.${formated}`;
     },
 
+    // Multi-Pack Selling: show the pack name as the line unit when a real pack
+    // (×>1) was sold; otherwise the product's base sale unit.
+    packLineUnit(d){
+      return (d && d.pack_name && Number(d.pack_multiplier) > 1) ? d.pack_name : (d.unit_sale || '');
+    },
+
     // Price formatting for display only (does NOT affect calculations or stored values)
     // Uses the global/system price_format setting when available; otherwise falls back
     // to the existing formatNumber helper to preserve current behavior.
     formatPriceDisplay(number, dec) {
       try {
-        const decimals = Number.isInteger(dec) ? dec : 0;
+        // Money formatter: always honour the configured price precision (2 or 3),
+        // ignoring any legacy `dec` argument from templates.
+        const decimals = this.priceDecimals;
         const key = this.price_format_key || getPriceFormatSetting({ store: this.$store });
         if (key) {
           this.price_format_key = key;
@@ -1939,10 +2375,10 @@ export default {
         '', 
         '', 
         '', 
-        totals.t.toFixed(2), 
-        totals.p.toFixed(2), 
-        totals.d.toFixed(2), 
-        '' 
+        totals.t.toFixed(this.priceDecimals),
+        totals.p.toFixed(this.priceDecimals),
+        totals.d.toFixed(this.priceDecimals),
+        ''
       ]];
 
       const marginX = 40;
@@ -2030,19 +2466,23 @@ export default {
           this.invoice_pos = response.data;
           this.payments = response.data.payments;
           this.pos_settings = response.data.pos_settings;
+          this.public_invoice_url = response.data.public_invoice_url || '';
           this.zatcaRendered = false;
+          // Auto-print is gated on awaitQrReady() so the popup snapshot is
+          // taken AFTER canvas → <img> conversion — otherwise the canvas
+          // pixels are lost on innerHTML clone and the QR prints blank.
+          const autoPrintable = !!(response.data.pos_settings && response.data.pos_settings.is_printable);
           setTimeout(() => {
             // Complete the animation of the  progress bar.
             NProgress.done();
             this.$bvModal.show("Show_invoice");
             this.$nextTick(() => {
-              this.renderZatcaQr();
+              const qrReady = this.awaitQrReady();
+              if (autoPrintable) {
+                qrReady.then(() => { try { this.print_it(); } catch (e) {} });
+              }
             });
           }, 500);
-
-          if(response.data.pos_settings.is_printable){
-            setTimeout(() => this.print_it(), 1000);
-          }
 
         })
         .catch(() => {
@@ -2065,74 +2505,234 @@ export default {
         });
     },
 
-    // Render ZATCA QR code if enabled
-    renderZatcaQr() {
-      try {
-        if (!this.invoice_pos || !this.invoice_pos.setting || !this.invoice_pos.setting.zatca_enabled || !this.invoice_pos.zatca_qr) return;
-        const mount = this.$refs.zatcaQrcode;
-        if (!mount) return;
-        // Clear previous
-        mount.innerHTML = '';
+    onInvoiceModalShown() {
+      try { this.renderZatcaQr(); } catch (e) {}
+      try { this.renderInvoiceUrlQr(); } catch (e) {}
+    },
 
-        const draw = () => {
-          try {
-            if (!window.QRCode) return;
-            const text = String(this.invoice_pos.zatca_qr || '');
-            // set title for container
-            try { mount.setAttribute('title', text); } catch(e) {}
-            // Try with options
+    // Loads the qrcodejs library exactly once across all callers.
+    // Returns a Promise that resolves when window.QRCode is available
+    // (or all sources have been exhausted). Cached on the instance so
+    // overlapping render calls share one in-flight script load.
+    // Sanity-check window.QRCode by encoding a non-trivial string and
+    // verifying the canvas actually has dark pixels. Detects the broken
+    // minimal build previously shipped at /vendor/qrcode/qrcode.min.js
+    // (its mapData was missing bit-index increments → all-white canvas).
+    _qrLibIsWorking() {
+      try {
+        if (!window.QRCode) return false;
+        if (this._qrLibVerified) return true; // memoized per instance
+        const probe = document.createElement('div');
+        probe.style.cssText = 'position:absolute;left:-9999px;top:-9999px;';
+        document.body.appendChild(probe);
+        try {
+          new window.QRCode(probe, {
+            text: 'https://example.com/test/abcdefghij',
+            width: 32, height: 32,
+            correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.L : 1
+          });
+          const cv = probe.querySelector('canvas');
+          if (!cv) return false;
+          const data = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+          let darkPixels = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i] < 128 && data[i + 1] < 128 && data[i + 2] < 128) {
+              if (++darkPixels > 16) break;
+            }
+          }
+          this._qrLibVerified = darkPixels > 16;
+          return this._qrLibVerified;
+        } finally {
+          try { document.body.removeChild(probe); } catch (e) {}
+        }
+      } catch (e) { return false; }
+    },
+
+    loadQRCodeLib() {
+      if (window.QRCode && this._qrLibIsWorking()) return Promise.resolve();
+      // window.QRCode may be the old broken local lib cached from a
+      // previous page visit — discard it so a known-good source replaces it.
+      if (window.QRCode) {
+        try { delete window.QRCode; } catch (e) { window.QRCode = undefined; }
+        this._qrLibVerified = false;
+      }
+      if (this._qrLoaderPromise) return this._qrLoaderPromise;
+      const tryLoad = (src, next) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = () => { if (window.QRCode) next(true); else next(false); };
+        s.onerror = () => next(false);
+        document.head.appendChild(s);
+      };
+      // The local /vendor/qrcode/qrcode.min.js previously shipped a broken
+      // minimal build (missing bit-index increments in mapData → blank
+      // canvas). We replaced it with the full davidshimjs/qrcodejs
+      // library. The cache-buster forces mobile browsers to fetch the new
+      // version instead of the cached broken one.
+      const localQrUrl = '/vendor/qrcode/qrcode.min.js?v=full-2';
+      // After each load attempt, validate the library actually produces QR
+      // pixels — otherwise fall through to the next source. Catches a
+      // corrupted CDN response or any future broken minimal build.
+      const validateOrFalse = () => {
+        if (!window.QRCode) return false;
+        this._qrLibVerified = false;
+        return this._qrLibIsWorking();
+      };
+      const discardBroken = () => {
+        try { delete window.QRCode; } catch (e) { window.QRCode = undefined; }
+        this._qrLibVerified = false;
+      };
+      this._qrLoaderPromise = new Promise((resolve) => {
+        tryLoad('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js', (ok) => {
+          if (ok && validateOrFalse()) return resolve();
+          if (window.QRCode) discardBroken();
+          tryLoad(localQrUrl, (ok2) => {
+            if (ok2 && validateOrFalse()) return resolve();
+            if (window.QRCode) discardBroken();
+            tryLoad('/assets_setup/js/qrcode.js', () => resolve());
+          });
+        });
+      }).then(() => {
+        // Allow a future retry if no working library was ever obtained.
+        if (!window.QRCode) this._qrLoaderPromise = null;
+      });
+      return this._qrLoaderPromise;
+    },
+
+    // Render public invoice URL as QR code (replaces barcode).
+    // Returns a Promise that resolves when the <img> data URL is in the DOM
+    // (or when there is nothing to render). Callers that intend to clone
+    // #invoice-POS via innerHTML for printing must await this — canvas pixel
+    // data is lost on innerHTML clone, only the <img> survives.
+    renderInvoiceUrlQr() {
+      return new Promise((resolve) => {
+        try {
+          if (this.pos_settings && Number(this.pos_settings.show_barcode) === 0) return resolve();
+          if (!this.invoice_pos || !this.invoice_pos.sale || !this.invoice_pos.sale.Ref) return resolve();
+          if (!this.$refs.invoiceUrlQr) return resolve();
+          const text = String(this.invoiceBarcodeUrl || this.invoice_pos.sale.Ref || '');
+          if (!text) return resolve();
+
+          // Per-mount render token: each call wins, older pending draws bail.
+          this._invoiceQrToken = (this._invoiceQrToken || 0) + 1;
+          const myToken = this._invoiceQrToken;
+
+          this.loadQRCodeLib().then(() => {
+            if (myToken !== this._invoiceQrToken) return resolve();
+            if (!window.QRCode) return resolve();
+            const m = this.$refs.invoiceUrlQr;
+            if (!m) return resolve();
+            m.innerHTML = '';
+            try { m.setAttribute('title', text); } catch (e) {}
             try {
-              new window.QRCode(mount, {
+              new window.QRCode(m, {
+                text,
+                width: 140,
+                height: 140,
+                colorDark: '#000000',
+                colorLight: '#ffffff',
+                correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.L : undefined
+              });
+            } catch (e1) {
+              try { new window.QRCode(m, text); } catch (e2) {}
+            }
+            setTimeout(() => {
+              if (myToken !== this._invoiceQrToken) return resolve();
+              try { this.ensureQrImg(m); } catch (e) {}
+              resolve();
+            }, 150);
+          }).catch(() => resolve());
+        } catch (e) { resolve(); }
+      });
+    },
+
+    // Ensure the QR mount contains an <img> (data URL) — qrcode.js' CDN build
+    // emits one already, but the local minimal build only emits a <canvas>,
+    // and a <canvas>'s pixel data is lost when the receipt is cloned via
+    // innerHTML into the print popup. The <img> survives that clone.
+    ensureQrImg(mount) {
+      if (!mount) return;
+      let img = null;
+      try { img = mount.querySelector('img'); } catch (e) {}
+      if (!img) {
+        let canvas = null;
+        try { canvas = mount.querySelector('canvas'); } catch (e) {}
+        if (canvas) {
+          try {
+            const dataUrl = canvas.toDataURL('image/png');
+            img = document.createElement('img');
+            img.src = dataUrl;
+            img.alt = 'QR';
+            mount.appendChild(img);
+          } catch (e) {}
+        }
+      }
+      if (img) {
+        try {
+          img.style.display = '';
+          img.style.marginLeft = 'auto';
+          img.style.marginRight = 'auto';
+        } catch (e) {}
+      }
+    },
+
+    // Render ZATCA QR code if enabled.
+    // Returns a Promise — see renderInvoiceUrlQr for why callers must await
+    // this before snapshotting #invoice-POS for the print popup.
+    renderZatcaQr() {
+      return new Promise((resolve) => {
+        try {
+          if (!this.invoice_pos || !this.invoice_pos.setting || !this.invoice_pos.setting.zatca_enabled || !this.invoice_pos.zatca_qr) return resolve();
+          if (!this.$refs.zatcaQrcode) return resolve();
+          const text = String(this.invoice_pos.zatca_qr || '');
+          if (!text) return resolve();
+
+          this._zatcaQrToken = (this._zatcaQrToken || 0) + 1;
+          const myToken = this._zatcaQrToken;
+
+          this.loadQRCodeLib().then(() => {
+            if (myToken !== this._zatcaQrToken) return resolve();
+            if (!window.QRCode) return resolve();
+            const m = this.$refs.zatcaQrcode;
+            if (!m) return resolve();
+            m.innerHTML = '';
+            try { m.setAttribute('title', text); } catch (e) {}
+            try {
+              new window.QRCode(m, {
                 text,
                 width: 180,
                 height: 180,
                 colorDark: '#000000',
                 colorLight: '#ffffff',
-                correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.H : undefined
+                correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.L : undefined
               });
             } catch (e1) {
-              // Fallback to simple constructor signature
-              new window.QRCode(mount, text);
+              try { new window.QRCode(m, text); } catch (e2) {}
             }
             this.zatcaRendered = true;
-            // Ensure something was drawn; retry once if empty
             setTimeout(() => {
-              if (mount && !mount.childNodes.length && window.QRCode) {
-                try { new window.QRCode(mount, text); } catch(e2) {}
+              if (myToken !== this._zatcaQrToken) return resolve();
+              if (m && !m.childNodes.length && window.QRCode) {
+                try { new window.QRCode(m, text); } catch (e) {}
               }
-              // Remove inline display:block from generated IMG for centering
-              try {
-                const img = mount.querySelector('img');
-                if (img) {
-                  img.style.display = '';
-                  img.style.marginLeft = 'auto';
-                  img.style.marginRight = 'auto';
-                }
-              } catch(e3) {}
+              try { this.ensureQrImg(m); } catch (e) {}
+              resolve();
             }, 150);
-          } catch (e) {}
-        };
+          }).catch(() => resolve());
+        } catch (e) { resolve(); }
+      });
+    },
 
-        if (window.QRCode) {
-          draw();
-        } else {
-          // Try local vendor, then local assets_setup, then CDN.
-          const loadScript = (src, onload, onerror) => {
-            const s = document.createElement('script');
-            s.src = src;
-            s.onload = onload;
-            s.onerror = onerror;
-            document.head.appendChild(s);
-          };
-
-          loadScript('/vendor/qrcode/qrcode.min.js', () => {
-            if (window.QRCode) return draw();
-            loadScript('/assets_setup/js/qrcode.js', draw, () => {});
-          }, () => loadScript('/assets_setup/js/qrcode.js', draw, () => {}));
-        }
-      } catch (e) {
-        // noop
-      }
+    // Resolve once both QR mounts (Invoice URL + ZATCA) have an <img> in the
+    // DOM. Used to gate print so the popup snapshot is not taken before
+    // canvas → <img> conversion completes.
+    awaitQrReady() {
+      const a = (() => { try { return this.renderInvoiceUrlQr(); } catch (e) { return Promise.resolve(); } })();
+      const b = (() => { try { return this.renderZatcaQr(); } catch (e) { return Promise.resolve(); } })();
+      return Promise.all([
+        Promise.resolve(a).catch(() => {}),
+        Promise.resolve(b).catch(() => {})
+      ]);
     },
 
     //-----------------------------  Invoice PDF ------------------------------\\
@@ -2444,7 +3044,7 @@ export default {
       this.payment.date    = payment.date;
       this.payment.change  = payment.change;
       this.payment.montant = payment.montant;
-      this.payment.received_amount = parseFloat(payment.montant + payment.change).toFixed(2);
+      this.payment.received_amount = parseFloat(payment.montant + payment.change).toFixed(this.priceDecimals);
       this.payment.notes   = payment.notes;
 
       this.due = parseFloat(this.sale_due) + payment.montant;
@@ -2481,9 +3081,9 @@ export default {
           .post("payment_sale", {
             sale_id: this.sale.id,
             date: this.payment.date,
-            montant: parseFloat(this.payment.montant).toFixed(2),
-            received_amount: parseFloat(this.payment.received_amount).toFixed(2),
-            change: parseFloat(this.payment.received_amount - this.payment.montant).toFixed(2),
+            montant: parseFloat(this.payment.montant).toFixed(this.priceDecimals),
+            received_amount: parseFloat(this.payment.received_amount).toFixed(this.priceDecimals),
+            change: parseFloat(this.payment.received_amount - this.payment.montant).toFixed(this.priceDecimals),
             payment_method_id: this.payment.payment_method_id,
             account_id: this.payment.account_id,
             notes: this.payment.notes,
@@ -2512,9 +3112,9 @@ export default {
           .put("payment_sale/" + this.payment.id, {
             sale_id: this.sale.id,
             date: this.payment.date,
-            montant: parseFloat(this.payment.montant).toFixed(2),
-            received_amount: parseFloat(this.payment.received_amount).toFixed(2),
-            change: parseFloat(this.payment.received_amount - this.payment.montant).toFixed(2),
+            montant: parseFloat(this.payment.montant).toFixed(this.priceDecimals),
+            received_amount: parseFloat(this.payment.received_amount).toFixed(this.priceDecimals),
+            change: parseFloat(this.payment.received_amount - this.payment.montant).toFixed(this.priceDecimals),
             payment_method_id: this.payment.payment_method_id,
             account_id: this.payment.account_id,
             notes: this.payment.notes
@@ -2958,3 +3558,71 @@ export default {
   }
 };
 </script>
+
+<style>
+  .total{
+    font-weight: bold;
+    font-size: 14px;
+    /* text-transform: uppercase;
+    height: 50px; */
+  }
+
+  /* ============================================
+     Sales receipt modal — QR codes row (ZATCA + Invoice URL)
+     `flex-wrap: nowrap` forces the two blocks to stay inline even inside
+     the narrow size="sm" modal; QRs are 100px so 2 × 100 + 10 gap = 210px
+     comfortably fits a ~280px content column.
+     ============================================ */
+  #invoice-POS .receipt-qr-row {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    justify-content: center !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
+    width: 100%;
+  }
+  #invoice-POS .receipt-qr-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 0 0 auto;
+    width: 100px;
+    margin: 0;
+  }
+  #invoice-POS .receipt-qr-title {
+    font-weight: 700;
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    text-align: center;
+    margin: 0 0 4px;
+    line-height: 1.2;
+    display: block;
+    width: 100%;
+  }
+  #invoice-POS .receipt-qr-canvas {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100px;
+    height: 100px;
+    margin: 0 auto;
+  }
+  /* qrcode.js' CDN build emits a <canvas> + an <img>; the local minimal
+     vendor build only emits a <canvas>. Our render code (ensureQrImg) makes
+     sure an <img> always exists by converting canvas → toDataURL when
+     needed, then we show only the <img>. The <img>'s data URL survives
+     `innerHTML` cloning into the print popup (canvas pixel data does not). */
+  #invoice-POS .receipt-qr-canvas img {
+    display: block !important;
+    margin: 0 auto !important;
+    width: 100px !important;
+    height: 100px !important;
+    max-width: 100px !important;
+  }
+  #invoice-POS .receipt-qr-canvas canvas,
+  #invoice-POS .receipt-qr-canvas table {
+    display: none !important;
+  }
+</style>

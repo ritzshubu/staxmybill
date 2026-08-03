@@ -24,7 +24,7 @@ class CommissionReceiptController extends BaseController
         $pageStart = \Request::get('page', 1);
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField ?? 'paid_at';
-        $dir = $request->SortType ?? 'desc';
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
 
         $query = CommissionReceipt::with(['salesAgent:id,name,code', 'paymentMethod:id,title'])
             ->where('deleted_at', null);

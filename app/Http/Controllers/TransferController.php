@@ -13,6 +13,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Models\UserWarehouse;
 use App\Models\Warehouse;
+use App\Services\BatchService;
 use App\utils\helpers;
 use ArPHP\I18N\Arabic;
 use Carbon\Carbon;
@@ -47,7 +48,7 @@ class TransferController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $helpers = new helpers;
         // Filter fields With Params to retrieve
         $columns = [0 => 'Ref', 1 => 'from_warehouse_id', 2 => 'to_warehouse_id', 3 => 'statut'];
@@ -168,6 +169,7 @@ class TransferController extends BaseController
             // - For new transfers (approval_status = pending), we only create the header & details.
             // - Actual stock movement happens later, when a manager approves the transfer.
             $shouldAffectStock = $order->isApproved();
+            $persistedDetails = [];
 
             foreach ($data as $key => $value) {
 
@@ -275,19 +277,33 @@ class TransferController extends BaseController
                     }
                 }
 
-                $orderDetails['transfer_id'] = $order->id;
-                $orderDetails['quantity'] = $value['quantity'];
-                $orderDetails['purchase_unit_id'] = $value['purchase_unit_id'];
-                $orderDetails['product_id'] = $value['product_id'];
-                $orderDetails['product_variant_id'] = $value['product_variant_id'];
-                $orderDetails['cost'] = $value['Unit_cost'];
-                $orderDetails['TaxNet'] = $value['tax_percent'];
-                $orderDetails['tax_method'] = $value['tax_method'];
-                $orderDetails['discount'] = $value['discount'];
-                $orderDetails['discount_method'] = $value['discount_Method'];
-                $orderDetails['total'] = $value['subtotal'];
+                $persistedDetails[$key] = TransferDetail::create([
+                    'transfer_id' => $order->id,
+                    'quantity' => $value['quantity'],
+                    'purchase_unit_id' => $value['purchase_unit_id'],
+                    'product_id' => $value['product_id'],
+                    'product_variant_id' => $value['product_variant_id'],
+                    'cost' => $value['Unit_cost'],
+                    'TaxNet' => $value['tax_percent'],
+                    'tax_method' => $value['tax_method'],
+                    'discount' => $value['discount'],
+                    'discount_method' => $value['discount_Method'],
+                    'total' => $value['subtotal'],
+                ]);
+            }
 
-                TransferDetail::insert($orderDetails);
+            // Pharmacy: apply per-batch movement only when warehouse stock is also being
+            // touched (i.e. the transfer was created already approved AND its statut is
+            // either "completed" or "sent"). Pending/draft transfers don't move batches yet.
+            if ($shouldAffectStock && in_array($request->transfer['statut'], ['completed', 'sent'], true)) {
+                $batchService = app(BatchService::class);
+                if ($batchService->isSupported()) {
+                    $batchService->applyForTransferWithAutoFallback(
+                        $order,
+                        array_values($data),
+                        $persistedDetails
+                    );
+                }
             }
 
         }, 10);
@@ -333,6 +349,16 @@ class TransferController extends BaseController
             $new_products_id = [];
             foreach ($data as $new_detail) {
                 $new_products_id[] = $new_detail['id'];
+            }
+
+            // Pharmacy: reverse old batch movements before the warehouse-stock reversal
+            // below so the per-batch ledger ends up consistent. Only matters when the
+            // current transfer is one that actually touched stock (approved + not pending).
+            $batchService = app(BatchService::class);
+            if ($batchService->isSupported()
+                && $isApproved
+                && in_array($current_Transfer->statut, ['completed', 'sent'], true)) {
+                $batchService->reverseForTransferDetails($Old_Details);
             }
 
             // Init Data with old Parametre
@@ -456,6 +482,7 @@ class TransferController extends BaseController
             }
 
             // Update Data with New request
+            $newPersistedDetails = [];
             foreach ($data as $key => $product_detail) {
 
                 if ($product_detail['no_unit'] !== 0) {
@@ -575,10 +602,12 @@ class TransferController extends BaseController
                     $TransDetail['total'] = $product_detail['subtotal'];
 
                     if (! in_array($product_detail['id'], $old_products_id)) {
-                        TransferDetail::Create($TransDetail);
+                        $persistedDetail = TransferDetail::Create($TransDetail);
                     } else {
                         TransferDetail::where('id', $product_detail['id'])->update($TransDetail);
+                        $persistedDetail = TransferDetail::find($product_detail['id']);
                     }
+                    $newPersistedDetails[$key] = $persistedDetail;
                 }
             }
 
@@ -595,6 +624,27 @@ class TransferController extends BaseController
                 'shipping' => $Trans['shipping'] ? $Trans['shipping'] : 0,
                 'GrandTotal' => $request['GrandTotal'],
             ]);
+
+            // Pharmacy: re-apply per-batch movements now that TransferDetail rows exist.
+            // Only when the new state actually touches stock (approved + completed/sent).
+            // Keep input + persisted in lockstep so no_unit==0 rows don't misalign indices.
+            if ($batchService->isSupported()
+                && $isApproved
+                && in_array($Trans['statut'], ['completed', 'sent'], true)) {
+                $alignedInput = [];
+                $alignedPersisted = [];
+                foreach ($data as $key => $product_detail) {
+                    if (isset($newPersistedDetails[$key])) {
+                        $alignedInput[] = $product_detail;
+                        $alignedPersisted[] = $newPersistedDetails[$key];
+                    }
+                }
+                $batchService->applyForTransferWithAutoFallback(
+                    $current_Transfer->fresh(),
+                    $alignedInput,
+                    $alignedPersisted
+                );
+            }
 
         }, 10);
 
@@ -623,6 +673,15 @@ class TransferController extends BaseController
 
             // Only already-approved transfers affect stock when being deleted.
             $isApproved = $current_Transfer->isApproved();
+
+            // Pharmacy: reverse batch movements before warehouse-stock reversal so the
+            // per-batch ledger mirrors the warehouse change.
+            $batchService = app(BatchService::class);
+            if ($batchService->isSupported()
+                && $isApproved
+                && in_array($current_Transfer->statut, ['completed', 'sent'], true)) {
+                $batchService->reverseForTransferDetails($Old_Details);
+            }
 
             // Init Data with old Parametre
             foreach ($Old_Details as $key => $value) {
@@ -768,6 +827,17 @@ class TransferController extends BaseController
                 // Only already-approved transfers affect stock when being deleted.
                 $isApproved = $current_Transfer->isApproved();
 
+                // Pharmacy: reverse batch movements before warehouse-stock reversal so
+                // the per-batch ledger mirrors the warehouse change. Without this the
+                // bulk-delete path would orphan transfer_detail_batches rows and drift
+                // ProductBatch.qty.
+                $batchService = app(BatchService::class);
+                if ($batchService->isSupported()
+                    && $isApproved
+                    && in_array($current_Transfer->statut, ['completed', 'sent'], true)) {
+                    $batchService->reverseForTransferDetails($Old_Details);
+                }
+
                 // Init Data with old Parametre
                 foreach ($Old_Details as $key => $value) {
                     // check if detail has purchase_unit_id Or Null
@@ -889,6 +959,29 @@ class TransferController extends BaseController
 
     // ------------ Reference Number of transfers  -----------\\
 
+    // ------ batches_for_transfer ---------------\\
+    //
+    // Returns FEFO-ordered active batches at the SOURCE warehouse for batch-tracked
+    // products. Mirrors batches_for_sale but authorized via the Transfer policy.
+
+    public function batches_for_transfer(Request $request, $product_id, $warehouse_id, $variant_id = null)
+    {
+        $this->authorizeForUser($request->user('api'), 'create', Transfer::class);
+
+        $productId = (int) $product_id;
+        $warehouseId = (int) $warehouse_id;
+        $variantId = ($variant_id !== null && $variant_id !== '' && $variant_id !== 'null' && (int) $variant_id > 0)
+            ? (int) $variant_id
+            : null;
+
+        $batchService = app(BatchService::class);
+
+        return response()->json([
+            'supported' => $batchService->isSupported(),
+            'batches' => $batchService->availableBatchesForSale($productId, $variantId, $warehouseId),
+        ]);
+    }
+
     public function getNumberOrder()
     {
         // Get prefix from settings, fallback to 'TR' if not set
@@ -1001,6 +1094,8 @@ class TransferController extends BaseController
         $transfer['discount'] = $Transfer_data->discount;
         $transfer['shipping'] = $Transfer_data->shipping;
 
+        $batchesByDetail = app(BatchService::class)->batchesForTransferDetails($Transfer_data['details']);
+
         $detail_id = 0;
         foreach ($Transfer_data['details'] as $detail) {
             // -------check if detail has purchase_unit_id Or Null
@@ -1089,6 +1184,21 @@ class TransferController extends BaseController
                 $data['taxe'] = $detail->cost - $data['Net_cost'] - $data['DiscountNet'];
                 $data['subtotal'] = ($data['Net_cost'] * $data['quantity']) + ($tax_cost * $data['quantity']);
             }
+
+            $data['is_batch_tracked'] = (bool) ($detail['product']['is_batch_tracked'] ?? false);
+            // The picker stores selected source batches under product_batch_id; we map
+            // the saved pivot rows to that shape so the picker UI re-hydrates correctly.
+            $existingBatches = $batchesByDetail[(int) $detail->id] ?? [];
+            $data['batches'] = array_map(function ($b) {
+                return [
+                    'product_batch_id' => $b['source_batch_id'],
+                    'batch_no' => $b['batch_no'],
+                    'expiry_date' => $b['expiry_date'],
+                    'qty_available' => 0, // hydrated by fetch_batches_for_detail on edit page
+                    'qty' => $b['qty'],
+                ];
+            }, $existingBatches);
+
             $details[] = $data;
         }
 
@@ -1166,6 +1276,8 @@ class TransferController extends BaseController
         $transfer['approval_status'] = $Transfer_data->approval_status;
         $transfer['GrandTotal'] = $Transfer_data->GrandTotal;
 
+        $batchesByDetail = app(BatchService::class)->batchesForTransferDetails($Transfer_data['details']);
+
         foreach ($Transfer_data['details'] as $detail) {
 
             // -------check if detail has purchase_unit_id Or Null
@@ -1194,6 +1306,8 @@ class TransferController extends BaseController
             $data['quantity'] = $detail->quantity;
             $data['unit'] = $unit->ShortName;
             $data['total'] = $detail->total;
+            $data['is_batch_tracked'] = (bool) ($detail['product']['is_batch_tracked'] ?? false);
+            $data['batches'] = $batchesByDetail[(int) $detail->id] ?? [];
 
             $details[] = $data;
         }
@@ -1234,6 +1348,8 @@ class TransferController extends BaseController
             ->where('deleted_at', '=', null)
             ->findOrFail($id);
 
+        $batchesByDetail = app(BatchService::class)->batchesForTransferDetails($transfer_data['details']);
+
         $transfer['from_warehouse'] = $transfer_data['from_warehouse']->name;
         $transfer['to_warehouse'] = $transfer_data['to_warehouse']->name;
 
@@ -1271,6 +1387,8 @@ class TransferController extends BaseController
             $data['detail_id'] = $detail_id += 1;
             $data['quantity'] = number_format($detail->quantity, 2, '.', '');
             $data['unit_purchase'] = $unit->ShortName;
+            $data['is_batch_tracked'] = (bool) ($detail['product']['is_batch_tracked'] ?? false);
+            $data['batches'] = $batchesByDetail[(int) $detail->id] ?? [];
 
             $details[] = $data;
         }
@@ -1494,5 +1612,12 @@ class TransferController extends BaseController
                 }
             }
         }
+
+        // Pharmacy: per-batch movements are NOT auto-FEFO'd at approval time. The
+        // strict picker is the source of truth — for a pending transfer to update
+        // the per-batch ledger on approval, the user must edit it after approval
+        // and pick batches explicitly (the same flow they'd use to fix any line).
+        // Warehouse stock above is still moved either way; only the per-batch
+        // ledger is left untouched when no batches were saved.
     }
 }

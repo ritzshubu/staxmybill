@@ -6,11 +6,11 @@
     <div class="table-card mb-4">
       <div class="table-card-header">
         <div class="d-flex align-items-center">
-          <i class="i-Filter-2 text-primary mr-2"></i>
+          <lucide-icon class="text-primary mr-2" name="filter" />
           <h5 class="mb-0">{{ $t('Filters') }}</h5>
         </div>
         <b-button variant="primary" size="sm" @click="applyFilters">
-          <i class="i-Reload"></i> {{ $t('Refresh') }}
+          <lucide-icon name="refresh-cw" /> {{ $t('Refresh') }}
         </b-button>
       </div>
       <div class="table-card-body">
@@ -48,28 +48,28 @@
     <!-- Summary stat cards -->
     <div class="commission-stats mb-4" v-if="summary">
       <div class="stat-card stat-pending">
-        <div class="stat-icon"><i class="i-Time-Clock"></i></div>
+        <div class="stat-icon"><lucide-icon name="clock" /></div>
         <div class="stat-body">
           <div class="stat-value">{{ formatMoney(summary.totals && summary.totals.pending_total) }}</div>
           <div class="stat-label">{{ $t('Pending') }}</div>
         </div>
       </div>
       <div class="stat-card stat-approved">
-        <div class="stat-icon"><i class="i-Check"></i></div>
+        <div class="stat-icon"><lucide-icon name="check" /></div>
         <div class="stat-body">
           <div class="stat-value">{{ formatMoney(summary.totals && summary.totals.approved_total) }}</div>
           <div class="stat-label">{{ $t('Approved') }}</div>
         </div>
       </div>
       <div class="stat-card stat-paid">
-        <div class="stat-icon"><i class="i-Money-Bag"></i></div>
+        <div class="stat-icon"><lucide-icon name="wallet" /></div>
         <div class="stat-body">
           <div class="stat-value">{{ formatMoney(summary.totals && summary.totals.paid_total) }}</div>
           <div class="stat-label">{{ $t('Paid') }}</div>
         </div>
       </div>
       <div class="stat-card stat-total">
-        <div class="stat-icon"><i class="i-Bar-Chart"></i></div>
+        <div class="stat-icon"><lucide-icon name="bar-chart" /></div>
         <div class="stat-body">
           <div class="stat-value">{{ formatMoney(summary.totals && summary.totals.grand_total) }}</div>
           <div class="stat-label">{{ $t('Total') }}</div>
@@ -83,7 +83,7 @@
         <div class="chart-card">
           <div class="chart-card-header">
             <h4 class="chart-card-title">
-              <i class="i-Pie-Chart mr-2 text-primary"></i>
+              <lucide-icon class="mr-2 text-primary" name="pie-chart" />
               {{ $t('Commission_Report') }} — {{ $t('By_Status') }}
             </h4>
           </div>
@@ -100,7 +100,7 @@
             <div v-else class="chart-empty">
               <div class="chart-empty-content">
                 <div class="chart-empty-icon">
-                  <i class="i-Pie-Chart"></i>
+                  <lucide-icon name="pie-chart" />
                 </div>
                 <div class="chart-empty-message text-muted">{{ $t('No_Data') }}</div>
               </div>
@@ -112,7 +112,7 @@
         <div class="chart-card">
           <div class="chart-card-header">
             <h4 class="chart-card-title">
-              <i class="i-Bar-Chart2 mr-2 text-primary"></i>
+              <lucide-icon class="mr-2 text-primary" name="bar-chart-2" />
               {{ $t('Commission_Report') }} — {{ $t('By_Agent') }}
             </h4>
           </div>
@@ -129,7 +129,7 @@
             <div v-else class="chart-empty">
               <div class="chart-empty-content">
                 <div class="chart-empty-icon">
-                  <i class="i-Bar-Chart2"></i>
+                  <lucide-icon name="bar-chart-2" />
                 </div>
                 <div class="chart-empty-message text-muted">{{ $t('No_Data') }}</div>
               </div>
@@ -145,7 +145,7 @@
       <div class="table-card">
         <div class="table-card-header">
           <div class="d-flex align-items-center">
-            <i class="i-Data-Settings text-primary mr-2"></i>
+            <lucide-icon class="text-primary mr-2" name="database-zap" />
             <h5 class="mb-0">{{ $t('Commission_Report') }}</h5>
           </div>
         </div>
@@ -165,10 +165,10 @@
         >
           <div slot="table-actions" class="mt-2 mb-3">
             <b-button v-if="selectedIds.length && (currentUserPermissions && currentUserPermissions.includes('commissions_edit'))" variant="success" size="sm" @click="approveSelected">
-              <i class="i-Yes"></i> Approve
+              <lucide-icon name="check" /> Approve
             </b-button>
             <b-button v-if="selectedIds.length && (currentUserPermissions && currentUserPermissions.includes('commissions_edit'))" variant="warning" size="sm" class="ml-1" @click="cancelSelected">
-              <i class="i-Close"></i> Cancel
+              <lucide-icon name="x" /> Cancel
             </b-button>
           </div>
           <template slot="table-row" slot-scope="props">
@@ -385,3 +385,150 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+.commission-report-page {
+  padding-bottom: 1.5rem;
+}
+
+/* Table Cards (same structure as dashboard) */
+.table-card {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+.table-card:hover {
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+}
+.table-card-header {
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid #e0e6ed;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.table-card-body {
+  padding: 1.25rem 1.5rem;
+}
+
+.commission-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.commission-stats .stat-card {
+  flex: 1;
+  min-width: 160px;
+  padding: 1.25rem;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.commission-stats .stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+.commission-stats .stat-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+}
+.commission-stats .stat-body { flex: 1; min-width: 0; }
+.commission-stats .stat-value { font-size: 1.35rem; font-weight: 700; line-height: 1.2; }
+.commission-stats .stat-label { font-size: 0.8rem; opacity: 0.9; margin-top: 0.15rem; }
+
+.stat-pending { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); color: #92400e; }
+.stat-pending .stat-icon { background: rgba(146, 64, 14, 0.2); }
+.stat-approved { background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%); color: #1e40af; }
+.stat-approved .stat-icon { background: rgba(30, 64, 175, 0.2); }
+.stat-paid { background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%); color: #065f46; }
+.stat-paid .stat-icon { background: rgba(6, 95, 70, 0.2); }
+.stat-total { background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%); color: #3730a3; }
+.stat-total .stat-icon { background: rgba(55, 48, 163, 0.2); }
+
+/* Chart Cards (adapted from dashboard styles) */
+.chart-card {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  overflow: visible;
+  transition: all 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.chart-card:hover {
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+}
+.chart-card-header {
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid #e0e6ed;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.chart-card-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #1f2937;
+  margin: 0;
+}
+.chart-card-body {
+  padding: 1.25rem 1.5rem;
+  flex: 1;
+  min-height: 360px;
+}
+.chart-card-body--compact {
+  min-height: 360px;
+}
+.chart-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 320px;
+  padding: 1rem;
+}
+
+.chart-empty-content {
+  width: 100%;
+  max-width: 520px;
+  padding: 1.25rem 1.5rem;
+  border-radius: 12px;
+  border: 1px dashed rgba(107, 114, 128, 0.35);
+  background: rgba(107, 114, 128, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.chart-empty-icon {
+  font-size: 2.2rem;
+  line-height: 1;
+  color: rgba(107, 114, 128, 0.9);
+}
+
+.chart-empty-message {
+  font-size: 0.9rem;
+  line-height: 1.35;
+  text-align: center;
+  max-width: 420px;
+  margin: 0;
+}
+
+.table-card >>> .vgt-wrap { border-radius: 8px; }
+.table-card >>> .vgt-inner-wrap { box-shadow: none; }
+</style>

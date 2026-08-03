@@ -1091,6 +1091,225 @@ class PermissionRoleSeeder extends Seeder
                     'role_id' => 1,
                 ],
 
+                 [
+                    'id' => 206,
+                    'permission_id' => 206,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 207,
+                    'permission_id' => 207,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 208,
+                    'permission_id' => 208,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 209,
+                    'permission_id' => 209,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 210,
+                    'permission_id' => 210,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 211,
+                    'permission_id' => 211,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 212,
+                    'permission_id' => 212,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 213,
+                    'permission_id' => 213,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 214,
+                    'permission_id' => 214,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 215,
+                    'permission_id' => 215,
+                    'role_id' => 1,
+                ],
+
+                [
+                    'id' => 216,
+                    'permission_id' => 216,
+                    'role_id' => 1,
+                ],
+
+                // whatsapp
+                [
+                    'id' => 217,
+                    'permission_id' => 217,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 218,
+                    'permission_id' => 218,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 219,
+                    'permission_id' => 219,
+                    'role_id' => 1,
+                ],
+
+                // Recruit module
+                [
+                    'id' => 220,
+                    'permission_id' => 220,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 221,
+                    'permission_id' => 221,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 222,
+                    'permission_id' => 222,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 223,
+                    'permission_id' => 223,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 224,
+                    'permission_id' => 224,
+                    'role_id' => 1,
+                ],
+
+                // Marketing module
+                [
+                    'id' => 225,
+                    'permission_id' => 228,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 226,
+                    'permission_id' => 229,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 227,
+                    'permission_id' => 230,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 228,
+                    'permission_id' => 231,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 229,
+                    'permission_id' => 232,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 230,
+                    'permission_id' => 233,
+                    'role_id' => 1,
+                ],
+
+                // Real Estate module
+                [
+                    'id' => 231,
+                    'permission_id' => 234,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 232,
+                    'permission_id' => 235,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 233,
+                    'permission_id' => 236,
+                    'role_id' => 1,
+                ],
+
+                // Serial / IMEI tracking module
+                [
+                    'id' => 234,
+                    'permission_id' => 237,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 235,
+                    'permission_id' => 238,
+                    'role_id' => 1,
+                ],
+
+                // Kitchen display module
+                [
+                    'id' => 236,
+                    'permission_id' => 239,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 237,
+                    'permission_id' => 240,
+                    'role_id' => 1,
+                ],
+
+                // Support tickets module
+                [
+                    'id' => 238,
+                    'permission_id' => 241,
+                    'role_id' => 1,
+                ],
+
+                // Meeting module (permission_ids 225-227 were missing from the admin role)
+                [
+                    'id' => 239,
+                    'permission_id' => 225,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 240,
+                    'permission_id' => 226,
+                    'role_id' => 1,
+                ],
+                [
+                    'id' => 241,
+                    'permission_id' => 227,
+                    'role_id' => 1,
+                ],
+
+                // ZATCA e-invoicing (Fatoora)
+                [
+                    'id' => 242,
+                    'permission_id' => 242,
+                    'role_id' => 1,
+                ],
+
+                // Shopify integration module
+                [
+                    'id' => 243,
+                    'permission_id' => 243,
+                    'role_id' => 1,
+                ],
+
+                // Promotions & discounts module
+                [
+                    'id' => 244,
+                    'permission_id' => 244,
+                    'role_id' => 1,
+                ],
+
             ]
         );
     }

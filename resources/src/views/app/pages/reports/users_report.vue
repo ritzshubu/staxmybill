@@ -6,7 +6,7 @@
     <b-card class="wrapper print-table-only" v-if="!isLoading">
       <div slot="header" class="d-flex justify-content-end mb-2">
         <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-          <i class="i-Printer"></i> {{ $t("print") }}
+          <lucide-icon name="printer" /> {{ $t("print") }}
         </b-button>
       </div>
       <vue-good-table
@@ -145,8 +145,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];

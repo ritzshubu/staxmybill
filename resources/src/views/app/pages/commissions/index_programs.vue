@@ -24,7 +24,7 @@
               size="sm"
               @click="openModal()"
             >
-              <i class="i-Add"></i> {{ $t('Add') }}
+              <lucide-icon name="plus" /> {{ $t('Add') }}
             </b-button>
           </div>
           <template slot="table-row" slot-scope="props">
@@ -47,7 +47,7 @@
                 class="p-0 mr-2"
                 @click="openModal(props.row)"
               >
-                <i class="i-Pen-2 text-success"></i>
+                <lucide-icon class="text-success" name="pen" />
               </b-button>
               <b-button
                 v-if="currentUserPermissions && currentUserPermissions.includes('commissions_delete')"
@@ -56,7 +56,7 @@
                 class="p-0"
                 @click="confirmDelete(props.row)"
               >
-                <i class="i-Close-Window text-danger"></i>
+                <lucide-icon class="text-danger" name="x" />
               </b-button>
             </span>
             <span v-else>{{ props.formattedRow[props.column.field] }}</span>

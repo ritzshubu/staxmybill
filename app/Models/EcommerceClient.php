@@ -14,7 +14,7 @@ class EcommerceClient extends Model implements Authenticatable
 
     protected $fillable = [
         'client_id', 'username', 'email', 'status', 'password',
-
+        'invite_code_id', 'referred_by',
     ];
 
     protected $hidden = [
@@ -26,10 +26,22 @@ class EcommerceClient extends Model implements Authenticatable
         'email_verified_at' => 'datetime',
         'status' => 'integer',
         'password' => 'hashed',
+        'invite_code_id' => 'integer',
+        'referred_by' => 'integer',
     ];
 
     public function client()
     {
-        return $this->belongsTo('App\Models\Client');
+        return $this->belongsTo(Client::class);
+    }
+
+    public function inviteCode()
+    {
+        return $this->belongsTo(InviteCode::class, 'invite_code_id');
+    }
+
+    public function referrer()
+    {
+        return $this->belongsTo(self::class, 'referred_by');
     }
 }

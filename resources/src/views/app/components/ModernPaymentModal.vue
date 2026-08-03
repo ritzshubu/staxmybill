@@ -18,7 +18,7 @@
         <div class="payment-header">
           <div class="header-left">
             <div class="icon-wrapper">
-              <i class="i-Money-Bag"></i>
+              <lucide-icon name="wallet" />
           </div>
             <div class="header-text">
               <h2 class="modal-title">{{ isEditMode ? $t('Edit_Payment') : $t('Payment_Checkout') }}</h2>
@@ -157,7 +157,7 @@
                           >
                             <div class="method-content">
                               <div class="method-icon-wrapper">
-                                <i :class="m.icon"></i>
+                                <lucide-icon :name="m.icon" />
                               </div>
                               <span class="method-label">{{ m.name }}</span>
                             </div>
@@ -186,7 +186,7 @@
                       </div>
                     </div>
                     <button v-if="Number(paymentForm.amountDue) > 0" type="button" class="action-btn cancel-btn add-line-btn" @click="addPaymentLine">
-                      <i class="i-Plus"></i> {{$t('Add_Payment_Method')}}
+                      <lucide-icon name="plus" /> {{$t('Add_Payment_Method')}}
                     </button>
                   </div>
 
@@ -228,6 +228,25 @@
                     <label class="field-label">{{$t('sale_note')}}</label>
                     <textarea v-model="saleNote" rows="3" class="form-textarea" :placeholder="$t('Add_Sale_Note')"></textarea>
                   </div>
+                </div>
+              </div>
+
+              <!-- Kitchen routing (only when the Kitchen Display feature is enabled) -->
+              <div class="form-group" v-if="kitchenEnabled">
+                <label class="field-label">{{ $t('KitchenRouting') || 'Kitchen' }}</label>
+                <div class="kitchen-routing">
+                  <label class="kitchen-routing-option" :class="{ active: kitchenAction === 'send' }">
+                    <input type="radio" value="send" v-model="kitchenAction" />
+                    {{ $t('SendToKitchen') || 'Send to Kitchen' }}
+                  </label>
+                  <label class="kitchen-routing-option" :class="{ active: kitchenAction === 'none' }">
+                    <input type="radio" value="none" v-model="kitchenAction" />
+                    {{ $t('SaveWithoutSending') || 'Save Without Sending' }}
+                  </label>
+                  <label class="kitchen-routing-option" :class="{ active: kitchenAction === 'later' }">
+                    <input type="radio" value="later" v-model="kitchenAction" />
+                    {{ $t('SendLater') || 'Send Later' }}
+                  </label>
                 </div>
               </div>
 
@@ -287,6 +306,7 @@
 <script>
 import { loadStripe } from "@stripe/stripe-js";
 import Util from "../../../utils";
+import { getPriceDecimals } from "../../../utils/priceFormat";
 export default {
   name: 'ModernPaymentModal',
   props: {
@@ -315,7 +335,11 @@ export default {
     isOnline: { type: Boolean, default: true },
     // System defaults from settings (used when opening modal and when adding new payment lines)
     defaultAccountId: { type: [Number, String], default: null },
-    defaultPaymentMethodId: { type: [Number, String], default: null }
+    defaultPaymentMethodId: { type: [Number, String], default: null },
+    // Promotion checkout context — forwarded as-is to /pos/create_pos so the
+    // backend can re-evaluate promotions and create PromotionUsage rows. Without
+    // this, sales submitted through the modern modal never persist promotions.
+    promotionContext: { type: Object, default: () => ({}) }
   },
   data() {
     return {
@@ -339,6 +363,9 @@ export default {
       sendSMS: false,
       paymentNote: '',
       saleNote: '',
+      // Kitchen routing choice for this sale: 'send' | 'none' | 'later'. Defaults to 'none'
+      // so the existing checkout flow is unchanged when the feature is off or not chosen.
+      kitchenAction: 'none',
       isCardInputComplete: false,
       paymentForm: {
         amountDue: 0,
@@ -352,6 +379,15 @@ export default {
   watch: {
   },
   computed: {
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
+    // Whether the Kitchen Display feature is enabled (system setting, exposed via auth store).
+    kitchenEnabled() {
+      const user = this.$store && this.$store.getters && this.$store.getters.currentUser;
+      return !!(user && user.enable_kitchen_display);
+    },
     totalPaid() {
       return (this.paymentLines || []).reduce((sum, line) => sum + (Number(line.amount) || 0), 0);
     },
@@ -380,7 +416,7 @@ export default {
     anyCreditCardUsed() {
       return (this.paymentLines || []).some(line => {
         const pm = this.resolvedPaymentMethods.find(m => String(m.id) === String(line.paymentMethodId));
-        return pm && pm.name && pm.name.toLowerCase().includes('card');
+        return this.isCreditCardMethod(pm);
       });
     }
     ,
@@ -391,7 +427,7 @@ export default {
       const seen = new Set();
       const unique = [];
       for (const v of base) {
-        const key = v.toFixed(2);
+        const key = v.toFixed(this.priceDecimals);
         if (!seen.has(key)) {
           seen.add(key);
           unique.push(parseFloat(key));
@@ -427,7 +463,8 @@ export default {
       return (this.paymentLines || []).some((line) => this.isLineCreditCard(line));
     },
     isCreditCardMethod(method) {
-      return !!(method && method.name && method.name.toLowerCase().includes('card'));
+      if (!method || !method.name) return false;
+      return method.name.trim().toLowerCase() === 'credit card';
     },
     isLineCreditCard(line) {
       if (!line) return false;
@@ -472,11 +509,11 @@ export default {
     },
     getPaymentIcon(method) {
       const name = ((method && method.name) || '').toLowerCase();
-      if (name.includes('cash')) return 'i-Money-Bag';
-      if (name.includes('card') || name.includes('credit')) return 'i-Credit-Card';
-      if (name.includes('bank') || name.includes('transfer')) return 'i-Bank';
-      if (name.includes('cheque') || name.includes('check')) return 'i-File';
-      return 'i-Wallet';
+      if (name.includes('cash')) return 'wallet';
+      if (name.includes('card') || name.includes('credit')) return 'credit-card';
+      if (name.includes('bank') || name.includes('transfer')) return 'landmark';
+      if (name.includes('cheque') || name.includes('check')) return 'file';
+      return 'wallet';
     },
     getCashMethodId() {
       const list = this.resolvedPaymentMethods || [];
@@ -512,9 +549,10 @@ export default {
       const num = Number(value);
       const isValid = !isNaN(num);
       const amount = isValid ? Math.abs(num) : 0;
+      const dec = this.priceDecimals;
       const formattedNumber = new Intl.NumberFormat('en-US', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
+        minimumFractionDigits: dec,
+        maximumFractionDigits: dec
       }).format(amount);
       const sign = isValid && num < 0 ? '-' : '';
       return `${sign}${this.currency} ${formattedNumber}`;
@@ -551,12 +589,13 @@ export default {
       const line = this.paymentLines && this.paymentLines[idx];
       if (!line) return;
       let val = line.amount;
-      // Coerce to finite non-negative number with 2 decimals
+      // Coerce to finite non-negative number with the configured precision (2 or 3)
       val = Number(val);
       if (!Number.isFinite(val) || val < 0) val = 0;
       // Avoid editing when zero due
       if (Number(this.paymentForm.amountDue) === 0) val = 0;
-      this.$set ? this.$set(this.paymentLines[idx], 'amount', Number(val.toFixed ? val.toFixed(2) : val)) : (this.paymentLines[idx].amount = val);
+      const dec = this.priceDecimals;
+      this.$set ? this.$set(this.paymentLines[idx], 'amount', Number(val.toFixed ? val.toFixed(dec) : val)) : (this.paymentLines[idx].amount = val);
     },
     async loadStripePayment(lineIndex) {
       try {
@@ -636,18 +675,21 @@ export default {
           NProgress.set(0.1);
         }
         const response = await axios.get(`sales_print_invoice/${id}`);
+        const posSettings = (response.data && response.data.pos_settings) ? response.data.pos_settings : {};
         const invoicePayload = {
           invoice: response.data,
           payments: response.data && response.data.payments ? response.data.payments : [],
-          pos_settings: response.data && response.data.pos_settings ? response.data.pos_settings : {}
+          pos_settings: posSettings
         };
         // Emit upwards so parent can decide how to present invoice
         this.$emit('invoice-ready', invoicePayload);
         if (typeof NProgress !== 'undefined') {
           NProgress.done();
         }
-        // Directly trigger print dialog without showing any modal
-        setTimeout(() => this.print_pos(), 300);
+        // Directly trigger print dialog without showing any modal.
+        // If Direct Network Printing is enabled, send straight to the
+        // configured network printer and skip the browser print popup.
+        setTimeout(() => this.print_pos(id, posSettings), 300);
       } catch (e) {
         if (typeof NProgress !== 'undefined') {
           setTimeout(() => NProgress.done(), 300);
@@ -655,8 +697,65 @@ export default {
       }
     },
 
-    //------------------------------ Print (fallback) -------------------------\\
-    print_pos() {
+    // Try Direct Network Printing (RAW/port 9100) when enabled in settings.
+    // Returns Promise resolving to:
+    //   { ok: true }                       — receipt dispatched to printer
+    //   { ok: false, configured: false }   — DNP off / no IP / no saleId
+    //   { ok: false, configured: true, message } — DNP attempt failed
+    tryDirectNetworkPrint(saleId, posSettings) {
+      try {
+        const ps = posSettings || {};
+        const enabled = ps.direct_network_printing === true || ps.direct_network_printing === 1 || ps.direct_network_printing === '1';
+        const ip = (ps.network_printer_ip || '').toString().trim();
+        if (!enabled || !ip || !saleId) return Promise.resolve({ ok: false, configured: false });
+        return axios.post('direct_network_print/' + saleId)
+          .then((response) => {
+            if (response && response.data && response.data.success) return { ok: true };
+            const message = (response && response.data && response.data.message) || 'Network printer error';
+            return { ok: false, configured: true, message };
+          })
+          .catch((err) => {
+            const message = (err && err.response && err.response.data && err.response.data.message) || (err && err.message) || 'Network printer unreachable';
+            return { ok: false, configured: true, message };
+          });
+      } catch (e) {
+        return Promise.resolve({ ok: false, configured: false });
+      }
+    },
+
+    //------------------------------ Print -------------------------\\
+    // When DNP is enabled, always use the network printer and surface a
+    // toast on failure. Never fall back to the browser print popup,
+    // since the user explicitly opted into direct printing.
+    print_pos(saleId, posSettings) {
+      const ps = posSettings || {};
+      const dnpEnabled = ps.direct_network_printing === true || ps.direct_network_printing === 1 || ps.direct_network_printing === '1';
+      if (dnpEnabled && saleId) {
+        this.tryDirectNetworkPrint(saleId, ps).then((result) => {
+          if (result && result.ok) {
+            this.makeToast && this.makeToast(
+              'success',
+              this.$t ? this.$t('Sent_to_network_printer') || 'Sent to network printer' : 'Sent to network printer',
+              this.$t ? this.$t('Success') : 'Success'
+            );
+            return;
+          }
+          if (result && result.configured) {
+            this.makeToast && this.makeToast(
+              'danger',
+              (this.$t ? this.$t('Network_print_failed') || 'Network print failed' : 'Network print failed') + ': ' + (result.message || ''),
+              this.$t ? this.$t('Failed') : 'Failed'
+            );
+            return;
+          }
+          this.printBrowserFallback();
+        });
+        return;
+      }
+      this.printBrowserFallback();
+    },
+
+    printBrowserFallback() {
       var el = document.getElementById('invoice-POS');
       if (!el) { return; }
       var divContents = el.innerHTML;
@@ -807,7 +906,11 @@ export default {
           discount_from_points: this.discountFromPoints || 0,
           used_points: this.usedPoints || 0,
           draft_sale_id: this.draftSaleId || null,
-          sale_uuid: saleUuid || null
+          sale_uuid: saleUuid || null,
+          // Kitchen routing: only 'send' creates a kitchen ticket on the server (and only
+          // when the feature is enabled). 'none' / 'later' leave the sales flow untouched.
+          kitchen_action: this.kitchenEnabled ? this.kitchenAction : 'none',
+          ...(this.promotionContext || {})
         };
 
         const response = await axios.post(this.createPosUrl, payload);
@@ -821,7 +924,12 @@ export default {
           } else {
             await this.Invoice_POS(response.data.id);
           }
-          this.$emit('payment-success', { id: response.data.id, payload });
+          this.$emit('payment-success', {
+            id: response.data.id,
+            payload,
+            updated_stock: response.data.updated_stock,
+            server_time: response.data.server_time
+          });
           this.$refs.paymentModal && this.$refs.paymentModal.hide && this.$refs.paymentModal.hide();
         } else {
           if (typeof NProgress !== 'undefined') NProgress.done();
@@ -855,7 +963,7 @@ export default {
 
       // Validate multi-payment overpay like old POS
       const total = parseFloat(this.totalPaid);
-      const due = parseFloat((this.paymentForm.amountDue || this.grandTotal || 0).toFixed(2));
+      const due = parseFloat((this.paymentForm.amountDue || this.grandTotal || 0).toFixed(this.priceDecimals));
       const multi = this.paymentLines.length > 1;
       if (multi && total > due) {
         this.makeToast(
@@ -927,7 +1035,11 @@ export default {
           discount_from_points: this.discountFromPoints || 0,
           used_points: this.usedPoints || 0,
           draft_sale_id: this.draftSaleId || null,
-          sale_uuid: saleUuid || null
+          sale_uuid: saleUuid || null,
+          // Kitchen routing: only 'send' creates a kitchen ticket on the server (and only
+          // when the feature is enabled). 'none' / 'later' leave the sales flow untouched.
+          kitchen_action: this.kitchenEnabled ? this.kitchenAction : 'none',
+          ...(this.promotionContext || {})
         };
       };
 
@@ -1006,7 +1118,12 @@ export default {
           } else {
             await this.Invoice_POS(response.data.id);
           }
-          this.$emit('payment-success', { id: response.data.id, payload });
+          this.$emit('payment-success', {
+            id: response.data.id,
+            payload,
+            updated_stock: response.data.updated_stock,
+            server_time: response.data.server_time
+          });
           this.$refs.paymentModal && this.$refs.paymentModal.hide && this.$refs.paymentModal.hide();
         } else {
           if (typeof NProgress !== 'undefined') NProgress.done();
@@ -1077,6 +1194,7 @@ export default {
       this.sendSMS = false;
       this.paymentNote = '';
       this.saleNote = '';
+      this.kitchenAction = 'none';
       this.isCardInputComplete = false;
       this.isSubmitting = false;
       this.currentSaleUuid = null;
@@ -1113,6 +1231,7 @@ export default {
       this.paymentLines.push({ amount: Number(this.paymentForm.amountDue || 0), paymentMethodId: defaultMethodId, accountId: defaultAccountId });
       this.paymentNote = '';
       this.saleNote = '';
+      this.kitchenAction = 'none';
       this.sendEmail = false;
       this.sendSMS = false;
       this.$refs.paymentModal.show();
@@ -1120,4 +1239,1195 @@ export default {
   }
 };
 </script>
+
+<style lang="scss">
+/* ========================================
+   PREMIUM PAYMENT MODAL DESIGN
+   ======================================== */
+
+.kitchen-routing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.kitchen-routing-option {
+  flex: 1 1 30%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid #d9dee3;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  margin-bottom: 0;
+  transition: all 0.15s ease;
+
+  &.active {
+    border-color: #007bff;
+    background: rgba(0, 123, 255, 0.08);
+    font-weight: 600;
+  }
+}
+
+.modern-payment-modal {
+  .modal-dialog {
+    max-width: 1100px !important;
+    width: 90vw !important;
+  }
+
+  .modal-content {
+    border: none !important;
+    border-radius: 18px !important;
+    box-shadow: 0 15px 50px rgba(0, 0, 0, 0.15) !important;
+    overflow: hidden !important;
+  }
+
+  .modal-body-custom {
+    padding: 0 !important;
+  }
+
+  &.premium-payment-modal-large {
+    .modal-dialog {
+      max-width: 1100px !important;
+    }
+  }
+}
+
+/* Global modal override for this specific modal */
+#modern_payment_modal {
+  .modal-dialog {
+    max-width: 1100px !important;
+    width: 90vw !important;
+  }
+
+  .modal-content {
+    border: none !important;
+    border-radius: 18px !important;
+    box-shadow: 0 15px 50px rgba(0, 0, 0, 0.15) !important;
+    overflow: hidden !important;
+  }
+
+  .modal-body {
+    padding: 0 !important;
+  }
+}
+
+/* ========================================
+   PAYMENT CONTAINER
+   ======================================== */
+
+.payment-container {
+  background: #ffffff;
+  min-height: 450px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ========================================
+   HEADER SECTION
+   ======================================== */
+
+.payment-header {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  padding: 14px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -10%;
+    width: 400px;
+    height: 400px;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
+    border-radius: 50%;
+  }
+
+  .header-left {
+        display: flex;
+        align-items: center;
+    gap: 14px;
+    z-index: 1;
+  }
+
+  .icon-wrapper {
+    width: 40px;
+    height: 40px;
+    background: rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(10px);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    color: white;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
+  }
+
+  .header-text {
+    .modal-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      color: white;
+      letter-spacing: -0.5px;
+    }
+  }
+
+  .close-button {
+    width: 36px;
+    height: 36px;
+    background: rgba(255, 255, 255, 0.15);
+    backdrop-filter: blur(10px);
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    cursor: pointer;
+      transition: all 0.3s ease;
+    z-index: 1;
+    color: white;
+
+      &:hover {
+      background: rgba(255, 255, 255, 0.25);
+        transform: rotate(90deg);
+      }
+    }
+  }
+
+/* ========================================
+   CONTENT AREA
+   ======================================== */
+
+.payment-content {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  min-height: 400px;
+  flex: 1;
+  overflow: hidden;
+
+  @media (max-width: 992px) {
+    display: block;
+    grid-template-columns: none;
+    overflow-y: auto;
+  }
+}
+
+/* ========================================
+   TRANSACTION INFO SIDEBAR
+   ======================================== */
+
+.transaction-info {
+  background: linear-gradient(180deg, #f8f9fc 0%, #eef2f7 100%);
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-right: 1px solid rgba(0, 0, 0, 0.06);
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  /* Custom scrollbar */
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: #d1d5db;
+    border-radius: 3px;
+
+    &:hover {
+      background: #9ca3af;
+    }
+  }
+}
+
+.amount-card {
+  background: white;
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 3px 15px rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(0, 0, 0, 0.04);
+
+  .amount-card-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    color: #667eea;
+    font-weight: 600;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+
+    svg {
+      flex-shrink: 0;
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  .amount-display {
+    text-align: center;
+    padding: 12px 0;
+    border-radius: 10px;
+    background: linear-gradient(135deg, rgba(102, 126, 234, 0.05) 0%, rgba(118, 75, 162, 0.05) 100%);
+
+    .currency-label {
+      display: block;
+      font-size: 10px;
+      color: #6b7280;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .amount-large {
+      display: block;
+      font-size: 26px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+  }
+
+  .transaction-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(0, 0, 0, 0.06);
+
+    .meta-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+
+      .meta-label {
+        font-size: 9px;
+        color: #9ca3af;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+
+      .meta-value {
+        font-size: 12px;
+        font-weight: 700;
+        color: #1f2937;
+      }
+    }
+
+    .meta-divider {
+      width: 1px;
+      height: 24px;
+      background: rgba(0, 0, 0, 0.06);
+    }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 4px 10px;
+      border-radius: 16px;
+      font-size: 10px;
+      font-weight: 600;
+
+      .status-dot {
+        width: 5px;
+        height: 5px;
+        background: white;
+        border-radius: 50%;
+        animation: pulse 2s ease infinite;
+      }
+    }
+  }
+}
+
+.payment-status-card {
+  background: white;
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 3px 15px rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(0, 0, 0, 0.04);
+
+  .card-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #1f2937;
+    margin: 0 0 10px 0;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .status-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .status-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    background: #f9fafb;
+    border-radius: 10px;
+    transition: all 0.3s ease;
+
+    &:hover {
+      background: #f3f4f6;
+      transform: translateX(4px);
+    }
+
+    .status-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+
+      &.paying {
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        color: white;
+      }
+
+      &.balance {
+        background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        color: white;
+      }
+
+      &.change {
+        background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+        color: white;
+      }
+
+      svg {
+        width: 14px;
+        height: 14px;
+      }
+    }
+
+    .status-details {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+
+      .status-name {
+        font-size: 9px;
+        color: #6b7280;
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+
+      .status-amount {
+        font-size: 14px;
+        font-weight: 700;
+        color: #1f2937;
+
+        &.balance-text {
+          color: #f59e0b;
+        }
+
+        &.change-text {
+          color: #3b82f6;
+        }
+      }
+    }
+  }
+}
+
+/* ========================================
+   PAYMENT FORM AREA
+   ======================================== */
+
+.payment-form-area {
+  padding: 16px 20px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  max-height: calc(85vh - 120px);
+  position: relative;
+
+  /* Custom scrollbar */
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: #f3f4f6;
+    border-radius: 4px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: #d1d5db;
+    border-radius: 4px;
+
+    &:hover {
+      background: #9ca3af;
+    }
+  }
+
+  @media (max-width: 992px) {
+    max-height: none;
+    padding: 16px 16px;
+  }
+}
+
+.enhanced-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.form-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #1f2937;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+
+  svg {
+    color: #667eea;
+    flex-shrink: 0;
+    width: 13px;
+    height: 13px;
+  }
+}
+
+.field-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #4b5563;
+  margin-bottom: 4px;
+}
+
+/* Payment Methods */
+.payment-methods {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+
+  @media (max-width: 1024px) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.method-card {
+  position: relative;
+  padding: 10px 8px;
+  background: white;
+  border: 2px solid #e5e7eb;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-height: 70px;
+
+  &:hover {
+    border-color: #667eea;
+    background: linear-gradient(135deg, rgba(102, 126, 234, 0.03) 0%, rgba(118, 75, 162, 0.03) 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(102, 126, 234, 0.12);
+  }
+
+  &.selected {
+    border-color: #667eea;
+    background: linear-gradient(135deg, rgba(102, 126, 234, 0.08) 0%, rgba(118, 75, 162, 0.08) 100%);
+    box-shadow: 0 6px 16px rgba(102, 126, 234, 0.15);
+  }
+
+  .method-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .method-icon-wrapper {
+    width: 32px;
+    height: 32px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    color: white;
+    box-shadow: 0 2px 8px rgba(102, 126, 234, 0.25);
+  }
+
+  .method-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #1f2937;
+  }
+
+  .selected-indicator {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 18px;
+    height: 18px;
+    background: #10b981;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3);
+
+    svg {
+      width: 10px;
+      height: 10px;
+    }
+  }
+}
+
+/* Amount Inputs */
+.amount-row {
+      display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+
+  @media (max-width: 1024px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.input-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.input-with-icon {
+      position: relative;
+      display: flex;
+      align-items: center;
+
+  .input-icon {
+        position: absolute;
+    left: 16px;
+    font-size: 16px;
+    font-weight: 700;
+        color: #667eea;
+    pointer-events: none;
+  }
+
+  .form-input {
+    width: 100%;
+    padding: 10px 12px 10px 10px;
+    border: 2px solid #e5e7eb;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1f2937;
+    transition: all 0.3s ease;
+    background: white;
+
+    &:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+
+    &::placeholder {
+      color: #9ca3af;
+      font-weight: 400;
+    }
+  }
+}
+
+/* Change Notification */
+.change-notification {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: linear-gradient(135deg, #10b98110 0%, #05966910 100%);
+  border: 2px solid #10b981;
+  border-radius: 8px;
+  margin-top: 8px;
+  animation: slideIn 0.4s ease;
+
+  .change-icon {
+    width: 30px;
+    height: 30px;
+    background: #10b981;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    flex-shrink: 0;
+
+    svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  .change-content {
+    flex: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    .change-title {
+      font-size: 10px;
+      font-weight: 600;
+      color: #047857;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .change-amount {
+      font-size: 16px;
+      font-weight: 800;
+      color: #10b981;
+    }
+  }
+}
+
+/* Dual Input */
+.dual-input {
+      display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+
+  @media (max-width: 1024px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.form-select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 2px solid #e5e7eb;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #1f2937;
+  transition: all 0.3s ease;
+  background: white;
+  cursor: pointer;
+
+  &:focus {
+    outline: none;
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  }
+}
+
+.form-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 2px solid #e5e7eb;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #1f2937;
+  transition: all 0.3s ease;
+  background: white;
+  resize: vertical;
+  min-height: 60px;
+  font-family: inherit;
+
+  &:focus {
+    outline: none;
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  }
+
+  &::placeholder {
+    color: #9ca3af;
+  }
+}
+
+/* Payment lines layout: left list + right vertical quick amounts */
+.payment-lines-layout {
+  display: grid;
+  grid-template-columns: 1fr 180px;
+  gap: 12px;
+
+  @media (max-width: 992px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.payment-lines-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.payment-line-card {
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.payment-line-header {
+  background: white;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.line-badge {
+  background: #667eea;
+  color: white;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.line-title {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.line-remove-btn {
+  color: #ef4444;
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: all .2s ease;
+  font-size: 18px;
+
+  &:hover {
+    color: #dc2626;
+    transform: scale(1.1);
+  }
+}
+
+.payment-line-body {
+  padding: 12px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+
+  @media (max-width: 1024px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.method-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.method-pill {
+  padding: 8px 10px;
+  border: 2px solid #e5e7eb;
+  background: #fff;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .2s ease;
+
+  &:hover {
+    border-color: #667eea;
+    background: rgba(102,126,234,.06);
+  }
+
+  &.selected {
+    border-color: #667eea;
+    background: rgba(102,126,234,.12);
+    color: #2b2e83;
+  }
+}
+
+.add-line-btn {
+  margin-top: 8px;
+  outline: none !important;
+  box-shadow: none !important;
+  &:focus,
+  &:active,
+  &:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+}
+
+.quick-amount-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.quick-amount-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #1f2937;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+}
+
+.quick-amount-vertical {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quick-btn {
+  outline: none !important;
+  box-shadow: none !important;
+  &:focus,
+  &:active,
+  &:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+}
+
+/* Action Buttons */
+.form-actions-new {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 10px;
+  padding: 12px 20px;
+  margin: 16px -20px -16px -20px;
+  background: white;
+  border-top: 2px solid #e5e7eb;
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.08);
+  z-index: 10;
+
+  @media (max-width: 1024px) {
+    flex-direction: row;
+    gap: 8px;
+    padding: 10px 16px;
+    margin: 16px -16px -16px -16px;
+  }
+}
+
+.action-btn {
+  flex: 1;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  min-height: 42px;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .btn-content {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.cancel-btn {
+  background: #f3f4f6;
+  color: #4b5563;
+  border: 2px solid #e5e7eb;
+
+  &:hover:not(:disabled) {
+    background: #e5e7eb;
+    border-color: #d1d5db;
+    transform: none;
+  }
+}
+
+.submit-btn {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: white;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+
+  &:hover:not(:disabled) {
+    box-shadow: 0 6px 16px rgba(16, 185, 129, 0.35);
+    transform: none;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+}
+
+/* Fixed footer buttons */
+.payment-footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 10px;
+  padding: 12px 20px;
+  background: white;
+  border-top: 2px solid #e5e7eb;
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.08);
+  z-index: 20;
+}
+
+/* Saved Cards minimal styling */
+.saved-cards {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.saved-cards-header {
+  padding: 10px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #1f2937;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  background: #f9fafb;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.saved-cards-table {
+  margin: 0;
+  width: 100%;
+}
+
+.saved-cards-table thead th {
+  font-size: 11px;
+  font-weight: 700;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  background: #f9fafb;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.saved-cards-table tbody td {
+  vertical-align: middle;
+  font-size: 12px;
+}
+
+.bg-selected-card {
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.06) 0%, rgba(118, 75, 162, 0.06) 100%);
+}
+
+.default-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #ecfeff;
+  color: #0369a1;
+  border: 1px solid #67e8f9;
+  font-size: 10px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.selected-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #e8fff3;
+  color: #065f46;
+  border: 1px solid #6ee7b7;
+  font-size: 10px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.footer-btn {
+  flex: 1;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  min-height: 42px;
+}
+
+.footer-cancel {
+  background: #f3f4f6;
+  color: #4b5563;
+  border: 2px solid #e5e7eb;
+}
+
+.footer-submit {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: white;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+}
+
+/* Loading Spinner */
+.loading-spinner {
+    display: inline-block;
+  width: 16px;
+  height: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+/* Animations */
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Responsive Design */
+@media (max-width: 992px) {
+  .payment-header {
+    padding: 14px 20px;
+
+    .icon-wrapper {
+      width: 40px;
+      height: 40px;
+      font-size: 20px;
+    }
+
+    .header-text {
+      .modal-title {
+        font-size: 18px;
+      }
+    }
+  }
+
+  .transaction-info {
+    padding: 14px 12px;
+  }
+
+  .payment-form-area {
+    padding: 16px 20px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .payment-header {
+    padding: 12px 16px;
+
+    .header-left {
+      gap: 10px;
+    }
+
+    .icon-wrapper {
+      width: 36px;
+      height: 36px;
+      font-size: 18px;
+    }
+
+    .header-text {
+      .modal-title {
+        font-size: 16px;
+      }
+
+      .modal-subtitle {
+        font-size: 10px;
+      }
+    }
+
+    .close-button {
+      width: 32px;
+      height: 32px;
+    }
+  }
+
+  .payment-form-area {
+    padding: 14px 16px;
+  }
+
+  /* Ensure transaction info doesn't scroll vertically on small screens */
+  .transaction-info {
+    overflow-y: visible;
+    max-height: none;
+  }
+}
+</style>
 

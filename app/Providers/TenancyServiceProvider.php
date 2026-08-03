@@ -53,9 +53,15 @@ class TenancyServiceProvider extends ServiceProvider
             Events\DatabaseRolledBack::class => [],
             Events\DatabaseDeleted::class => [],
             Events\InitializingTenancy::class => [],
-            Events\TenancyInitialized::class => [Listeners\BootstrapTenancy::class],
+            Events\TenancyInitialized::class => [
+                Listeners\BootstrapTenancy::class,
+                \App\Listeners\ApplyTenantTimezone::class,
+            ],
             Events\EndingTenancy::class => [],
-            Events\TenancyEnded::class => [Listeners\RevertToCentralContext::class],
+            Events\TenancyEnded::class => [
+                Listeners\RevertToCentralContext::class,
+                \App\Listeners\RevertTenantTimezone::class,
+            ],
             Events\BootstrappingTenancy::class => [],
             Events\TenancyBootstrapped::class => [
                 \App\Listeners\ConfigureTenantDatabaseConnection::class,

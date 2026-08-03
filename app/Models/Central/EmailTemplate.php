@@ -12,6 +12,7 @@ class EmailTemplate extends Model
 
     public const TRIGGER_SUBSCRIPTION_EXPIRED  = 'subscription_expired';
     public const TRIGGER_EXPIRING_SOON         = 'expiring_soon';
+    public const TRIGGER_TRIAL_ENDING          = 'trial_ending';
     public const TRIGGER_PAYMENT_SUCCESS       = 'payment_success';
     public const TRIGGER_PAYMENT_FAILED        = 'payment_failed';
     public const TRIGGER_PLAN_ENDED            = 'plan_ended';
@@ -19,10 +20,14 @@ class EmailTemplate extends Model
     public const TRIGGER_TENANT_UNDER_REVIEW   = 'tenant_under_review';
     public const TRIGGER_TENANT_APPROVED       = 'tenant_approved';
     public const TRIGGER_TENANT_REJECTED       = 'tenant_rejected';
+    public const TRIGGER_SUPPORT_TICKET_CREATED = 'support_ticket_created';
+    public const TRIGGER_SUPPORT_TICKET_REPLY   = 'support_ticket_reply';
+    public const TRIGGER_SUPPORT_TICKET_STATUS  = 'support_ticket_status';
 
     public const TRIGGERS = [
         self::TRIGGER_SUBSCRIPTION_EXPIRED,
         self::TRIGGER_EXPIRING_SOON,
+        self::TRIGGER_TRIAL_ENDING,
         self::TRIGGER_PAYMENT_SUCCESS,
         self::TRIGGER_PAYMENT_FAILED,
         self::TRIGGER_PLAN_ENDED,
@@ -30,12 +35,16 @@ class EmailTemplate extends Model
         self::TRIGGER_TENANT_UNDER_REVIEW,
         self::TRIGGER_TENANT_APPROVED,
         self::TRIGGER_TENANT_REJECTED,
+        self::TRIGGER_SUPPORT_TICKET_CREATED,
+        self::TRIGGER_SUPPORT_TICKET_REPLY,
+        self::TRIGGER_SUPPORT_TICKET_STATUS,
     ];
 
     public const AVAILABLE_VARIABLES = [
         '{{user_name}}'        => 'Tenant company / user name',
         '{{user_email}}'       => 'Tenant admin email address',
         '{{expiry_date}}'      => 'Subscription expiry date',
+        '{{trial_end_date}}'   => 'Trial end date',
         '{{amount}}'           => 'Payment amount',
         '{{plan_name}}'        => 'Subscription plan name',
         '{{app_name}}'         => 'Application name',
@@ -46,6 +55,11 @@ class EmailTemplate extends Model
         '{{login_url}}'        => 'Tenant login URL',
         '{{registered_at}}'    => 'Registration date',
         '{{rejection_reason}}' => 'Rejection reason (admin provided)',
+        '{{ticket_number}}'    => 'Support ticket reference number',
+        '{{ticket_subject}}'   => 'Support ticket subject',
+        '{{ticket_status}}'    => 'Support ticket status',
+        '{{ticket_message}}'   => 'Latest support ticket message',
+        '{{ticket_url}}'       => 'Link to view the support ticket',
     ];
 
     protected $fillable = [

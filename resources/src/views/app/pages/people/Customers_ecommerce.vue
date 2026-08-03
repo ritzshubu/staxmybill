@@ -12,7 +12,7 @@
           href="/online_store"
           target="_blank"
         >
-          <i class="i-Shopping-Bag mr-1"></i>
+          <lucide-icon class="mr-1" name="shopping-bag" />
           <span>Online Store</span>
         </b-button>
        
@@ -42,10 +42,10 @@
         <template slot="table-row" slot-scope="props">
           <span v-if="props.column.field === 'actions'">
             <b-button size="sm" variant="outline-primary" class="mr-2" @click="editAccount(props.row)">
-              <i class="i-Edit me-1"></i> {{ $t('Edit') }}
+              <lucide-icon class="me-1" name="pencil" /> {{ $t('Edit') }}
             </b-button>
             <b-button size="sm" variant="outline-danger" @click="confirmDelete(props.row)">
-              <i class="i-Close me-1"></i> {{ $t('Delete') }}
+              <lucide-icon class="me-1" name="x" /> {{ $t('Delete') }}
             </b-button>
           </span>
         </template>
@@ -114,7 +114,8 @@
 
                   <b-button
                     variant="link"
-                    class="position-absolute people-password-toggle"
+                    class="position-absolute"
+                    style="top: 56%; right: 0px; transform: translateY(-50%);"
                     @click="showPassword = !showPassword"
                   >
                     {{ showPassword ? 'Hide' : 'Show' }}
@@ -237,8 +238,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false,
         },
       ];

@@ -27,6 +27,20 @@ Object.keys(rules).forEach(rule => {
   extend(rule, rules[rule]);
 });
 
+// "url" is not a built-in rule in vee-validate 3
+extend('url', {
+  validate(value) {
+    if (!value) return false;
+    try {
+      const parsed = new URL(value);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch (e) {
+      return false;
+    }
+  },
+  message: 'This field must be a valid URL (http:// or https://)'
+});
+
 // Register it globally
 Vue.component("ValidationObserver", ValidationObserver);
 Vue.component('ValidationProvider', ValidationProvider);
@@ -93,6 +107,14 @@ Vue.use(VueCookie);
 // Register Excel Export Component globally
 import ExcelExport from "./components/ExcelExport.vue";
 Vue.component('vue-excel-xlsx', ExcelExport);
+
+// Lucide icon wrapper (replaces Iconsmind i-* font icons)
+import LucideIcon from "./components/LucideIcon.vue";
+Vue.component('lucide-icon', LucideIcon);
+
+// Serial / IMEI tracking field (entry on purchase, selection on sale)
+import SerialNumbersField from "./components/SerialNumbersField.vue";
+Vue.component('serial-numbers-field', SerialNumbersField);
 
 window.axios = require('axios');
 
@@ -172,6 +194,17 @@ async function hardLogoutToLogin() {
 axios.interceptors.request.use(
   (config) => {
     incrementPending(config);
+    // Tell the backend which locale to render server-side output (Blade PDFs) in,
+    // so downloaded/printed PDFs match the language selected in the UI.
+    // Read straight from localStorage (same key vue-localstorage writes in the
+    // language store module) to avoid a store dependency inside the interceptor.
+    try {
+      const uiLocale = window.localStorage.getItem('language');
+      if (uiLocale) {
+        config.headers = config.headers || {};
+        config.headers['X-Pdf-Locale'] = uiLocale;
+      }
+    } catch (e) { /* localStorage unavailable — ignore */ }
     return config;
   },
   (error) => {
@@ -227,7 +260,24 @@ axios.interceptors.response.use(
     // ==========================
     // 404 / 403
     // ==========================
-    if (status === 404) {
+    // Only a failed page-resource LOAD (a GET) is allowed to navigate the whole
+    // app to NotFound / not_authorize — e.g. opening a detail page for a record
+    // that no longer exists. Everything else rejects quietly so the calling
+    // component can surface the error inline:
+    //   - mutations (POST/PUT/PATCH/DELETE): a 404/403 means "action failed",
+    //     not "page missing" — these should show a toast, never blank the app.
+    //   - background / fire-and-forget calls (e.g. locale sync, polling): opt
+    //     out explicitly via meta.skipErrorRedirect.
+    const skipErrorRedirect =
+      error.config && error.config.meta && error.config.meta.skipErrorRedirect;
+
+    const method = (
+      (error.config && error.config.method) || 'get'
+    ).toString().toLowerCase();
+
+    const isNavigationalLoad = method === 'get' && !skipErrorRedirect;
+
+    if (status === 404 && isNavigationalLoad) {
       router.push({ name: 'NotFound' });
     }
 
@@ -236,7 +286,7 @@ axios.interceptors.response.use(
         // Stay on the current page — show an upgrade modal instead of redirecting
         Vue.prototype.$limitReachedMessage = data.message || 'You have reached a plan limit. Please upgrade to continue.';
         window.Fire.$emit('show-limit-reached', data.message || 'You have reached a plan limit. Please upgrade to continue.');
-      } else {
+      } else if (isNavigationalLoad) {
         router.push({ name: 'not_authorize' });
       }
     }

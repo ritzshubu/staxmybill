@@ -13,9 +13,36 @@ html [type="button"],
         font-size: 1.18rem;
     }
     padding: .5rem 1.25rem;
+    // Flex layout so icon + text are vertically and horizontally centered,
+    // with consistent spacing via gap (no manual margin hacks).
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    line-height: 1.2;
+    white-space: nowrap;
     &:focus {
         box-shadow: none;
     }
+    // Direct icon descendants: don't shrink, no stale margin, sit on the
+    // shared flex baseline so they line up with text.
+    .lucide-icon,
+    > svg,
+    > i,
+    [class^="i-"],
+    .icon,
+    .ul-btn__icon {
+        flex-shrink: 0;
+        margin: 0;
+        vertical-align: middle;
+        line-height: 1;
+    }
+}
+
+// Preserve full-width behavior with flex layout intact.
+.btn-block {
+    display: flex;
+    width: 100%;
 }
 
 .btn-secondary,
@@ -28,7 +55,7 @@ html [type="button"],
     [class^="i-"],
     .icon {
         vertical-align: middle;
-        margin: 0 2px;
+        margin: 0;
         -webkit-font-smoothing: subpixel-antialiased;
     }
     &.rounded-circle {
@@ -42,7 +69,7 @@ html [type="button"],
     [class^="i-"],
     .icon {
         vertical-align: middle;
-        margin: 0 2px;
+        margin: 0;
         -webkit-font-smoothing: subpixel-antialiased;
     }
 }
@@ -87,8 +114,7 @@ html [type="button"],
 
 @each $name,
 $value in $theme-colors {
-    .btn-#{$name},
-    .btn-outline-#{$name} {
+    .btn-#{$name} {
         border-color: $value;
         .btn-spinner {
             animation: btn-glow-#{$name} 1s ease infinite;
@@ -101,6 +127,30 @@ $value in $theme-colors {
         &:focus {
             box-shadow: none;
             box-shadow: 0 8px 25px -8px $value;
+        }
+    }
+    // Unified outline style: neutral gray base, variant-colored hover.
+    // Removes the drop shadow and the Bootstrap fill-on-hover so all outline
+    // buttons share the same border + text color transition as the navbar
+    // icon outline buttons.
+    .btn-outline-#{$name} {
+        background: #fff;
+        color: #6b7280;
+        border-color: #e5e7eb;
+        transition: all 0.3s;
+        .btn-spinner {
+            animation: btn-glow-#{$name} 1s ease infinite;
+        }
+        &:hover,
+        &:focus,
+        &:active,
+        &:not(:disabled):not(.disabled):active,
+        &:not(:disabled):not(.disabled).active {
+            background: #f9fafb;
+            color: $value;
+            border-color: $value;
+            box-shadow: none;
+            outline: none;
         }
     }
     .btn-raised.btn-raised-#{$name} {

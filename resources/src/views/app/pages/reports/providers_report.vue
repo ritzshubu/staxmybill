@@ -32,16 +32,16 @@
       >
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-            <i class="i-Printer"></i> {{ $t("print") }}
+            <lucide-icon name="printer" /> {{ $t("print") }}
           </b-button>
         </div>
        <template slot="table-row" slot-scope="props">
           <span v-if="props.column.field == 'actions'">
             <a title="PDF" class="cursor-pointer" v-b-tooltip.hover @click="Download_PDF(props.row , props.row.id)">
-              <i class="i-File-Copy text-25 text-success"></i>
+              <lucide-icon class="text-25 text-success" name="copy" />
             </a>
             <router-link title="Report" :to="'/app/reports/detail_supplier/'+props.row.id">
-             <i class="i-Eye text-25 text-info"></i>
+             <lucide-icon class="text-25 text-info" name="eye" />
             </router-link>
           </span>
         </template>
@@ -54,6 +54,7 @@
 <script>
 import NProgress from "nprogress";
 import { mapActions, mapGetters } from "vuex";
+import { getPriceDecimals } from "../../../../utils/priceFormat";
 
 export default {
   metaInfo: {
@@ -87,6 +88,10 @@ export default {
 
   computed: {
     ...mapGetters(["currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     columns() {
       return [
         {
@@ -147,8 +152,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];
@@ -343,7 +348,7 @@ export default {
         this.columns.filter(col => col.field !== 'actions').forEach(col => {
           let cellContent = row[col.field];
           if (['total_amount', 'total_paid', 'due', 'return_Due'].includes(col.field)) {
-            cellContent = this.formatNumber(row[col.field], 2);
+            cellContent = this.formatNumber(row[col.field], this.priceDecimals);
           }
           tableHtml += `<td class="text-left">${cellContent || ''}</td>`;
         });
@@ -360,10 +365,10 @@ export default {
       tableHtml += `<tfoot><tr>`;
       tableHtml += `<td class="text-left font-weight-bold">${this.$t('Total')}</td>`;
       tableHtml += `<td colspan="2"></td>`; // Span for SupplierName, Phone
-      tableHtml += `<td class="text-left font-weight-bold">${this.formatNumber(totalAmount, 2)}</td>`;
-      tableHtml += `<td class="text-left font-weight-bold">${this.formatNumber(totalPaid, 2)}</td>`;
-      tableHtml += `<td class="text-left font-weight-bold">${this.formatNumber(totalDue, 2)}</td>`;
-      tableHtml += `<td class="text-left font-weight-bold">${this.formatNumber(totalReturnDue, 2)}</td>`;
+      tableHtml += `<td class="text-left font-weight-bold">${this.formatNumber(totalAmount, this.priceDecimals)}</td>`;
+      tableHtml += `<td class="text-left font-weight-bold">${this.formatNumber(totalPaid, this.priceDecimals)}</td>`;
+      tableHtml += `<td class="text-left font-weight-bold">${this.formatNumber(totalDue, this.priceDecimals)}</td>`;
+      tableHtml += `<td class="text-left font-weight-bold">${this.formatNumber(totalReturnDue, this.priceDecimals)}</td>`;
       tableHtml += `</tr></tfoot>`;
 
       tableHtml += `</table>`;

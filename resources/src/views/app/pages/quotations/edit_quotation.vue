@@ -14,7 +14,7 @@
                     <qrcode-scanner
                       :qrbox="250" 
                       :fps="10" 
-                      class="qrcode-scanner-modal-host"
+                      style="width: 100%; height: calc(100vh - 56px);"
                       @result="onScan"
                     />
                   </b-modal>
@@ -121,57 +121,120 @@
                         <tr v-if="details.length <=0">
                           <td colspan="9">{{$t('NodataAvailable')}}</td>
                         </tr>
-                        <tr
-                          v-for="detail in details"
-                          :class="{'row_deleted': detail.del === 1 || (detail.no_unit === 0 && detail.product_type != 'is_service')}"
-                          :key="detail.detail_id"
-                        >
-                          <td>{{detail.detail_id}}</td>
-                          <td>
-                            <span>{{detail.code}}</span>
-                            <br>
-                            <span class="badge badge-success">{{detail.name}}</span>
-                          </td>
-                          <td>{{currentUser.currency}} {{formatNumber(detail.Net_price, 3)}}</td>
-                          <td>
-                            <span class="badge badge-warning" v-if="detail.product_type == 'is_service'">----</span>
-                            <span class="badge badge-warning" v-else>{{detail.stock}} {{detail.unitSale}}</span>
-                          </td>
-                          <td>
-                            <div class="quantity">
-                              <b-input-group>
-                                <b-input-group-prepend>
-                                  <span v-show="detail.no_unit !== 0 || detail.product_type == 'is_service'"
-                                    class="btn btn-primary btn-sm"
-                                    @click="decrement(detail ,detail.detail_id)"
-                                  >-</span>
-                                </b-input-group-prepend>
-                                <input
-                                  class="form-control"
-                                  @keyup="Verified_Qty(detail,detail.detail_id)"
-                                  :min="0.00"
-                                  :max="detail.stock"
-                                  v-model.number="detail.quantity"
-                                   :disabled="detail.del === 1 || (detail.no_unit === 0 && detail.product_type != 'is_service')"
-                                >
-                                <b-input-group-append>
-                                  <span v-show="detail.no_unit !== 0 || detail.product_type == 'is_service'"
-                                    class="btn btn-primary btn-sm"
-                                    @click="increment(detail ,detail.detail_id)"
-                                  >+</span>
-                                </b-input-group-append>
-                              </b-input-group>
-                            </div>
-                          </td>
-                          <td>{{currentUser.currency}} {{formatNumber(detail.DiscountNet * detail.quantity, 2)}}</td>
-                          <td>{{currentUser.currency}} {{formatNumber(detail.taxe * detail.quantity, 2)}}</td>
-                          <td>{{currentUser.currency}} {{detail.subtotal.toFixed(2)}}</td>
-                           <td v-show="detail.no_unit !== 0 || detail.product_type == 'is_service'">
-                            <i v-if="currentUserPermissions && currentUserPermissions.includes('edit_product_quotation')"
-                            @click="Modal_Updat_Detail(detail)" class="i-Edit text-25 text-success cursor-pointer"></i>
-                            <i @click="delete_Product_Detail(detail.detail_id)" class="i-Close-Window text-25 text-danger cursor-pointer"></i>
-                          </td>
-                        </tr>
+                        <template v-for="detail in details">
+                          <tr
+                            :class="{'row_deleted': detail.del === 1 || (detail.no_unit === 0 && detail.product_type != 'is_service')}"
+                            :key="'r-' + detail.detail_id"
+                          >
+                            <td>{{detail.detail_id}}</td>
+                            <td>
+                              <span>{{detail.code}}</span>
+                              <br>
+                              <span class="badge badge-success">{{detail.name}}</span>
+                              <span v-if="detail.is_batch_tracked" class="badge badge-info" :title="batchBadgeTitle(detail)" style="margin-left:6px;cursor:default;">
+                                {{ (detail.batches && detail.batches.length) || 0 }} {{$t('Batches') || 'batches'}}
+                              </span>
+                            </td>
+                            <td>{{currentUser.currency}} {{formatNumber(detail.Net_price, priceDecimals)}}</td>
+                            <td>
+                              <span class="badge badge-warning" v-if="detail.product_type == 'is_service'">----</span>
+                              <span class="badge badge-warning" v-else>{{detail.stock}} {{detail.unitSale}}</span>
+                            </td>
+                            <td>
+                              <div class="quantity">
+                                <b-input-group>
+                                  <b-input-group-prepend>
+                                    <span v-show="detail.no_unit !== 0 || detail.product_type == 'is_service'"
+                                      class="btn btn-primary btn-sm"
+                                      @click="decrement(detail ,detail.detail_id)"
+                                    >-</span>
+                                  </b-input-group-prepend>
+                                  <input
+                                    class="form-control"
+                                    @keyup="Verified_Qty(detail,detail.detail_id)"
+                                    :min="0.00"
+                                    :max="detail.stock"
+                                    v-model.number="detail.quantity"
+                                     :disabled="detail.del === 1 || (detail.no_unit === 0 && detail.product_type != 'is_service')"
+                                  >
+                                  <b-input-group-append>
+                                    <span v-show="detail.no_unit !== 0 || detail.product_type == 'is_service'"
+                                      class="btn btn-primary btn-sm"
+                                      @click="increment(detail ,detail.detail_id)"
+                                    >+</span>
+                                  </b-input-group-append>
+                                </b-input-group>
+                              </div>
+                            </td>
+                            <td>{{currentUser.currency}} {{formatNumber(detail.DiscountNet * detail.quantity, 2)}}</td>
+                            <td>{{currentUser.currency}} {{formatNumber(detail.taxe * detail.quantity, 2)}}</td>
+                            <td>{{currentUser.currency}} {{detail.subtotal.toFixed(priceDecimals)}}</td>
+                             <td v-show="detail.no_unit !== 0 || detail.product_type == 'is_service'">
+                              <lucide-icon class="text-25 text-success cursor-pointer" name="pencil" v-if="currentUserPermissions && currentUserPermissions.includes('edit_product_quotation')" @click="Modal_Updat_Detail(detail)" />
+                              <lucide-icon class="text-25 text-danger cursor-pointer" name="x" @click="delete_Product_Detail(detail.detail_id)" />
+                            </td>
+                          </tr>
+                          <tr v-if="detail.is_batch_tracked && detail.del !== 1" :key="'b-' + detail.detail_id" style="background: transparent;">
+                            <td colspan="9" style="padding: 0 0 16px 0; border: 0;">
+                              <div style="margin: 0 8px; padding: 14px 16px; background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 12px;">
+                                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                                  <div style="font-size:13px;font-weight:700;color:#3730a3;">
+                                    {{$t('Batch_Allocation') || 'Batch allocation'}}
+                                    <span style="font-weight:500;color:#4f46e5;margin-left:6px;">— {{detail.name}}</span>
+                                  </div>
+                                  <div>
+                                    <button type="button" class="btn btn-sm btn-primary" @click="add_batch_to_detail(detail)">
+                                      <lucide-icon name="plus" /> {{$t('Add_Batch') || 'Add batch'}}
+                                    </button>
+                                  </div>
+                                </div>
+                                <div v-if="detail.batches_loading" style="font-size:12px;color:#4f46e5;">{{$t('Loading') || 'Loading...'}}</div>
+                                <div v-else-if="!detail.batches || detail.batches.length === 0" style="font-size:12px;color:#4f46e5;">
+                                  {{$t('No_Batch_Selected_Yet') || 'No batch selected yet — click Add batch.'}}
+                                </div>
+                                <table v-else class="table table-sm" style="margin-bottom:0;background:#fff;border-radius:8px;overflow:hidden;">
+                                  <thead style="background:#e0e7ff;">
+                                    <tr>
+                                      <th style="font-size:11px;color:#3730a3;">{{$t('Batch') || 'Batch'}}</th>
+                                      <th style="font-size:11px;color:#3730a3;">{{$t('Expiry') || 'Expiry'}}</th>
+                                      <th style="font-size:11px;color:#3730a3;">{{$t('Available') || 'Available'}}</th>
+                                      <th style="font-size:11px;color:#3730a3;">{{$t('Qty') || 'Qty'}}</th>
+                                      <th></th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    <tr v-for="(b, idx) in detail.batches" :key="'bb-' + detail.detail_id + '-' + idx">
+                                      <td style="min-width:220px;">
+                                        <v-select
+                                          :append-to-body="true"
+                                          :options="(detail.available_batches || []).map(ab => ({label: ab.batch_no + (ab.expiry_date ? ' (exp ' + ab.expiry_date + ')' : ''), value: ab.id}))"
+                                          :reduce="x => x.value"
+                                          :value="b.product_batch_id"
+                                          @input="(val) => on_batch_select(detail, idx, val)"
+                                          :placeholder="$t('Choose_Batch') || 'Choose batch'"
+                                        />
+                                      </td>
+                                      <td>
+                                        <span v-if="b.expiry_date" :style="expiry_pill_style(b.expiry_date)">{{ b.expiry_date }}</span>
+                                        <span v-else style="color:#9ca3af;">—</span>
+                                      </td>
+                                      <td><span style="font-size:12px;color:#4b5563;">{{ b.qty_available != null ? b.qty_available : '—' }}</span></td>
+                                      <td style="max-width:120px;">
+                                        <input type="number" class="form-control form-control-sm" min="0" step="any" :value="b.qty" @input="(e) => on_batch_qty_input(detail, idx, e.target.value)">
+                                      </td>
+                                      <td>
+                                        <lucide-icon class="text-22 text-danger cursor-pointer" name="x" @click="remove_batch_from_detail(detail, idx)" />
+                                      </td>
+                                    </tr>
+                                  </tbody>
+                                </table>
+                                <div v-if="batch_qty_mismatch(detail)" style="margin-top:10px;padding:8px 12px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;border-radius:8px;font-size:12px;">
+                                  {{$t('Total_batch_qty_mismatch') || 'Total batch quantity does not match the line quantity'}} ({{ batch_total_qty(detail) }} / {{ detail.quantity }})
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        </template>
                       </tbody>
                     </table>
                   </div>
@@ -183,16 +246,16 @@
                       <tr>
                         <td class="bold">{{$t('OrderTax')}}</td>
                         <td>
-                          <span>{{currentUser.currency}} {{quote.TaxNet.toFixed(2)}} ({{formatNumber(quote.tax_rate ,2)}} %)</span>
+                          <span>{{currentUser.currency}} {{quote.TaxNet.toFixed(priceDecimals)}} ({{formatNumber(quote.tax_rate ,2)}} %)</span>
                         </td>
                       </tr>
                       <tr>
                         <td class="bold">{{$t('Discount')}}</td>
-                        <td>{{currentUser.currency}} {{quote.discount.toFixed(2)}}</td>
+                        <td>{{currentUser.currency}} {{quote.discount.toFixed(priceDecimals)}}</td>
                       </tr>
                       <tr>
                         <td class="bold">{{$t('Shipping')}}</td>
-                        <td>{{currentUser.currency}} {{quote.shipping.toFixed(2)}}</td>
+                        <td>{{currentUser.currency}} {{quote.shipping.toFixed(priceDecimals)}}</td>
                       </tr>
                       <tr>
                         <td>
@@ -201,7 +264,7 @@
                         <td>
                           <span
                             class="font-weight-bold"
-                          >{{currentUser.currency}} {{GrandTotal.toFixed(2)}}</span>
+                          >{{currentUser.currency}} {{GrandTotal.toFixed(priceDecimals)}}</span>
                         </td>
                       </tr>
                     </tbody>
@@ -311,9 +374,15 @@
                     ></textarea>
                   </b-form-group>
                 </b-col>
+                <b-col md="12" v-if="hasBatchValidationErrors">
+                  <div style="padding: 10px 14px; background: #fef3c7; color: #92400e; border: 1px solid #fde68a; border-radius: 10px; font-size: 13px; font-weight: 600; display: flex; align-items: center; margin-bottom: 14px;">
+                    <lucide-icon name="info" style="margin-right: 8px; font-size: 16px;" />
+                    {{ firstBatchErrorMessage }}
+                  </div>
+                </b-col>
                 <b-col md="12">
                   <b-form-group>
-                    <b-button variant="primary" @click="Submit_Quotation" :disabled="SubmitProcessing"><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+                    <b-button variant="primary" @click="Submit_Quotation" :disabled="SubmitProcessing || hasBatchValidationErrors"><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
                     <div v-once class="typo__p" v-if="SubmitProcessing">
                       <div class="spinner sm spinner-primary mt-3"></div>
                     </div>
@@ -445,7 +514,7 @@
 
             <b-col md="12">
               <b-form-group>
-                <b-button variant="primary" type="submit" :disabled="Submit_Processing_detail"><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+                <b-button variant="primary" type="submit" :disabled="Submit_Processing_detail"><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
                 <div v-once class="typo__p" v-if="Submit_Processing_detail">
                   <div class="spinner sm spinner-primary mt-3"></div>
                 </div>
@@ -461,6 +530,7 @@
 
 <script>
 import { mapActions, mapGetters } from "vuex";
+import { getPriceDecimals } from "../../../../utils/priceFormat";
 import NProgress from "nprogress";
 
 export default {
@@ -522,11 +592,86 @@ export default {
         etat: "",
         is_imei: "",
         imei_number:"",
+        is_batch_tracked: false,
+        batches: [],
+        available_batches: [],
+        batches_loading: false,
       }
     };
   },
   computed: {
-    ...mapGetters(["currentUserPermissions","currentUser"])
+    ...mapGetters(["currentUserPermissions","currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
+    hasBatchValidationErrors() {
+      if (!Array.isArray(this.details)) return false;
+      for (const d of this.details) {
+        if (!d || !d.is_batch_tracked || d.del === 1) continue;
+        const batches = Array.isArray(d.batches) ? d.batches : [];
+        if (batches.length === 0) return true;
+        const seen = new Set();
+        for (const b of batches) {
+          if (!b.product_batch_id) return true;
+          const q = Number(b.qty);
+          if (!(q > 0)) return true;
+          if (q > (Number(b.qty_available) || 0) + 0.01) return true;
+          if (seen.has(b.product_batch_id)) return true;
+          seen.add(b.product_batch_id);
+        }
+        const total = Math.round(batches.reduce((s, b) => s + (Number(b.qty) || 0), 0) * 10000) / 10000;
+        const target = Math.round((Number(d.quantity) || 0) * 10000) / 10000;
+        if (Math.abs(total - target) > 0.01) return true;
+      }
+      return false;
+    },
+    firstBatchErrorMessage() {
+      if (!Array.isArray(this.details)) return "";
+      for (const d of this.details) {
+        if (!d || !d.is_batch_tracked || d.del === 1) continue;
+        const batches = Array.isArray(d.batches) ? d.batches : [];
+        const label = d.name || d.code || "";
+        if (batches.length === 0) {
+          return (this.$t("Select_Batch_Required_For") || "Select a batch for") + " " + label;
+        }
+        const seen = new Set();
+        for (const b of batches) {
+          if (!b.product_batch_id) return (this.$t("Select_Batch_Required_For") || "Select a batch for") + " " + label;
+          const q = Number(b.qty);
+          if (!(q > 0)) return (this.$t("Batch_Qty_Required_For") || "Batch quantity must be greater than 0 for") + " " + label;
+          if (q > (Number(b.qty_available) || 0) + 0.01) return (this.$t("Batch_Qty_Exceeds_Available") || "Batch quantity exceeds available stock for") + " " + label;
+          if (seen.has(b.product_batch_id)) return (this.$t("Duplicate_Batch_Selected") || "The same batch is selected twice for") + " " + label;
+          seen.add(b.product_batch_id);
+        }
+        const total = Math.round(batches.reduce((s, b) => s + (Number(b.qty) || 0), 0) * 10000) / 10000;
+        const target = Math.round((Number(d.quantity) || 0) * 10000) / 10000;
+        if (Math.abs(total - target) > 0.01) {
+          return (this.$t("Total_batch_qty_mismatch") || "Total batch quantity does not match the line quantity") + " (" + total + " / " + target + ") — " + label;
+        }
+      }
+      return "";
+    }
+  },
+
+  watch: {
+    "details": {
+      deep: true,
+      handler(details) {
+        if (!Array.isArray(details)) return;
+        for (const d of details) {
+          if (!d || !d.is_batch_tracked || d.del === 1) continue;
+          const batches = Array.isArray(d.batches) ? d.batches : [];
+          if (batches.length !== 1) continue;
+          const b = batches[0];
+          const lineQty = Number(d.quantity);
+          const batchQty = Number(b.qty);
+          if (Number.isFinite(lineQty) && lineQty > 0 && batchQty !== lineQty) {
+            this.$set(b, "qty", lineQty);
+          }
+        }
+      }
+    }
   },
 
   methods: {
@@ -768,6 +913,14 @@ export default {
       this.search_input= '';
       this.product_filter = [];
       this.Get_Products_By_Warehouse(value);
+      if (Array.isArray(this.details)) {
+        for (const d of this.details) {
+          if (d && d.is_batch_tracked) {
+            this.$set(d, "batches", []);
+            this.fetch_batches_for_detail(d);
+          }
+        }
+      }
     },
 
       //------------------------------------ Get Products By Warehouse -------------------------\\
@@ -800,6 +953,132 @@ export default {
       if(this.product.is_imei){
         this.Modal_Updat_Detail(this.product);
       }
+
+      const last = this.details[this.details.length - 1];
+      if (last && last.is_batch_tracked) {
+        this.fetch_batches_for_detail(last);
+      }
+    },
+
+    //----------------------------------------- Batch handling -------------------------\\
+    fetch_batches_for_detail(detail) {
+      if (!detail) return;
+      if (!("batches_loading" in detail)) this.$set(detail, "batches_loading", false);
+      if (!("available_batches" in detail)) this.$set(detail, "available_batches", []);
+      if (!Array.isArray(detail.batches)) this.$set(detail, "batches", []);
+      if (!detail.is_batch_tracked) { this.$set(detail, "batches_loading", false); return; }
+      const wid = this.quote && this.quote.warehouse_id;
+      const productId = detail.product_id || detail.id;
+      if (!wid || !productId) { this.$set(detail, "batches_loading", false); return; }
+      const variantSeg = (detail.product_variant_id != null && detail.product_variant_id !== "") ? detail.product_variant_id : 0;
+      const existingQtyById = {};
+      for (const b of (Array.isArray(detail.batches) ? detail.batches : [])) {
+        if (b && b.product_batch_id != null) {
+          existingQtyById[b.product_batch_id] = (existingQtyById[b.product_batch_id] || 0) + (Number(b.qty) || 0);
+        }
+      }
+      this.$set(detail, "batches_loading", true);
+      axios
+        .get(`batches_for_quotation/${productId}/${wid}/${variantSeg}`, { timeout: 15000 })
+        .then(response => {
+          const list = (response && response.data && Array.isArray(response.data.batches))
+            ? response.data.batches.map(ab => ({
+                ...ab,
+                qty_available: (Number(ab.qty_available) || 0) + (existingQtyById[ab.id] || 0),
+              }))
+            : [];
+          this.$set(detail, "available_batches", list);
+          if (Array.isArray(detail.batches)) {
+            for (const b of detail.batches) {
+              if (b && b.product_batch_id != null) {
+                const ab = list.find(x => x.id === b.product_batch_id);
+                this.$set(b, "qty_available", ab ? (Number(ab.qty_available) || 0) : (existingQtyById[b.product_batch_id] || 0));
+              }
+            }
+          }
+        })
+        .catch(() => { this.$set(detail, "available_batches", []); })
+        .then(() => { this.$set(detail, "batches_loading", false); });
+    },
+
+    add_batch_to_detail(detail) {
+      if (!Array.isArray(detail.batches)) this.$set(detail, "batches", []);
+      detail.batches.push({
+        product_batch_id: null, batch_no: "", expiry_date: null, qty_available: 0,
+        qty: detail.batches.length === 0 ? (Number(detail.quantity) || 0) : 0,
+      });
+    },
+
+    remove_batch_from_detail(detail, idx) {
+      if (!Array.isArray(detail.batches)) return;
+      detail.batches.splice(idx, 1);
+    },
+
+    on_batch_select(detail, idx, batchId) {
+      const list = Array.isArray(detail.available_batches) ? detail.available_batches : [];
+      const row = detail.batches[idx];
+      if (!row) return;
+      const ab = list.find(x => x.id === batchId);
+      this.$set(row, "product_batch_id", ab ? ab.id : null);
+      this.$set(row, "batch_no", ab ? ab.batch_no : "");
+      this.$set(row, "expiry_date", ab ? ab.expiry_date : null);
+      this.$set(row, "qty_available", ab ? (Number(ab.qty_available) || 0) : 0);
+    },
+
+    on_batch_qty_input(detail, idx, raw) {
+      const row = detail.batches[idx];
+      if (!row) return;
+      const v = Number(raw);
+      this.$set(row, "qty", Number.isFinite(v) ? v : 0);
+    },
+
+    batch_total_qty(detail) {
+      const batches = Array.isArray(detail.batches) ? detail.batches : [];
+      const total = batches.reduce((s, b) => s + (Number(b.qty) || 0), 0);
+      return Math.round(total * 10000) / 10000;
+    },
+
+    batch_qty_mismatch(detail) {
+      if (!detail || !detail.is_batch_tracked) return false;
+      const batches = Array.isArray(detail.batches) ? detail.batches : [];
+      if (batches.length === 0) return false;
+      const total = this.batch_total_qty(detail);
+      const target = Math.round((Number(detail.quantity) || 0) * 10000) / 10000;
+      return Math.abs(total - target) > 0.01;
+    },
+
+    expiry_pill_style(date) {
+      const base = { padding: "2px 8px", borderRadius: "999px", fontSize: "11px", fontWeight: "600" };
+      if (!date) return Object.assign({}, base, { background: "#e5e7eb", color: "#374151" });
+      const exp = new Date(date);
+      const today = new Date();
+      const diffDays = Math.floor((exp - today) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) return Object.assign({}, base, { background: "#fee2e2", color: "#991b1b" });
+      if (diffDays <= 30) return Object.assign({}, base, { background: "#fef3c7", color: "#92400e" });
+      return Object.assign({}, base, { background: "#dcfce7", color: "#166534" });
+    },
+
+    batchBadgeTitle(detail) {
+      if (!detail || !detail.is_batch_tracked) return "";
+      const batches = Array.isArray(detail.batches) ? detail.batches : [];
+      if (batches.length === 0) return this.$t("No_Batch_Selected_Yet") || "No batch selected yet";
+      return batches.map(b => (b.batch_no || "?") + " × " + (Number(b.qty) || 0)).join(", ");
+    },
+
+    buildSubmitDetails() {
+      return (this.details || []).map(d => {
+        const out = Object.assign({}, d);
+        delete out.available_batches;
+        delete out.batches_loading;
+        if (d.is_batch_tracked && Array.isArray(d.batches)) {
+          out.batches = d.batches
+            .filter(b => b && b.product_batch_id && Number(b.qty) > 0)
+            .map(b => ({ product_batch_id: Number(b.product_batch_id), qty: Number(b.qty) || 0 }));
+        } else {
+          delete out.batches;
+        }
+        return out;
+      });
     },
 
     //-----------------------------------Verified QTY ------------------------------\\
@@ -954,7 +1233,7 @@ export default {
         total_without_discount + this.quote.TaxNet + this.quote.shipping
       );
 
-      var grand_total =  this.GrandTotal.toFixed(2);
+      var grand_total =  this.GrandTotal.toFixed(this.priceDecimals);
       this.GrandTotal = parseFloat(grand_total);
     },
 
@@ -992,9 +1271,16 @@ export default {
         if (count > 0) {
           this.makeToast("warning", this.$t("AddQuantity"), this.$t("Warning"));
           return false;
-        } else {
-          return true;
         }
+        if (this.hasBatchValidationErrors) {
+          this.makeToast(
+            "danger",
+            this.firstBatchErrorMessage || (this.$t("Total_batch_qty_mismatch") || "Batch quantities are invalid"),
+            this.$t("Failed") || "Failed"
+          );
+          return false;
+        }
+        return true;
       }
     },
 
@@ -1018,7 +1304,7 @@ export default {
             TaxNet: this.quote.TaxNet?this.quote.TaxNet:0,
             discount: this.quote.discount?this.quote.discount:0,
             shipping: this.quote.shipping?this.quote.shipping:0,
-            details: this.details
+            details: this.buildSubmitDetails()
           })
           .then(response => {
             // Complete the animation of theprogress bar.
@@ -1070,6 +1356,10 @@ export default {
         this.product.sale_unit_id = response.data.sale_unit_id;
         this.product.is_imei = response.data.is_imei;
         this.product.imei_number = '';
+        this.$set(this.product, "is_batch_tracked", !!response.data.is_batch_tracked);
+        this.$set(this.product, "batches", []);
+        this.$set(this.product, "available_batches", []);
+        this.$set(this.product, "batches_loading", false);
         this.add_product();
         this.Calcul_Total();
       });
@@ -1087,6 +1377,14 @@ export default {
           this.warehouses = response.data.warehouses;
           this.Get_Products_By_Warehouse(this.quote.warehouse_id);
           this.Calcul_Total();
+          // Pharmacy: hydrate available batches for preloaded batch-tracked lines.
+          if (Array.isArray(this.details)) {
+            for (const d of this.details) {
+              if (d && d.is_batch_tracked) {
+                this.fetch_batches_for_detail(d);
+              }
+            }
+          }
           this.isLoading = false;
         })
         .catch(response => {

@@ -37,7 +37,7 @@
                 <a href="{{ route('super.email-templates.edit', ['template' => $template->id, 'locale' => $lang->locale]) }}"
                    class="lang-tab {{ $currentLocale === $lang->locale ? 'active' : '' }}">
                     @if($lang->flag)
-                        <img src="{{ asset('images/flags/' . $lang->flag) }}" alt="" class="lang-flag-img">
+                        <img src="{{ asset('flags/' . $lang->flag) }}" alt="" class="lang-flag-img">
                     @endif
                     {{ $lang->name }}
                     @if(in_array($lang->locale, $translatedLocales))

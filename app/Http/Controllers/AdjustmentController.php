@@ -13,6 +13,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Models\UserWarehouse;
 use App\Models\Warehouse;
+use App\Services\BatchService;
 use App\utils\helpers;
 use ArPHP\I18N\Arabic;
 use Carbon\Carbon;
@@ -46,7 +47,7 @@ class AdjustmentController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $helpers = new helpers;
         // Filter fields With Params to retrieve
         $columns = [0 => 'Ref', 1 => 'warehouse_id', 2 => 'date'];
@@ -183,15 +184,16 @@ class AdjustmentController extends BaseController
             $order->save();
 
             $data = $request['details'];
+            $persistedDetails = [];
             $i = 0;
             foreach ($data as $key => $value) {
-                $orderDetails[] = [
+                $persistedDetails[$key] = AdjustmentDetail::create([
                     'adjustment_id' => $order->id,
                     'quantity' => $value['quantity'],
                     'product_id' => $value['product_id'],
                     'product_variant_id' => $value['product_variant_id'],
                     'type' => $value['type'],
-                ];
+                ]);
 
                 if ($value['type'] == 'add') {
                     if ($value['product_variant_id'] !== null) {
@@ -319,7 +321,17 @@ class AdjustmentController extends BaseController
                     }
                 }
             }
-            AdjustmentDetail::insert($orderDetails);
+
+            // Pharmacy: apply per-batch movements alongside the warehouse-stock changes
+            // we just made above so the per-batch ledger stays in sync.
+            $batchService = app(BatchService::class);
+            if ($batchService->isSupported()) {
+                $batchService->applyForAdjustmentWithAutoFallback(
+                    $order,
+                    array_values($data),
+                    $persistedDetails
+                );
+            }
         }, 10);
 
         return response()->json(['success' => true]);
@@ -386,6 +398,13 @@ class AdjustmentController extends BaseController
             $new_products_id = [];
             foreach ($new_adjustment_details as $new_detail) {
                 $new_products_id[] = $new_detail['id'];
+            }
+
+            // Pharmacy: reverse old batch movements before re-touching warehouse stock
+            // so the per-batch ledger ends up consistent.
+            $batchService = app(BatchService::class);
+            if ($batchService->isSupported()) {
+                $batchService->reverseForAdjustmentDetails($old_adjustment_details);
             }
 
             $old_products_id = [];
@@ -529,6 +548,7 @@ class AdjustmentController extends BaseController
             }
 
             // Update Data with New request
+            $newPersistedDetails = [];
             foreach ($new_adjustment_details as $key => $product_detail) {
                 if ($product_detail['type'] == 'add') {
 
@@ -664,11 +684,31 @@ class AdjustmentController extends BaseController
                 $orderDetails['type'] = $product_detail['type'];
 
                 if (! in_array($product_detail['id'], $old_products_id)) {
-                    AdjustmentDetail::Create($orderDetails);
+                    $persistedDetail = AdjustmentDetail::Create($orderDetails);
                 } else {
                     AdjustmentDetail::where('id', $product_detail['id'])->update($orderDetails);
+                    $persistedDetail = AdjustmentDetail::find($product_detail['id']);
                 }
+                $newPersistedDetails[$key] = $persistedDetail;
 
+            }
+
+            // Pharmacy: re-apply per-batch movements now that AdjustmentDetail rows exist.
+            if ($batchService->isSupported()) {
+                $alignedInput = [];
+                $alignedPersisted = [];
+                foreach ($new_adjustment_details as $key => $product_detail) {
+                    if (isset($newPersistedDetails[$key])) {
+                        $alignedInput[] = $product_detail;
+                        $alignedPersisted[] = $newPersistedDetails[$key];
+                    }
+                }
+                $current_adjustment->warehouse_id = (int) $request['warehouse_id'];
+                $batchService->applyForAdjustmentWithAutoFallback(
+                    $current_adjustment,
+                    $alignedInput,
+                    $alignedPersisted
+                );
             }
 
             $current_adjustment->update([
@@ -723,6 +763,13 @@ class AdjustmentController extends BaseController
             if (! $view_records) {
                 // Check If User->id === current_adjustment->id
                 $this->authorizeForUser($request->user('api'), 'check_record', $current_adjustment);
+            }
+
+            // Pharmacy: reverse batch movements before warehouse-stock reversal so the
+            // per-batch ledger mirrors the warehouse change.
+            $batchService = app(BatchService::class);
+            if ($batchService->isSupported()) {
+                $batchService->reverseForAdjustmentDetails($old_adjustment_details);
             }
 
             // Init Data with old Parametre
@@ -899,6 +946,30 @@ class AdjustmentController extends BaseController
 
     }
 
+    // ------ batches_for_adjustment ---------------\\
+    //
+    // Mirrors SalesController@batches_for_sale but authorizes against the
+    // Adjustment policy so adjustment users (without Sales_create) can use
+    // the picker.
+
+    public function batches_for_adjustment(Request $request, $product_id, $warehouse_id, $variant_id = null)
+    {
+        $this->authorizeForUser($request->user('api'), 'create', Adjustment::class);
+
+        $productId = (int) $product_id;
+        $warehouseId = (int) $warehouse_id;
+        $variantId = ($variant_id !== null && $variant_id !== '' && $variant_id !== 'null' && (int) $variant_id > 0)
+            ? (int) $variant_id
+            : null;
+
+        $batchService = app(BatchService::class);
+
+        return response()->json([
+            'supported' => $batchService->isSupported(),
+            'batches' => $batchService->availableBatchesForSale($productId, $variantId, $warehouseId),
+        ]);
+    }
+
     // ---------------- Show Form Create Adjustment ---------------\\
 
     public function create(Request $request)
@@ -974,6 +1045,8 @@ class AdjustmentController extends BaseController
         $adjustment['notes'] = $Adjustment_data->notes;
         $adjustment['date'] = $Adjustment_data->date;
 
+        $batchesByDetail = app(BatchService::class)->batchesForAdjustmentDetails($Adjustment_data['details']);
+
         $detail_id = 0;
         foreach ($Adjustment_data['details'] as $detail) {
 
@@ -1019,6 +1092,9 @@ class AdjustmentController extends BaseController
                 $item_product ? $data['del'] = 0 : $data['del'] = 1;
             }
 
+            $data['is_batch_tracked'] = (bool) ($detail['product']['is_batch_tracked'] ?? false);
+            $data['batches'] = $batchesByDetail[(int) $detail->id] ?? [];
+
             $details[] = $data;
         }
 
@@ -1048,7 +1124,7 @@ class AdjustmentController extends BaseController
         // New way: Check user's record_view field (user-level boolean)
         // Backward compatibility: If record_view is null, fall back to role permission check
         $view_records = $user->hasRecordView();
-        $Adjustment_data = Adjustment::with('details.product.unit')
+        $Adjustment_data = Adjustment::with('details.product.unit', 'warehouse')
             ->where('deleted_at', '=', null)
             ->findOrFail($id);
         $details = [];
@@ -1058,10 +1134,17 @@ class AdjustmentController extends BaseController
             $this->authorizeForUser($request->user('api'), 'check_record', $Adjustment_data);
         }
 
+        $batchesByDetail = app(BatchService::class)->batchesForAdjustmentDetails($Adjustment_data['details']);
+
+        $createdBy = User::where('id', $Adjustment_data->user_id)->value('username');
+
         $Adjustment['Ref'] = $Adjustment_data->Ref;
-        $Adjustment['date'] = $Adjustment_data->date;
+        $Adjustment['date'] = $Adjustment_data->date.' '.$Adjustment_data->time;
         $Adjustment['note'] = $Adjustment_data->notes;
         $Adjustment['warehouse'] = $Adjustment_data['warehouse']->name;
+        $Adjustment['items'] = (int) ($Adjustment_data->items ?? count($Adjustment_data['details']));
+        $Adjustment['created_by'] = $createdBy ?? '';
+        $Adjustment['created_at'] = $Adjustment_data->created_at ? $Adjustment_data->created_at->format('Y-m-d H:i:s') : null;
 
         foreach ($Adjustment_data['details'] as $detail) {
             if ($detail->product_variant_id) {
@@ -1085,6 +1168,9 @@ class AdjustmentController extends BaseController
                 $data['unit'] = $detail['product']['unit']->ShortName;
             }
 
+            $data['is_batch_tracked'] = (bool) ($detail['product']['is_batch_tracked'] ?? false);
+            $data['batches'] = $batchesByDetail[(int) $detail->id] ?? [];
+
             $details[] = $data;
         }
 
@@ -1104,6 +1190,8 @@ class AdjustmentController extends BaseController
             ->where('deleted_at', '=', null)
             ->findOrFail($id);
 
+        $batchesByDetail = app(BatchService::class)->batchesForAdjustmentDetails($adjustment_data['details']);
+
         $adjustment['warehouse_name'] = $adjustment_data['warehouse']->name;
         $adjustment['Ref'] = $adjustment_data->Ref;
         $adjustment['date'] = $adjustment_data->date.' '.$adjustment_data->time;
@@ -1112,6 +1200,9 @@ class AdjustmentController extends BaseController
         foreach ($adjustment_data['details'] as $detail) {
 
             $data['detail_id'] = $detail_id += 1;
+
+            $unitCost = (float) ($detail['product']['cost'] ?? 0);
+            $unitPrice = (float) ($detail['product']['price'] ?? 0);
 
             if ($detail->product_variant_id) {
 
@@ -1124,6 +1215,11 @@ class AdjustmentController extends BaseController
                 $data['name'] = '['.$productsVariants->name.']'.$detail['product']['name'];
                 $data['unit'] = $detail['product']['unit']->ShortName;
 
+                if ($productsVariants) {
+                    $unitCost = (float) ($productsVariants->cost ?? $unitCost);
+                    $unitPrice = (float) ($productsVariants->price ?? $unitPrice);
+                }
+
             } else {
 
                 $data['quantity'] = $detail->type == 'add' ? '+'.' '.number_format($detail->quantity, 2, '.', '') : '-'.' '.number_format($detail->quantity, 2, '.', '');
@@ -1132,11 +1228,22 @@ class AdjustmentController extends BaseController
                 $data['unit'] = $detail['product']['unit']->ShortName;
             }
 
+            $qty = (float) $detail->quantity;
+            $data['purchase_cost'] = $unitCost * $qty;
+            $data['sale_price'] = $unitPrice * $qty;
+
+            $data['type'] = $detail->type;
+            $data['is_batch_tracked'] = (bool) ($detail['product']['is_batch_tracked'] ?? false);
+            $data['batches'] = $batchesByDetail[(int) $detail->id] ?? [];
+
             $details[] = $data;
         }
 
         $settings = Setting::where('deleted_at', '=', null)->first();
+        $symbol = $helpers->Get_Currency_Code();
+
         $Html = view('pdf.adjustment_pdf', [
+            'symbol' => $symbol,
             'setting' => $settings,
             'adjustment' => $adjustment,
             'details' => $details,

@@ -23,6 +23,12 @@ class EmailTemplatesSeeder extends Seeder
                 'body_html'   => $this->expiringSoonTemplate(),
             ],
             [
+                'trigger_key' => EmailTemplate::TRIGGER_TRIAL_ENDING,
+                'name'        => 'Trial Ending Soon',
+                'subject'     => 'Your {{app_name}} trial ends on {{trial_end_date}}',
+                'body_html'   => $this->trialEndingTemplate(),
+            ],
+            [
                 'trigger_key' => EmailTemplate::TRIGGER_PAYMENT_SUCCESS,
                 'name'        => 'Payment Successful',
                 'subject'     => 'Payment of {{amount}} received — {{plan_name}} plan',
@@ -63,6 +69,24 @@ class EmailTemplatesSeeder extends Seeder
                 'name'        => 'Tenant Rejected',
                 'subject'     => 'Registration update — {{app_name}}',
                 'body_html'   => $this->tenantRejectedTemplate(),
+            ],
+            [
+                'trigger_key' => EmailTemplate::TRIGGER_SUPPORT_TICKET_CREATED,
+                'name'        => 'Support Ticket Created',
+                'subject'     => 'We received your ticket {{ticket_number}}',
+                'body_html'   => $this->supportTicketCreatedTemplate(),
+            ],
+            [
+                'trigger_key' => EmailTemplate::TRIGGER_SUPPORT_TICKET_REPLY,
+                'name'        => 'Support Ticket Reply',
+                'subject'     => 'New reply on ticket {{ticket_number}}',
+                'body_html'   => $this->supportTicketReplyTemplate(),
+            ],
+            [
+                'trigger_key' => EmailTemplate::TRIGGER_SUPPORT_TICKET_STATUS,
+                'name'        => 'Support Ticket Status Changed',
+                'subject'     => 'Ticket {{ticket_number}} is now {{ticket_status}}',
+                'body_html'   => $this->supportTicketStatusTemplate(),
             ],
         ];
 
@@ -164,6 +188,30 @@ Renewing is quick and easy — just click the button below.
 </table>
 BODY;
         return $this->baseWrapper($content, '#f59e0b');
+    }
+
+    protected function trialEndingTemplate(): string
+    {
+        $content = <<<'BODY'
+<h2 style="margin:0 0 16px; font-size:20px; color:#1e293b;">Your Free Trial Is Ending</h2>
+<p style="margin:0 0 16px; font-size:15px; color:#475569; line-height:1.6;">
+Hi <strong>{{user_name}}</strong>,
+</p>
+<p style="margin:0 0 16px; font-size:15px; color:#475569; line-height:1.6;">
+Your free trial of the <strong>{{plan_name}}</strong> plan ends on <strong>{{trial_end_date}}</strong>. To keep your workspace active without interruption, please subscribe before your trial expires.
+</p>
+<p style="margin:0 0 24px; font-size:15px; color:#475569; line-height:1.6;">
+Pick a plan in just a couple of clicks — your data stays exactly where it is.
+</p>
+<table role="presentation" cellpadding="0" cellspacing="0">
+<tr>
+<td style="border-radius:8px; background:#6366f1;">
+<a href="{{app_url}}/app/billing/change-plan" style="display:inline-block; padding:14px 32px; color:#ffffff; text-decoration:none; font-weight:600; font-size:15px;">Choose a Plan</a>
+</td>
+</tr>
+</table>
+BODY;
+        return $this->baseWrapper($content, '#6366f1');
     }
 
     protected function paymentSuccessTemplate(): string
@@ -358,5 +406,70 @@ If you believe this was a mistake or would like more information, please contact
 </table>
 BODY;
         return $this->baseWrapper($content, '#ef4444');
+    }
+
+    protected function supportTicketCreatedTemplate(): string
+    {
+        $content = <<<'BODY'
+<h2 style="margin:0 0 16px; font-size:20px; color:#1e293b;">We received your request</h2>
+<p style="margin:0 0 16px; font-size:15px; color:#475569; line-height:1.6;">
+Hi <strong>{{user_name}}</strong>,
+</p>
+<p style="margin:0 0 16px; font-size:15px; color:#475569; line-height:1.6;">
+Thanks for reaching out. Your support ticket <strong>{{ticket_number}}</strong> — "{{ticket_subject}}" — has been created and our team will get back to you as soon as possible.
+</p>
+<div style="margin:0 0 24px; padding:14px 16px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0; white-space:pre-wrap; font-size:14px; color:#334155;">{{ticket_message}}</div>
+<table role="presentation" cellpadding="0" cellspacing="0">
+<tr>
+<td style="border-radius:8px; background:#6366f1;">
+<a href="{{ticket_url}}" style="display:inline-block; padding:14px 32px; color:#ffffff; text-decoration:none; font-weight:600; font-size:15px;">View Ticket</a>
+</td>
+</tr>
+</table>
+BODY;
+        return $this->baseWrapper($content, '#6366f1');
+    }
+
+    protected function supportTicketReplyTemplate(): string
+    {
+        $content = <<<'BODY'
+<h2 style="margin:0 0 16px; font-size:20px; color:#1e293b;">You have a new reply</h2>
+<p style="margin:0 0 16px; font-size:15px; color:#475569; line-height:1.6;">
+Hi <strong>{{user_name}}</strong>,
+</p>
+<p style="margin:0 0 16px; font-size:15px; color:#475569; line-height:1.6;">
+Our support team replied to your ticket <strong>{{ticket_number}}</strong> — "{{ticket_subject}}".
+</p>
+<div style="margin:0 0 24px; padding:14px 16px; background:#eef2ff; border-radius:8px; border:1px solid #c7d2fe; white-space:pre-wrap; font-size:14px; color:#334155;">{{ticket_message}}</div>
+<table role="presentation" cellpadding="0" cellspacing="0">
+<tr>
+<td style="border-radius:8px; background:#6366f1;">
+<a href="{{ticket_url}}" style="display:inline-block; padding:14px 32px; color:#ffffff; text-decoration:none; font-weight:600; font-size:15px;">View &amp; Reply</a>
+</td>
+</tr>
+</table>
+BODY;
+        return $this->baseWrapper($content, '#6366f1');
+    }
+
+    protected function supportTicketStatusTemplate(): string
+    {
+        $content = <<<'BODY'
+<h2 style="margin:0 0 16px; font-size:20px; color:#1e293b;">Ticket status updated</h2>
+<p style="margin:0 0 16px; font-size:15px; color:#475569; line-height:1.6;">
+Hi <strong>{{user_name}}</strong>,
+</p>
+<p style="margin:0 0 24px; font-size:15px; color:#475569; line-height:1.6;">
+Your support ticket <strong>{{ticket_number}}</strong> — "{{ticket_subject}}" — is now marked as <strong>{{ticket_status}}</strong>.
+</p>
+<table role="presentation" cellpadding="0" cellspacing="0">
+<tr>
+<td style="border-radius:8px; background:#10b981;">
+<a href="{{ticket_url}}" style="display:inline-block; padding:14px 32px; color:#ffffff; text-decoration:none; font-weight:600; font-size:15px;">View Ticket</a>
+</td>
+</tr>
+</table>
+BODY;
+        return $this->baseWrapper($content, '#10b981');
     }
 }

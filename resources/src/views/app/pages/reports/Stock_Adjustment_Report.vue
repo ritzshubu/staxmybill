@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page p-2 p-md-4">
+  <div class="main-content p-2 p-md-4">
     <breadcumb :page="$t('Stock_Adjustment_Report')" :folder="$t('Reports')" />
 
     <!-- Toolbar -->
@@ -22,7 +22,7 @@
           >
             <template v-slot:input="picker">
               <b-button variant="light" class="btn-pill">
-                <i class="i-Calendar-4 mr-1"></i>
+                <lucide-icon class="mr-1" name="calendar-days" />
                 {{ fmt(picker.startDate) }} - {{ fmt(picker.endDate) }}
               </b-button>
             </template>
@@ -44,13 +44,13 @@
 
         <div class="ml-auto mb-2 d-flex">
           <b-button @click="printTableOnly()" variant="outline-secondary" class="btn-pill mr-2">
-            <i class="i-Printer mr-1"></i> {{ $t("print") }}
+            <lucide-icon class="mr-1" name="printer" /> {{ $t("print") }}
           </b-button>
           <b-button variant="primary" class="btn-pill mr-2" @click="fetchReport">
-            <i class="i-Reload mr-1"></i> {{$t('Refresh')}}
+            <lucide-icon class="mr-1" name="refresh-cw" /> {{$t('Refresh')}}
           </b-button>
           <b-button variant="danger" class="btn-pill" @click="exportPDF">
-            <i class="i-File-PDF mr-1"></i> {{$t('Export_PDF')}}
+            <lucide-icon class="mr-1" name="file-text" /> {{$t('Export_PDF')}}
           </b-button>
         </div>
       </div>
@@ -70,16 +70,16 @@
       <!-- KPIs -->
       <b-row>
         <b-col md="3" sm="6" class="mb-3">
-          <StatTile icon="i-Edit" :label="$t('Adjustments')" :value="num(kpis.adjustments_count)" theme="blue" />
+          <StatTile icon="pencil" :label="$t('Adjustments')" :value="num(kpis.adjustments_count)" theme="blue" />
         </b-col>
         <b-col md="3" sm="6" class="mb-3">
-          <StatTile icon="i-Add" :label="$t('QtyAdded')" :value="formatQty(kpis.qty_added)" theme="green" />
+          <StatTile icon="plus" :label="$t('QtyAdded')" :value="formatQty(kpis.qty_added)" theme="green" />
         </b-col>
         <b-col md="3" sm="6" class="mb-3">
-          <StatTile icon="i-Remove" :label="$t('QtyRemoved')" :value="formatQty(kpis.qty_removed)" theme="red" />
+          <StatTile icon="trash-2" :label="$t('QtyRemoved')" :value="formatQty(kpis.qty_removed)" theme="red" />
         </b-col>
         <b-col md="3" sm="6" class="mb-3">
-          <StatTile icon="i-Arrow-Refresh" :label="$t('NetQty')" :value="formatQty(kpis.net_qty)" theme="purple" />
+          <StatTile icon="refresh-cw" :label="$t('NetQty')" :value="formatQty(kpis.net_qty)" theme="purple" />
         </b-col>
       </b-row>
 
@@ -113,7 +113,15 @@
           :columns="columns"
           :totalRows="totalRows"
           styleClass="tableOne table-hover vgt-table"
-          :pagination-options="{enabled:true, mode:'records'}"
+          :pagination-options="{
+            enabled:true,
+            mode:'records',
+            perPage: serverParams.perPage,
+            setCurrentPage: serverParams.page,
+            perPageDropdown: [10, 20, 50, 100],
+            dropdownAllowAll: true,
+            allText: $t('All')
+          }"
           :search-options="{enabled:true, placeholder:$t('Search_this_table')}"
           @on-page-change="onPageChange"
           @on-per-page-change="onPerPageChange"
@@ -122,18 +130,32 @@
         >
           <div slot="table-actions" class="mt-2 mb-3">
             <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-              <i class="i-Printer"></i> {{ $t("print") }}
+              <lucide-icon name="printer" /> {{ $t("print") }}
             </b-button>
           </div>
           <template slot="table-row" slot-scope="p">
             <span v-if="p.column.field === 'qty' || p.column.field === 'net_qty'">
               {{ formatQty(p.row[p.column.field]) }}
             </span>
+            <span v-else-if="p.column.field === 'purchase_cost' || p.column.field === 'sale_price'">
+              {{ formatCurrency(p.row[p.column.field]) }}
+            </span>
             <span v-else>
               {{ p.formattedRow[p.column.field] }}
             </span>
           </template>
         </vue-good-table>
+
+        <table class="totals-strip" v-if="rows.length">
+          <tr>
+            <td class="totals-label">{{ $t('Totals') }}</td>
+            <td colspan="3"></td>
+            <td class="totals-num">{{ formatQty(totals.qty) }}</td>
+            <td class="totals-num">{{ formatQty(totals.net_qty) }}</td>
+            <td class="totals-num">{{ formatCurrency(totals.purchase_cost) }}</td>
+            <td class="totals-num">{{ formatCurrency(totals.sale_price) }}</td>
+          </tr>
+        </table>
       </b-card>
     </div>
   </div>
@@ -160,7 +182,7 @@ const StatTile = {
   render(h,{props}){
     return h("div",{class:["stat-card",`theme-${props.theme}`,"shadow-soft","rounded-xl","mb-2"]},[
       h("div",{class:"stat-inner"},[
-        h("div",{class:"stat-icon"},[h("i",{class:props.icon})]),
+        h("div",{class:"stat-icon"},[h('lucide-icon', { props: { name: props.icon } })]),
         h("div",{class:"stat-content"},[
           h("div",{class:"stat-label"},props.label),
           h("div",{class:"stat-value"},props.value)
@@ -217,13 +239,26 @@ export default {
 
     columns(){
       return [
-        { label:this.$t('ID'),         field:'adj_id',    sortable:true },
-        { label:this.$t('Ref'),        field:'ref',       sortable:true },
-        { label:this.$t('date'),       field:'date',      sortable:true },
-        { label:this.$t('warehouse'),  field:'warehouse', sortable:true },
-        { label:this.$t('Qty'),        field:'qty',       type:'number', sortable:true },
-        { label:this.$t('NetQty'),     field:'net_qty',   type:'number', sortable:true },
+        { label:this.$t('ID'),            field:'adj_id',        sortable:true },
+        { label:this.$t('Ref'),           field:'ref',           sortable:true },
+        { label:this.$t('date'),          field:'date',          sortable:true },
+        { label:this.$t('warehouse'),     field:'warehouse',     sortable:true },
+        { label:this.$t('Qty'),           field:'qty',           type:'number', sortable:true },
+        { label:this.$t('NetQty'),        field:'net_qty',       type:'number', sortable:true },
+        { label:this.$t('Purchase_Cost'), field:'purchase_cost', type:'number', sortable:false },
+        { label:this.$t('Sale_Price'),    field:'sale_price',    type:'number', sortable:false },
       ];
+    },
+
+    totals(){
+      const list = Array.isArray(this.rows) ? this.rows : [];
+      return list.reduce((acc, r) => {
+        acc.qty += Number(r.qty || 0);
+        acc.net_qty += Number(r.net_qty || 0);
+        acc.purchase_cost += Number(r.purchase_cost || 0);
+        acc.sale_price += Number(r.sale_price || 0);
+        return acc;
+      }, { qty: 0, net_qty: 0, purchase_cost: 0, sale_price: 0 });
     },
 
     // ApexCharts: Net Adjustments Over Time (bar)
@@ -270,6 +305,11 @@ export default {
     fmt(d){ return moment(d).format("YYYY-MM-DD"); },
     num(v){ const n = Number(v||0); return isNaN(n) ? "0" : n.toLocaleString(); },
     formatQty(v){ const n = Number(v||0); return isNaN(n) ? "0" : n.toLocaleString(undefined,{maximumFractionDigits:2}); },
+    formatCurrency(v){
+      const n = Number(v||0);
+      const formatted = isNaN(n) ? "0.00" : n.toLocaleString(undefined,{minimumFractionDigits:2, maximumFractionDigits:2});
+      return `${this.currency} ${formatted}`;
+    },
     shortNumber(v){ return new Intl.NumberFormat(undefined,{notation:'compact',maximumFractionDigits:1}).format(Number(v||0)); },
     getWarehouseName(){
       if (!this.warehouse_id) return this.$t("All");
@@ -279,7 +319,13 @@ export default {
 
     // ---- table events
     onPageChange({ currentPage }) { this.serverParams.page = currentPage; this.fetchReport(); },
-    onPerPageChange({ currentPerPage }) { this.serverParams.perPage = currentPerPage; this.limit = currentPerPage; this.serverParams.page = 1; this.fetchReport(); },
+    onPerPageChange({ currentPerPage }) {
+      const perPage = currentPerPage === -1 ? -1 : currentPerPage;
+      this.serverParams.perPage = perPage;
+      this.limit = perPage;
+      this.serverParams.page = 1;
+      this.fetchReport();
+    },
     onSortChange(params){ if (params && params[0]) this.serverParams.sort = params[0]; this.fetchReport(); },
     onSearch(v){ this.search = v.searchTerm || ""; this.fetchReport(); },
 
@@ -319,6 +365,8 @@ export default {
           // Format quantity fields
           if (col.field === 'qty' || col.field === 'net_qty') {
             cellContent = this.formatQty(row[col.field]);
+          } else if (col.field === 'purchase_cost' || col.field === 'sale_price') {
+            cellContent = this.formatCurrency(row[col.field]);
           }
           tableHtml += `<td class="text-left">${cellContent || ''}</td>`;
         });
@@ -329,11 +377,15 @@ export default {
       // Table Footer (Totals)
       const totalQty = rowsData.reduce((sum, row) => sum + Number(row.qty || 0), 0);
       const totalNetQty = rowsData.reduce((sum, row) => sum + Number(row.net_qty || 0), 0);
+      const totalCost = rowsData.reduce((sum, row) => sum + Number(row.purchase_cost || 0), 0);
+      const totalSale = rowsData.reduce((sum, row) => sum + Number(row.sale_price || 0), 0);
       tableHtml += `<tfoot><tr>`;
       tableHtml += `<td class="text-left font-weight-bold">${this.$t('Totals')}</td>`;
       tableHtml += `<td colspan="3"></td>`; // Span for Ref, date, warehouse
       tableHtml += `<td class="text-left font-weight-bold">${this.formatQty(totalQty)}</td>`;
       tableHtml += `<td class="text-left font-weight-bold">${this.formatQty(totalNetQty)}</td>`;
+      tableHtml += `<td class="text-left font-weight-bold">${this.formatCurrency(totalCost)}</td>`;
+      tableHtml += `<td class="text-left font-weight-bold">${this.formatCurrency(totalSale)}</td>`;
       tableHtml += `</tr></tfoot>`;
 
       tableHtml += `</table>`;
@@ -457,14 +509,18 @@ export default {
       const head = [[
         this.$t('ID'), this.$t('Ref'), this.$t('date'),
         this.$t('warehouse'), this.$t('Qty'), this.$t('NetQty'),
+        this.$t('Purchase_Cost'), this.$t('Sale_Price'),
       ]];
       const items = (await this.fetchAllRowsForExport()).rows || [];
       const body = items.map(r => [
         String(r.adj_id ?? ''), String(r.ref ?? ''), String(r.date ?? ''),
         String(r.warehouse ?? ''), this.formatQty(r.qty), this.formatQty(r.net_qty),
+        this.formatCurrency(r.purchase_cost), this.formatCurrency(r.sale_price),
       ]);
       const tQty = items.reduce((a,b)=>a+Number(b.qty||0),0);
       const tNet = items.reduce((a,b)=>a+Number(b.net_qty||0),0);
+      const tCost = items.reduce((a,b)=>a+Number(b.purchase_cost||0),0);
+      const tSale = items.reduce((a,b)=>a+Number(b.sale_price||0),0);
 
       autoTable(pdf, {
         startY: 90,
@@ -487,13 +543,15 @@ export default {
           halign: rtl ? 'right' : 'left',
         },
         columnStyles: rtl
-          ? { 0:{halign:'right'},1:{halign:'right'},2:{halign:'right'},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'} }
-          : { 4:{halign:'right'}, 5:{halign:'right'} },
+          ? { 0:{halign:'right'},1:{halign:'right'},2:{halign:'right'},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'},6:{halign:'right'},7:{halign:'right'} }
+          : { 4:{halign:'right'}, 5:{halign:'right'}, 6:{halign:'right'}, 7:{halign:'right'} },
         foot: [[
           { content: this.$t('Totals'), styles:{ fontStyle:'bold' } },
           '', '', '',
           { content: this.formatQty(tQty), styles:{ halign:'right', fontStyle:'bold' } },
           { content: this.formatQty(tNet), styles:{ halign:'right', fontStyle:'bold' } },
+          { content: this.formatCurrency(tCost), styles:{ halign:'right', fontStyle:'bold' } },
+          { content: this.formatCurrency(tSale), styles:{ halign:'right', fontStyle:'bold' } },
         ]],
         didDrawPage: d => {
           const pw = pdf.internal.pageSize.getWidth();
@@ -551,3 +609,56 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.rounded-xl{border-radius:1rem;}
+.shadow-soft{box-shadow:0 12px 24px rgba(0,0,0,.06), 0 2px 6px rgba(0,0,0,.05);}
+.toolbar-card{background:#fff;}
+.btn-pill{border-radius:999px;}
+.w-250{width:250px;}
+
+.stat-card{padding:14px 16px;min-height:100px;display:flex;align-items:center;background:#fff;}
+.stat-inner{display:flex;align-items:center;}
+.stat-icon{width:48px;height:48px;border-radius:12px;background:#f8f9fa;display:flex;align-items:center;justify-content:center;margin-right:12px;}
+.stat-icon i{font-size:22px;}
+.stat-label{font-size:.85rem;font-weight:600;color:#666;}
+.stat-value{font-size:1.3rem;font-weight:700;color:#333;}
+
+.totals-strip{width:100%;border-collapse:collapse;background:#f8f9fa;border-top:2px solid #dee2e6;margin-top:-1px;}
+.totals-strip td{padding:.6rem .75rem;font-weight:600;color:#1f2937;}
+.totals-strip .totals-label{text-transform:uppercase;letter-spacing:.3px;color:#374151;}
+.totals-strip .totals-num{text-align:right;}
+
+.theme-blue .stat-icon{color:#0b5fff;}
+.theme-green .stat-icon{color:#2e7d32;}
+.theme-red .stat-icon{color:#c62828;}
+.theme-purple .stat-icon{color:#6a1b9a;}
+</style>
+
+<!-- Global (not scoped) styles for the daterangepicker popup -->
+<style>
+/* Make sure the popup floats above cards/modals */
+.daterangepicker { z-index: 2050 !important; }
+
+/* Mobile: stretch & stack */
+@media (max-width: 575.98px) {
+  .daterangepicker {
+    left: 12px !important;
+    right: 12px !important;
+    width: calc(100% - 24px) !important;
+  }
+  .daterangepicker .drp-calendar.left,
+  .daterangepicker .drp-calendar.right {
+    float: none !important;
+    width: 100% !important;
+  }
+  .daterangepicker .drp-calendar.right {
+    display: none; /* hide second calendar on small screens */
+  }
+  .daterangepicker .ranges {
+    float: none !important;
+    width: 100% !important;
+    margin: 8px 0 0 0 !important;
+  }
+}
+</style>

@@ -12,18 +12,18 @@
 
       <!-- No subscription -->
       <div v-if="!subscription" class="billing-card text-center py-5">
-        <i class="i-Credit-Card billing-empty-icon"></i>
+        <lucide-icon name="credit-card" class="billing-empty-icon" />
         <h4 class="mt-3">{{ $t('No_active_subscription') || 'No Active Subscription' }}</h4>
         <p class="text-muted">{{ $t('Choose_plan_to_start') || 'Choose a plan to start using the application.' }}</p>
         <router-link to="/app/billing/change-plan" class="btn btn-primary mt-2">
-          <i class="i-Arrow-Right mr-1"></i> {{ $t('Choose_a_Plan') || 'Choose a Plan' }}
+          <lucide-icon name="arrow-right" class="mr-1" /> {{ $t('Choose_a_Plan') || 'Choose a Plan' }}
         </router-link>
       </div>
 
       <!-- Expired / Plan Ended — prompt to resubscribe -->
       <div v-else-if="subscription && subscription.status === 'expired'" class="billing-card text-center py-5">
         <div class="expired-icon-wrapper mb-3">
-          <i class="i-Close"></i>
+          <lucide-icon name="x" />
         </div>
         <h4 class="mt-2">{{ $t('Plan_Has_Ended') || 'Your Plan Has Ended' }}</h4>
         <p class="text-muted billing-plan-ended-desc">
@@ -37,7 +37,7 @@
           <strong>{{ formatDate(subscription.ends_at) }}</strong>
         </div>
         <router-link to="/app/billing/change-plan" class="btn btn-primary btn-lg mt-2">
-          <i class="i-Arrow-Right mr-1"></i> {{ $t('Resubscribe_Now') || 'Resubscribe Now' }}
+          <lucide-icon name="arrow-right" class="mr-1" /> {{ $t('Resubscribe_Now') || 'Resubscribe Now' }}
         </router-link>
       </div>
 
@@ -48,14 +48,14 @@
           <div class="d-flex align-items-start justify-content-between flex-wrap gap-3">
             <div class="d-flex align-items-start gap-3">
               <div class="pending-upgrade-icon">
-                <i class="i-Clock"></i>
+                <lucide-icon name="clock" />
               </div>
               <div>
                 <h5 class="mb-1">{{ $t('Pending_Upgrade') || 'Pending Upgrade Request' }}</h5>
                 <p class="mb-0 text-muted">
                   {{ $t('Pending_upgrade_message') || 'You have a pending upgrade to' }}
                   <strong>{{ pendingUpgrade.plan_name }}</strong>
-                  ({{ pendingUpgrade.billing_cycle === 'yearly' ? ($t('Yearly') || 'Yearly') : ($t('Monthly') || 'Monthly') }} — ${{ pendingUpgrade.amount.toFixed(2) }} {{ pendingUpgrade.currency }}).
+                  ({{ pendingUpgrade.billing_cycle === 'yearly' ? ($t('Yearly') || 'Yearly') : ($t('Monthly') || 'Monthly') }} — {{ currencySymbol }}{{ pendingUpgrade.amount.toFixed(2) }} {{ pendingUpgrade.currency }}).
                   {{ $t('Pending_upgrade_wait') || 'Please wait for admin approval before submitting another request.' }}
                 </p>
               </div>
@@ -63,7 +63,7 @@
             <button @click="showCancelUpgradeModal = true"
               class="btn btn-outline-danger btn-sm flex-shrink-0"
               :disabled="cancelUpgradeLoading">
-              <i class="i-Close mr-1"></i> {{ $t('Cancel_Upgrade') || 'Cancel Upgrade' }}
+              <lucide-icon name="x" class="mr-1" /> {{ $t('Cancel_Upgrade') || 'Cancel Upgrade' }}
             </button>
           </div>
         </div>
@@ -87,7 +87,7 @@
                     </div>
                     <div class="billing-detail-row">
                       <span class="billing-label">{{ $t('Amount') || 'Amount' }}</span>
-                      <span class="billing-value fw-bold">${{ subscription.amount.toFixed(2) }} {{ subscription.currency }}</span>
+                      <span class="billing-value fw-bold">{{ currencySymbol }}{{ subscription.amount.toFixed(2) }} {{ subscription.currency }}</span>
                     </div>
                     <div class="billing-detail-row">
                       <span class="billing-label">{{ $t('start_date') || 'Start Date' }}</span>
@@ -116,35 +116,35 @@
 
                 <!-- Pending notice -->
                 <div v-if="subscription.status === 'pending'" class="pending-notice mt-3">
-                  <i class="i-Information mr-1"></i>
+                  <lucide-icon name="info" class="mr-1" />
                   {{ $t('Subscription_pending_notice') || 'Your subscription is currently pending approval.' }}
                 </div>
 
                 <!-- Cancelled notice -->
                 <div v-if="subscription.is_cancelled" class="cancelled-notice mt-3">
-                  <i class="i-Warning mr-1"></i>
+                  <lucide-icon name="alert-triangle" class="mr-1" />
                   {{ $t('Subscription_cancelled_notice') || 'Your subscription is cancelled and will expire on' }}
                   {{ formatDate(subscription.ends_at) }}.
                 </div>
 
                 <div class="mt-3 d-flex gap-2 flex-wrap">
                   <router-link v-if="subscription.status !== 'pending' && !pendingUpgrade" to="/app/billing/change-plan" class="btn btn-primary btn-sm">
-                    <i class="i-Arrow-Up mr-1"></i> {{ $t('Change_Plan') || 'Change Plan' }}
+                    <lucide-icon name="arrow-up" class="mr-1" /> {{ $t('Change_Plan') || 'Change Plan' }}
                   </router-link>
                   <span v-else-if="pendingUpgrade" class="btn btn-outline-secondary btn-sm disabled" style="pointer-events: none; opacity: 0.6;">
-                    <i class="i-Clock mr-1"></i> {{ $t('Upgrade_Pending') || 'Upgrade Pending' }}
+                    <lucide-icon name="clock" class="mr-1" /> {{ $t('Upgrade_Pending') || 'Upgrade Pending' }}
                   </span>
                   <router-link to="/app/billing/history" class="btn btn-outline-secondary btn-sm">
-                    <i class="i-Clock mr-1"></i> {{ $t('Billing_History') || 'Billing History' }}
+                    <lucide-icon name="clock" class="mr-1" /> {{ $t('Billing_History') || 'Billing History' }}
                   </router-link>
                   <router-link to="/app/billing/invoices" class="btn btn-outline-secondary btn-sm">
-                    <i class="i-File mr-1"></i> {{ $t('Invoices') || 'Invoices' }}
+                    <lucide-icon name="file" class="mr-1" /> {{ $t('Invoices') || 'Invoices' }}
                   </router-link>
 
                   <!-- Cancel button (shown when active) -->
                   <button v-if="subscription.status === 'active'" @click="showCancelModal = true"
                     class="btn btn-outline-danger btn-sm">
-                    <i class="i-Close mr-1"></i> {{ $t('Cancel_Subscription') || 'Cancel Subscription' }}
+                    <lucide-icon name="x" class="mr-1" /> {{ $t('Cancel_Subscription') || 'Cancel Subscription' }}
                   </button>
 
                   <!-- Resume button (shown when cancelled but still within period) -->
@@ -152,7 +152,7 @@
                     :disabled="resumeLoading"
                     class="btn btn-success btn-sm">
                     <span v-if="resumeLoading" class="spinner-border spinner-border-sm mr-1"></span>
-                    <i v-else class="i-Reload mr-1"></i>
+                    <lucide-icon v-else name="rotate-cw" class="mr-1" />
                     {{ $t('Resume_Subscription') || 'Resume Subscription' }}
                   </button>
                 </div>
@@ -209,7 +209,7 @@
                 </div>
                 <div v-else-if="planUsage && planUsage.has_plan">
                   <div v-for="(feat, key) in planUsage.features" :key="key" class="feature-item" :class="feat.enabled ? 'feature-enabled' : 'feature-disabled'">
-                    <i :class="feat.enabled ? 'i-Yes' : 'i-Close'" class="feature-status-icon"></i>
+                    <lucide-icon :name="feat.enabled ? 'check' : 'x'" class="feature-status-icon" />
                     <span class="feature-label">{{ feat.label }}</span>
                   </div>
                 </div>
@@ -226,7 +226,7 @@
       <div v-if="showCancelModal" class="modal-overlay" @click.self="showCancelModal = false">
         <div class="confirm-modal">
           <div class="confirm-modal-icon">
-            <i class="i-Warning"></i>
+            <lucide-icon name="alert-triangle" />
           </div>
           <h4>{{ $t('Cancel_Subscription') || 'Cancel Subscription' }}</h4>
           <p class="text-muted">
@@ -252,7 +252,7 @@
       <div v-if="showCancelUpgradeModal" class="modal-overlay" @click.self="showCancelUpgradeModal = false">
         <div class="confirm-modal">
           <div class="confirm-modal-icon">
-            <i class="i-Warning"></i>
+            <lucide-icon name="alert-triangle" />
           </div>
           <h4>{{ $t('Cancel_Pending_Upgrade') || 'Cancel Pending Upgrade' }}</h4>
           <p class="text-muted">
@@ -288,6 +288,7 @@ export default {
       plan: null,
       hasActive: false,
       pendingUpgrade: null,
+      currencySymbol: "$",
       showCancelModal: false,
       cancelLoading: false,
       showCancelUpgradeModal: false,
@@ -316,6 +317,7 @@ export default {
         this.plan = data.plan;
         this.hasActive = data.has_active;
         this.pendingUpgrade = data.pending_upgrade || null;
+        this.currencySymbol = data.currency_symbol || "$";
       } catch (e) {
         this.makeToast("danger", e.response?.data?.message || "Failed to load plan data.", "Error");
       }

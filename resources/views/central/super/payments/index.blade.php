@@ -98,9 +98,12 @@
                         @endif
                     </td>
                     <td class="fw-700 fs-sm3">
-                        {{ $payment->currency }} ${{ number_format($payment->amount, 2) }}
+                        {{ $payment->currency }} {{ $currencySymbol }}{{ number_format($payment->amount, 2) }}
                         @if($payment->tax > 0)
-                            <span class="text-muted fs-2xs">+${{ number_format($payment->tax, 2) }}</span>
+                            <span class="text-muted fs-2xs">+{{ $currencySymbol }}{{ number_format($payment->tax, 2) }}</span>
+                        @endif
+                        @if($payment->gateway_amount && $payment->gateway_currency && strtoupper($payment->gateway_currency) !== strtoupper($payment->currency ?? ''))
+                            <span class="text-muted fs-2xs d-block">{{ strtoupper($payment->gateway_currency) }} {{ number_format($payment->gateway_amount, 2) }}</span>
                         @endif
                     </td>
                     <td><span class="text-muted fs-sm2">{{ ucfirst($payment->billing_cycle) }}</span></td>

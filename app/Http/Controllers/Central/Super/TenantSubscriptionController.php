@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Central\Super;
 use App\Http\Controllers\Controller;
 use App\Models\Central\Plan;
 use App\Models\Central\TenantBillingPayment;
+use App\Models\Central\SubscriptionReminder;
 use App\Models\Central\TenantSubscription;
 use App\Tenant;
 use Illuminate\Http\RedirectResponse;
@@ -56,6 +57,43 @@ class TenantSubscriptionController extends Controller
         }
 
         return view('central.super.subscriptions.index', compact('subscriptions', 'pendingUpgradeSubIds'));
+    }
+
+    /**
+     * Audit log of automatic subscription / trial reminders.
+     */
+    public function reminders(Request $request): View
+    {
+        $query = SubscriptionReminder::with(['tenant', 'subscription.plan'])
+            ->orderByDesc('sent_at')
+            ->orderByDesc('id');
+
+        if ($type = $request->input('type')) {
+            $query->where('type', $type);
+        }
+
+        if ($channel = $request->input('channel')) {
+            $query->where('channel', $channel);
+        }
+
+        if ($status = $request->input('status')) {
+            $query->where('status', $status);
+        }
+
+        if ($search = $request->input('search')) {
+            $query->where(function ($q) use ($search) {
+                $q->where('tenant_id', 'like', "%{$search}%")
+                  ->orWhere('target', 'like', "%{$search}%")
+                  ->orWhereHas('tenant', function ($q) use ($search) {
+                      $q->where('data->company_name', 'like', "%{$search}%")
+                        ->orWhere('data->admin_email', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        $reminders = $query->paginate(30)->withQueryString();
+
+        return view('central.super.subscriptions.reminders', compact('reminders'));
     }
 
     public function show(TenantSubscription $subscription): View

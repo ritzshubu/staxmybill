@@ -8,7 +8,8 @@ class SaleReturnDetails extends Model
 {
     protected $fillable = [
         'id', 'product_id', 'sale_return_id', 'sale_unit_id', 'total', 'quantity', 'product_variant_id',
-        'price', 'TaxNet', 'discount', 'discount_method', 'tax_method',
+        'price', 'TaxNet', 'discount', 'discount_method', 'tax_method', 'imei_number',
+        'product_pack_id', 'pack_multiplier', 'pack_name',
     ];
 
     protected $casts = [
@@ -21,7 +22,14 @@ class SaleReturnDetails extends Model
         'price' => 'double',
         'TaxNet' => 'double',
         'discount' => 'double',
+        'product_pack_id' => 'integer',
+        'pack_multiplier' => 'double',
     ];
+
+    public function pack()
+    {
+        return $this->belongsTo(ProductPack::class, 'product_pack_id');
+    }
 
     public function SaleReturn()
     {

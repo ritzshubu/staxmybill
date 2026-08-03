@@ -254,6 +254,10 @@ class PaystackGateway implements PaymentGatewayInterface
             $result['tenant_id']          = $meta['tenant_id'] ?? null;
             $result['registration_id']    = $meta['registration_id'] ?? null;
             $result['status']             = 'paid';
+            // Paystack reports amounts in kobo — normalize to major units so
+            // the webhook handler can compare against the expected charge.
+            $result['amount']             = isset($data['amount']) ? ((int) $data['amount']) / 100 : null;
+            $result['currency']           = $data['currency'] ?? null;
         }
 
         // ── Failed charge ────────────────────────────────────────────────

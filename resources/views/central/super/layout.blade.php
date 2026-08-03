@@ -90,7 +90,7 @@
                 </div>
                 @endif
 
-                @if($centralUser->hasAnyPermission(['tenants', 'plans', 'subscriptions', 'admins']))
+                @if($centralUser->hasAnyPermission(['tenants', 'plans', 'subscriptions', 'reminders', 'admins']))
                 <div class="sidebar-section-label">{{ __('super.sidebar.management') }}</div>
                 @if($centralUser->hasPermission('tenants'))
                 <div class="nav-item">
@@ -110,9 +110,17 @@
                 @endif
                 @if($centralUser->hasPermission('subscriptions'))
                 <div class="nav-item">
-                    <a class="nav-link {{ request()->routeIs('super.subscriptions.*') ? 'active' : '' }}" href="{{ route('super.subscriptions.index') }}" data-title="{{ __('super.sidebar.subscriptions') }}">
+                    <a class="nav-link {{ (request()->routeIs('super.subscriptions.*') && ! request()->routeIs('super.subscriptions.reminders')) ? 'active' : '' }}" href="{{ route('super.subscriptions.index') }}" data-title="{{ __('super.sidebar.subscriptions') }}">
                         <i class="bi bi-credit-card-2-front"></i>
                         <span>{{ __('super.sidebar.subscriptions') }}</span>
+                    </a>
+                </div>
+                @endif
+                @if($centralUser->hasPermission('reminders'))
+                <div class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('super.subscriptions.reminders') ? 'active' : '' }}" href="{{ route('super.subscriptions.reminders') }}" data-title="{{ __('super.sidebar.reminders') }}">
+                        <i class="bi bi-alarm"></i>
+                        <span>{{ __('super.sidebar.reminders') }}</span>
                     </a>
                 </div>
                 @endif
@@ -150,6 +158,20 @@
                     <a class="nav-link {{ request()->routeIs('super.payments.invoices') ? 'active' : '' }}" href="{{ route('super.payments.invoices') }}" data-title="{{ __('super.sidebar.invoices') }}">
                         <i class="bi bi-file-earmark-text"></i>
                         <span>{{ __('super.sidebar.invoices') }}</span>
+                    </a>
+                </div>
+                @endif
+
+                @if($centralUser->hasPermission('support'))
+                @php $supportUnread = \App\Models\Central\SupportTicket::where('admin_unread', true)->count(); @endphp
+                <div class="sidebar-section-label">{{ __('super.sidebar.support') }}</div>
+                <div class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('super.support.*') ? 'active' : '' }}" href="{{ route('super.support.index') }}" data-title="{{ __('super.sidebar.support_tickets') }}">
+                        <i class="bi bi-life-preserver"></i>
+                        <span>{{ __('super.sidebar.support_tickets') }}</span>
+                        @if($supportUnread > 0)
+                            <span class="badge badge-no ms-auto">{{ $supportUnread }}</span>
+                        @endif
                     </a>
                 </div>
                 @endif
@@ -245,6 +267,12 @@
                     </a>
                 </div>
                 <div class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('super.cms.terms-conditions*') ? 'active' : '' }}" href="{{ route('super.cms.terms-conditions') }}" data-title="{{ __('super.sidebar.terms') }}">
+                        <i class="bi bi-file-earmark-text"></i>
+                        <span>{{ __('super.sidebar.terms') }}</span>
+                    </a>
+                </div>
+                <div class="nav-item">
                     <a class="nav-link {{ request()->routeIs('super.cms.translations*') ? 'active' : '' }}" href="{{ route('super.cms.translations') }}" data-title="{{ __('super.sidebar.translations') }}">
                         <i class="bi bi-translate"></i>
                         <span>{{ __('super.sidebar.translations') }}</span>
@@ -262,6 +290,7 @@
                 </div>
                 @endif
 
+                @if($centralUser->hasPermission('how_it_works'))
                 <div class="sidebar-section-label">{{ __('super.sidebar.help') }}</div>
                 <div class="nav-item">
                     <a class="nav-link {{ request()->routeIs('super.how-it-works') ? 'active' : '' }}" href="{{ route('super.how-it-works') }}" data-title="{{ __('super.sidebar.how_it_works') }}">
@@ -269,28 +298,19 @@
                         <span>{{ __('super.sidebar.how_it_works') }}</span>
                     </a>
                 </div>
+                @endif
 
                 @if($centralUser->hasPermission('logs_health'))
-                @php
-                    try {
-                        $__logsUnresolvedCount = \App\Models\Central\SystemLog::where('status', 'unresolved')->count();
-                    } catch (\Throwable $e) {
-                        $__logsUnresolvedCount = 0;
-                    }
-                @endphp
                 <div class="sidebar-section-label">{{ __('super.sidebar.monitoring') }}</div>
                 <div class="nav-item">
                     <a class="nav-link {{ request()->routeIs('super.logs-health.*') ? 'active' : '' }}" href="{{ route('super.logs-health.index') }}" data-title="{{ __('super.sidebar.logs_health') }}">
                         <i class="bi bi-activity"></i>
                         <span>{{ __('super.sidebar.logs_health') }}</span>
-                        @if($__logsUnresolvedCount > 0)
-                            <span class="badge bg-danger ms-auto">{{ $__logsUnresolvedCount > 99 ? '99+' : $__logsUnresolvedCount }}</span>
-                        @endif
                     </a>
                 </div>
                 @endif
 
-                @if($centralUser->hasAnyPermission(['settings', 'email_templates']))
+                @if($centralUser->hasAnyPermission(['settings', 'email_templates', 'sms_templates', 'whatsapp']))
                 <div class="sidebar-section-label">{{ __('super.sidebar.settings') }}</div>
                 @if($centralUser->hasPermission('settings'))
                 <div class="nav-item">
@@ -308,6 +328,14 @@
                     </a>
                 </div>
                 @endif
+                @if($centralUser->hasPermission('sms_templates'))
+                <div class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('super.sms-templates*') ? 'active' : '' }}" href="{{ route('super.sms-templates.index') }}" data-title="{{ __('super.sidebar.sms_templates') }}">
+                        <i class="bi bi-chat-left-text"></i>
+                        <span>{{ __('super.sidebar.sms_templates') }}</span>
+                    </a>
+                </div>
+                @endif
                 @if($centralUser->hasPermission('settings'))
                 <div class="nav-item">
                     <a class="nav-link {{ request()->routeIs('super.settings.mail*') ? 'active' : '' }}" href="{{ route('super.settings.mail') }}" data-title="{{ __('super.sidebar.mail_settings') }}">
@@ -316,9 +344,23 @@
                     </a>
                 </div>
                 <div class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('super.settings.sms*') ? 'active' : '' }}" href="{{ route('super.settings.sms') }}" data-title="{{ __('super.sidebar.sms_settings') }}">
+                        <i class="bi bi-chat-left-dots"></i>
+                        <span>{{ __('super.sidebar.sms_settings') }}</span>
+                    </a>
+                </div>
+                <div class="nav-item">
                     <a class="nav-link {{ request()->routeIs('super.settings.payment-gateways*') ? 'active' : '' }}" href="{{ route('super.settings.payment-gateways') }}" data-title="{{ __('super.sidebar.payment_gateways') }}">
                         <i class="bi bi-gear"></i>
                         <span>{{ __('super.sidebar.payment_gateways') }}</span>
+                    </a>
+                </div>
+                @endif
+                @if($centralUser->hasPermission('whatsapp'))
+                <div class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('super.settings.whatsapp*') ? 'active' : '' }}" href="{{ route('super.settings.whatsapp') }}" data-title="{{ __('super.sidebar.whatsapp_settings') }}">
+                        <i class="bi bi-whatsapp"></i>
+                        <span>{{ __('super.sidebar.whatsapp_settings') }}</span>
                     </a>
                 </div>
                 @endif
@@ -354,6 +396,7 @@
                             'tr' => '<svg viewBox="0 0 12 8"><rect width="12" height="8" fill="#E30A17"/><circle cx="4.4" cy="4" r="2" fill="#fff"/><circle cx="4.9" cy="4" r="1.6" fill="#E30A17"/><polygon points="5.8,4 6.6,3.2 5.9,3.8 6.8,3.8 6,3.2" fill="#fff" transform="rotate(18 6.2 4)"/></svg>',
                             'de' => '<svg viewBox="0 0 5 3"><rect width="5" height="3" fill="#FFCE00"/><rect width="5" height="2" fill="#DD0000"/><rect width="5" height="1" fill="#000"/></svg>',
                             'pt' => '<svg viewBox="0 0 6 4"><rect width="6" height="4" fill="#FF0000"/><rect width="2.4" height="4" fill="#006600"/><circle cx="2.4" cy="2" r="0.8" fill="#FFCC00"/></svg>',
+                            'ur' => '<svg viewBox="0 0 12 8"><rect width="12" height="8" fill="#01411c"/><rect width="3" height="8" fill="#fff"/><circle cx="7.6" cy="4.2" r="2.3" fill="#fff"/><circle cx="8.15" cy="3.65" r="1.95" fill="#01411c"/><polygon points="9.2,1.9 9.35,2.3 9.77,2.31 9.44,2.58 9.55,2.99 9.2,2.75 8.85,2.99 8.96,2.58 8.63,2.31 9.05,2.3" fill="#fff"/></svg>',
                         ];
                         $langLabels = [
                             'en' => 'English',
@@ -365,7 +408,9 @@
                             'tr' => 'Türkçe',
                             'de' => 'Deutsch',
                             'pt' => 'Português',
+                            'ur' => 'اردو',
                         ];
+                        $switcherLanguages = \App\Models\Central\CentralLanguage::active();
                     @endphp
                     <div class="dropdown">
                         <button type="button" class="lang-switcher-btn" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Language">
@@ -375,12 +420,13 @@
                         </button>
                         <div class="dropdown-menu dropdown-menu-end lang-dropdown">
                             <div class="lang-dropdown-title">{{ __('landing.language') }}</div>
-                            @foreach($langLabels as $code => $label)
+                            @foreach($switcherLanguages as $lang)
+                            @php $code = $lang->locale; @endphp
                             <form method="POST" action="{{ route('super.locale', $code) }}" class="mb-0">
                                 @csrf
                                 <button type="submit" class="lang-option {{ $currentLocale === $code ? 'active' : '' }}">
-                                    <span class="lang-option-flag">{!! $flagSvgs[$code] !!}</span>
-                                    <span class="lang-option-label">{{ $label }}</span>
+                                    <span class="lang-option-flag">{!! $flagSvgs[$code] ?? '' !!}</span>
+                                    <span class="lang-option-label">{{ $langLabels[$code] ?? $lang->name }}</span>
                                 </button>
                             </form>
                             @endforeach

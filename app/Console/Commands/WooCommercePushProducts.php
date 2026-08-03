@@ -139,10 +139,10 @@ class WooCommercePushProducts extends Command
         // Optional image sync
         $imageName = (string) ($product->image ?? '');
         if ($imageName !== '') {
-            $publicPath = upload_public_path('products/'.$imageName);
+            $publicPath = upload_public_path('products').'/'.$imageName;
             if (is_file($publicPath)) {
                 $payload['images'] = [
-                    ['src' => asset(upload_path('products').'/'.$imageName)],
+                    ['src' => global_asset(upload_path('products').'/'.$imageName)],
                 ];
             }
         }

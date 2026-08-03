@@ -60,11 +60,11 @@ class BackupController extends Controller
             // If no specific error, provide helpful message
             if (empty($errorMsg) || strlen($errorMsg) < 10) {
                 $errorMsg = 'Database backup command failed. Common issues:'."\n";
-                $errorMsg .= '1. Database credentials are incorrect'."\n";
-                $errorMsg .= '2. Database server is unavailable'."\n";
-                $errorMsg .= '3. Database user does not have read permissions for all tables'."\n";
-                $errorMsg .= '4. Backup directory is not writable'."\n";
-                $errorMsg .= '5. The backup process timed out on a large database';
+                $errorMsg .= '1. DUMP_PATH in .env is incorrect or mysqldump not found'."\n";
+                $errorMsg .= '2. Database credentials (DB_USERNAME, DB_PASSWORD, DB_HOST) are incorrect'."\n";
+                $errorMsg .= '3. MySQL server is not running'."\n";
+                $errorMsg .= '4. Database user does not have backup permissions'."\n";
+                $errorMsg .= '5. Database name (DB_DATABASE) is incorrect';
             }
             
             return response()->json([

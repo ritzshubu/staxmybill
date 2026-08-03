@@ -36,11 +36,11 @@
         </div>
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button variant="outline-info ripple m-1" size="sm" v-b-toggle.sidebar-right>
-            <i class="i-Filter-2"></i>
+            <lucide-icon name="filter" />
             {{ $t("Filter") }}
           </b-button>
           <b-button @click="Transfer_PDF()" size="sm" variant="outline-success ripple m-1">
-            <i class="i-File-Copy"></i> PDF
+            <lucide-icon name="copy" /> PDF
           </b-button>
            <vue-excel-xlsx
               class="btn btn-sm btn-outline-danger ripple m-1"
@@ -50,7 +50,7 @@
               :file-type="'xlsx'"
               :sheet-name="'transfers'"
               >
-              <i class="i-File-Excel"></i> EXCEL
+              <lucide-icon name="file-spreadsheet" /> EXCEL
           </vue-excel-xlsx>
           <router-link
             class="btn-sm btn btn-primary ripple btn-icon m-1"
@@ -58,7 +58,7 @@
             to="/app/transfers/store"
           >
             <span class="ul-btn__icon">
-              <i class="i-Add"></i>
+              <lucide-icon name="plus" />
             </span>
             <span class="ul-btn__text ml-1">{{$t('Add')}}</span>
           </router-link>
@@ -89,7 +89,7 @@
                   title="PDF"
                   @click="download_transfer_pdf(props.row, props.row.id)"
                 >
-                  <i class="nav-icon i-File-TXT font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="file-text" />
                   {{$t('DownloadPdf')}}
                 </b-dropdown-item>
 
@@ -97,7 +97,7 @@
                   title="View"
                   :to="{ name: 'detail_transfer', params: { id: props.row.id } }"
                 >
-                  <i class="nav-icon i-Eye font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="eye" />
                   {{$t('View')}}
                 </b-dropdown-item>
 
@@ -106,7 +106,7 @@
                   title="Edit"
                   :to="{ name:'edit_transfer', params: { id: props.row.id } }"
                 >
-                  <i class="nav-icon i-Edit font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="pencil" />
                   {{$t('Edit')}}
                 </b-dropdown-item>
 
@@ -115,7 +115,7 @@
                   title="Approve"
                   @click="Approve_Transfer(props.row.id)"
                 >
-                  <i class="nav-icon i-Check font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="check" />
                   {{$t('Approve')}}
                 </b-dropdown-item>
 
@@ -124,7 +124,7 @@
                   title="Delete"
                   @click="Remove_Transfer(props.row.id)"
                 >
-                  <i class="nav-icon i-Close-Window font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="x" />
                   {{$t('Delete')}}
                 </b-dropdown-item>
               </b-dropdown>
@@ -218,13 +218,13 @@
               size="sm"
               block
             >
-              <i class="i-Filter-2"></i>
+              <lucide-icon name="filter" />
               {{ $t("Filter") }}
             </b-button>
           </b-col>
           <b-col md="6" sm="12">
             <b-button @click="Reset_Filter()" variant="danger ripple m-1" size="sm" block>
-              <i class="i-Power-2"></i>
+              <lucide-icon name="power" />
               {{ $t("Reset") }}
             </b-button>
           </b-col>
@@ -237,6 +237,7 @@
 
 <script>
 import { mapActions, mapGetters } from "vuex";
+import { getPriceDecimals } from "../../../../utils/priceFormat";
 import NProgress from "nprogress";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -284,6 +285,10 @@ export default {
   },
   computed: {
     ...mapGetters(["currentUserPermissions", "currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     columns() {
       return [
         {
@@ -339,8 +344,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];
@@ -561,7 +566,7 @@ export default {
         '',
         '',
         '',
-        totalGrandTotal.toFixed(2)
+        totalGrandTotal.toFixed(self.priceDecimals)
       ]];
 
       const marginX = 40;

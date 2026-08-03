@@ -12,7 +12,8 @@
     # Redirect Trailing Slashes If Not A Folder...
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_URI} (.+)/$
-    RewriteRule ^ %1 [L,R=301]
+    # RewriteRule ^ %1 [L,R=301]
+    RewriteRule ^ ^$1 [N]
 
     # Send Requests To Front Controller...
     RewriteCond %{REQUEST_FILENAME} !-d
@@ -48,6 +49,7 @@
     AddType image/x-icon .ico
     AddType image/jpeg .jpg .jpeg .jpe
     AddType application/json .json
+    AddType application/manifest+json .webmanifest
     AddType application/vnd.ms-access .mdb
     AddType audio/midi .mid .midi
     AddType video/quicktime .mov .qt

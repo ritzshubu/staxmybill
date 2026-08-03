@@ -34,11 +34,11 @@
         </div>
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button variant="outline-info m-1" size="sm" v-b-toggle.sidebar-right>
-            <i class="i-Filter-2"></i>
+            <lucide-icon name="filter" />
             {{ $t("Filter") }}
           </b-button>
           <b-button @click="Providers_PDF()" size="sm" variant="outline-success m-1">
-            <i class="i-File-Copy"></i> PDF
+            <lucide-icon name="copy" /> PDF
           </b-button>
           <vue-excel-xlsx
               class="btn btn-sm btn-outline-danger ripple m-1"
@@ -48,7 +48,7 @@
               :file-type="'xlsx'"
               :sheet-name="'providers'"
               >
-              <i class="i-File-Excel"></i> EXCEL
+              <lucide-icon name="file-spreadsheet" /> EXCEL
           </vue-excel-xlsx>
          
           <router-link
@@ -56,7 +56,7 @@
             :to="{ name: 'Import_Suppliers' }"
             class="btn btn-info btn-sm m-1"
           >
-            <i class="i-Download"></i>
+            <lucide-icon name="download" />
             {{ $t("Import_Suppliers") }}
           </router-link>
 
@@ -66,7 +66,7 @@
             variant="btn btn-primary btn-icon m-1"
             v-if="currentUserPermissions && currentUserPermissions.includes('Suppliers_add')"
           >
-            <i class="i-Add"></i>
+            <lucide-icon name="plus" />
             {{$t('Add')}}
           </b-button>
         </div>
@@ -93,7 +93,7 @@
                   v-if="props.row.due > 0 && currentUserPermissions && currentUserPermissions.includes('pay_supplier_due')"
                   @click="Pay_due(props.row)"
                 >
-                  <i class="nav-icon i-Dollar font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="dollar-sign" />
                   {{$t('pay_all_purchase_due_at_a_time')}}
                 </b-dropdown-item>
 
@@ -101,14 +101,14 @@
                   v-if="props.row.return_Due > 0 && currentUserPermissions && currentUserPermissions.includes('pay_purchase_return_due')"
                   @click="Pay_return_due(props.row)"
                 >
-                  <i class="nav-icon i-Dollar font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="dollar-sign" />
                   {{$t('pay_all_purchase_return_due_at_a_time')}}
                 </b-dropdown-item>
 
                 <b-dropdown-item
                   @click="showDetails(props.row)"
                 >
-                  <i class="nav-icon i-Eye font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="eye" />
                   {{$t('Provider_details')}}
                 </b-dropdown-item>
 
@@ -116,7 +116,7 @@
                  v-if="currentUserPermissions && currentUserPermissions.includes('Suppliers_edit')"
                   @click="Edit_Provider(props.row)"
                 >
-                  <i class="nav-icon i-Edit font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="pencil" />
                   {{$t('Edit_Provider')}}
                 </b-dropdown-item>
 
@@ -125,7 +125,7 @@
                   v-if="currentUserPermissions.includes('Suppliers_delete')"
                   @click="Remove_Provider(props.row.id)"
                 >
-                  <i class="nav-icon i-Close-Window font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="x" />
                   {{$t('Delete_Provider')}}
                 </b-dropdown-item>
                 </b-dropdown>
@@ -175,13 +175,13 @@
               size="sm"
               block
             >
-              <i class="i-Filter-2"></i>
+              <lucide-icon name="filter" />
               {{ $t("Filter") }}
             </b-button>
           </b-col>
           <b-col md="6" sm="12">
             <b-button @click="Reset_Filter()" variant="danger m-1" size="sm" block>
-              <i class="i-Power-2"></i>
+              <lucide-icon name="power" />
               {{ $t("Reset") }}
             </b-button>
           </b-col>
@@ -271,7 +271,7 @@
                 variant="primary"
                 type="submit"
                 :disabled="paymentProcessing"
-              ><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+              ><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
               <div v-once class="typo__p" v-if="paymentProcessing">
                 <div class="spinner sm spinner-primary mt-3"></div>
               </div>
@@ -363,7 +363,7 @@
                 variant="primary"
                 type="submit"
                 :disabled="payment_return_Processing"
-              ><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+              ><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
               <div v-once class="typo__p" v-if="payment_return_Processing">
                 <div class="spinner sm spinner-primary mt-3"></div>
               </div>
@@ -377,7 +377,7 @@
      <!-- Modal Show Customer_Invoice-->
     <b-modal hide-footer size="sm" scrollable id="Show_invoice" :title="$t('Provider_Credit_Note')">
         <div id="invoice-POS">
-          <div class="invoice-content">
+          <div style="max-width:400px;margin:0px auto">
           <div class="info" >
             <h2 class="text-center">{{company_info.CompanyName}}</h2>
 
@@ -389,22 +389,27 @@
               </p>
           </div>
 
-            <table class="change mt-3 invoice-table">
+            <table
+                class="change mt-3"
+                style=" font-size: 10px;"
+              >
                 <thead>
-                  <tr class="invoice-header-row">
-                    <th class="text-left" colspan="2">{{$t('Amount')}}:</th>
-                    <th class="text-right" colspan="2">{{$t('Due')}}:</th>
+                  <tr style="background: #eee; ">
+                    <!-- <th style="text-align: left;" colspan="1">{{$t('PayeBy')}}:</th> -->
+                    <th style="text-align: left;" colspan="2">{{$t('Amount')}}:</th>
+                    <th style="text-align: right;" colspan="2">{{$t('Due')}}:</th>
                   </tr>
                 </thead>
 
                 <tbody>
                   <tr>
+                    <!-- <td style="text-align: left;" colspan="1">{{payment.Reglement}}</td> -->
                     <td
-                      class="text-left"
+                      style="text-align: left;"
                       colspan="2"
                     >{{formatNumber(payment.amount ,2)}}</td>
                     <td
-                      class="text-right"
+                      style="text-align: right;"
                       colspan="2"
                     >{{formatNumber(payment.due - payment.amount ,2)}}</td>
                   </tr>
@@ -414,7 +419,7 @@
           </div>
         </div>
       <button @click="print_it()" class="btn btn-outline-primary">
-        <i class="i-Billing"></i>
+        <lucide-icon name="receipt" />
         {{$t('print')}}
       </button>
     </b-modal>
@@ -422,7 +427,7 @@
      <!-- Modal Show_invoice_return-->
     <b-modal hide-footer size="sm" scrollable id="Show_invoice_return" :title="$t('Purchase_return_due')">
          <div id="invoice-POS-return">
-          <div class="invoice-content">
+          <div style="max-width:400px;margin:0px auto">
           <div class="info" >
             <h2 class="text-center">{{company_info.CompanyName}}</h2>
 
@@ -434,22 +439,27 @@
               </p>
           </div>
 
-            <table class="change mt-3 invoice-table">
+            <table
+                class="change mt-3"
+                style=" font-size: 10px;"
+              >
                 <thead>
-                  <tr class="invoice-header-row">
-                    <th class="text-left" colspan="2">{{$t('Amount')}}:</th>
-                    <th class="text-right" colspan="2">{{$t('Due')}}:</th>
+                  <tr style="background: #eee; ">
+                    <!-- <th style="text-align: left;" colspan="1">{{$t('PayeBy')}}:</th> -->
+                    <th style="text-align: left;" colspan="2">{{$t('Amount')}}:</th>
+                    <th style="text-align: right;" colspan="2">{{$t('Due')}}:</th>
                   </tr>
                 </thead>
 
                 <tbody>
                   <tr>
+                    <!-- <td style="text-align: left;" colspan="1">{{payment_return.Reglement}}</td> -->
                     <td
-                      class="text-left"
+                      style="text-align: left;"
                       colspan="2"
                     >{{formatNumber(payment_return.amount ,2)}}</td>
                     <td
-                      class="text-right"
+                      style="text-align: right;"
                       colspan="2"
                     >{{formatNumber(payment_return.return_Due - payment_return.amount ,2)}}</td>
                   </tr>
@@ -459,7 +469,7 @@
           </div>
         </div>
       <button @click="print_return_due()" class="btn btn-outline-primary">
-        <i class="i-Billing"></i>
+        <lucide-icon name="receipt" />
         {{$t('print')}}
       </button>
     </b-modal>
@@ -527,7 +537,7 @@
           <!-- Custom Fields Section -->
           <div v-if="providerCustomFields && providerCustomFields.length > 0" class="mt-4">
             <h6 class="text-primary mb-3">
-              <i class="i-Data-Settings mr-2"></i>
+              <lucide-icon class="mr-2" name="database-zap" />
               {{ $t('CustomFields') }}
             </h6>
             <table class="table table-striped table-md">
@@ -776,8 +786,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];

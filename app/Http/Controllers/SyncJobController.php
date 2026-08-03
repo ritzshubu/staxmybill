@@ -13,6 +13,9 @@ class SyncJobController extends BaseController
 {
     private const WOO_PRODUCTS_QUEUE_PREFIX = 'woocommerce-sync-';
 
+    // Fixed queue name (matches WooCommerceSyncController / jobs) so a static worker can subscribe.
+    private const WOO_PRODUCTS_QUEUE = 'woocommerce-sync';
+
     /**
      * Manual "no-cron" mode:
      * When the UI polls sync status and the job is queued, run ONE queued batch inline.
@@ -34,7 +37,7 @@ class SyncJobController extends BaseController
                 return;
             }
 
-            $queue = self::WOO_PRODUCTS_QUEUE_PREFIX.(int) $job->id;
+            $queue = self::WOO_PRODUCTS_QUEUE;
             $hasQueued = DB::table('jobs')->where('queue', $queue)->exists();
             if (!$hasQueued) {
                 return;

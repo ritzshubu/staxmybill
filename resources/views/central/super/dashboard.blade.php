@@ -238,7 +238,7 @@
                                                             {{ __('central.SubdomainSetupDesc') }}
                                                         </p>
                                                         <code class="code-badge-warning">
-                                                            {{ $subdomainName }}.{{ parse_url(config('app.url', 'http://localhost'), PHP_URL_HOST) ?? 'localhost' }}
+                                                            {{ $subdomainName }}.{{ preg_replace('/^www\./i', '', parse_url(config('app.url', 'http://localhost'), PHP_URL_HOST) ?? 'localhost') }}
                                                         </code>
                                                         <div class="mt-2">
                                                             <label class="d-flex align-items-center gap-2 notice-label">

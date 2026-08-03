@@ -10,7 +10,7 @@
            @update="Submit_filter_dateRange"
           :locale-data="locale" > 
 
-          <template v-slot:input="picker">
+          <template v-slot:input="picker" style="min-width: 350px;">
               {{ picker.startDate.toJSON().slice(0, 10)}} - {{ picker.endDate.toJSON().slice(0, 10)}}
           </template>        
         </date-range-picker>
@@ -43,10 +43,10 @@
       >
       <div slot="table-actions" class="mt-2 mb-3">
         <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-          <i class="i-Printer"></i> {{ $t("print") }}
+          <lucide-icon name="printer" /> {{ $t("print") }}
         </b-button>
         <b-button @click="export_PDF()" size="sm" variant="outline-success ripple m-1">
-          <i class="i-File-Copy"></i> PDF
+          <lucide-icon name="copy" /> PDF
         </b-button>
          <vue-excel-xlsx
               class="btn btn-sm btn-outline-danger ripple m-1"
@@ -56,7 +56,7 @@
               :file-type="'xlsx'"
               :sheet-name="'product_report'"
               >
-              <i class="i-File-Excel"></i> EXCEL
+              <lucide-icon name="file-spreadsheet" /> EXCEL
           </vue-excel-xlsx>
 
            <!-- warehouse -->
@@ -101,7 +101,8 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
@@ -155,6 +156,10 @@ export default {
 
   computed: {
     ...mapGetters(["currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     columns() {
       return [
         {
@@ -190,8 +195,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];
@@ -204,7 +209,7 @@ export default {
     // to the existing toLocaleString behavior to preserve current behavior.
     formatPriceDisplay(number, dec) {
       try {
-        const decimals = Number.isInteger(dec) ? dec : 2;
+        const decimals = this.priceDecimals;
         const n = Number(number || 0);
         const key = this.price_format_key || getPriceFormatSetting({ store: this.$store });
         if (key) {
@@ -264,12 +269,12 @@ export default {
       const products = Array.isArray(this.rows[0]?.children) ? this.rows[0].children : [];
       
       // Build table header with all columns (excluding actions)
-      let tableHTML = '<table class="report-html-export-table">';
+      let tableHTML = '<table style="width: 100%; border-collapse: collapse; font-size: 10px;">';
       tableHTML += '<thead><tr>';
       
       // Filter out the actions column for printing
       this.columns.filter(col => col.field !== 'actions').forEach(col => {
-        tableHTML += `<th class="report-html-export-th">${col.label}</th>`;
+        tableHTML += `<th style="border: 1px solid #ddd; padding: 6px 8px; background-color: #f5f5f5; font-weight: bold; text-align: left;">${col.label}</th>`;
       });
       tableHTML += '</tr></thead><tbody>';
       
@@ -293,7 +298,7 @@ export default {
             cellValue = product[col.field] || '';
           }
           
-          tableHTML += `<td class="report-html-export-td">${cellValue}</td>`;
+          tableHTML += `<td style="border: 1px solid #ddd; padding: 6px 8px; text-align: left;">${cellValue}</td>`;
         });
         tableHTML += '</tr>';
       });
@@ -382,7 +387,7 @@ export default {
         self.$t("Total"),
         '',
         totalsold_qty.toFixed(2),
-        totalsold_amount.toFixed(2)
+        totalsold_amount.toFixed(this.priceDecimals)
       ]];
 
       const marginX = 40;

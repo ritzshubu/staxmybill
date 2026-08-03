@@ -81,6 +81,34 @@
                 </b-form-group>
             </b-col>
 
+            <!-- Opening Balance (Previous Dues) -->
+            <b-col md="6" sm="12">
+                <b-form-group :label="$t('Opening_Balance_Previous_Dues')">
+                  <b-form-input
+                    type="number"
+                    step="0.01"
+                    :label="$t('Opening_Balance')"
+                    v-model="provider.opening_balance"
+                    placeholder="0.00"
+                  ></b-form-input>
+                  <small class="text-muted">{{$t('Enter_the_supplier_previous_outstanding_balance_from_before_system_start')}}</small>
+                </b-form-group>
+            </b-col>
+
+            <!-- Credit Limit -->
+            <b-col md="6" sm="12">
+                <b-form-group :label="$t('Credit_Limit')">
+                  <b-form-input
+                    type="number"
+                    step="0.01"
+                    :label="$t('Credit_Limit')"
+                    v-model="provider.credit_limit"
+                    placeholder="0.00"
+                  ></b-form-input>
+                  <small class="text-muted">{{$t('Maximum_credit_amount_allowed_for_this_supplier_0_means_No_limit')}}</small>
+                </b-form-group>
+            </b-col>
+
             <!-- Provider Adress -->
             <b-col md="12" sm="12">
                 <b-form-group :label="$t('Adress')">
@@ -103,7 +131,7 @@
             </b-col>
 
             <b-col md="12" class="mt-3">
-                <b-button variant="primary" type="submit" :disabled="SubmitProcessing"><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+                <b-button variant="primary" type="submit" :disabled="SubmitProcessing"><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
                 <b-button variant="secondary" class="ml-2" @click="$router.push({ name: 'Suppliers' })">{{$t('Cancel')}}</b-button>
                   <div v-once class="typo__p" v-if="SubmitProcessing">
                     <div class="spinner sm spinner-primary mt-3"></div>
@@ -139,7 +167,9 @@ export default {
         tax_number: "",
         country: "",
         city: "",
-        adresse: ""
+        adresse: "",
+        opening_balance: 0,
+        credit_limit: 0
       },
     };
   },
@@ -171,7 +201,9 @@ export default {
           tax_number: this.provider.tax_number,
           country: this.provider.country,
           city: this.provider.city,
-          adresse: this.provider.adresse
+          adresse: this.provider.adresse,
+          opening_balance: parseFloat(this.provider.opening_balance) || 0,
+          credit_limit: parseFloat(this.provider.credit_limit) || 0
         })
         .then(response => {
           const providerId = response.data.id || response.data.provider?.id;
@@ -250,7 +282,9 @@ export default {
       tax_number: "",
       country: "",
       city: "",
-      adresse: ""
+      adresse: "",
+      opening_balance: 0,
+      credit_limit: 0
     };
   }
 };

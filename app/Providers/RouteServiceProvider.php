@@ -6,7 +6,6 @@ use App\Models\Central\CentralUser;
 use Illuminate\Foundation\Support\Providers\RouteServiceProvider as ServiceProvider;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
-use Stancl\Tenancy\Database\Models\Domain;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 use Stancl\Tenancy\Middleware\InitializeTenancyByDomainOrSubdomain;
 
@@ -51,12 +50,20 @@ class RouteServiceProvider extends ServiceProvider
 
         if (in_array($host, $centralDomains, true)) {
             $this->mapCentralRoutes();
-        } elseif ($this->isTenantDomain($host)) {
-            $this->mapTenantRoutes();
         } else {
-            // Unknown domain (raw IP, random domain) — load central routes
-            // so it doesn't crash trying to resolve a non-existent tenant.
-            $this->mapCentralRoutes();
+            // Any non-central host is treated as a tenant host. We deliberately
+            // do NOT gate this on a DB lookup (isTenantDomain): that query can
+            // transiently fail or return false during route *registration*,
+            // which previously dropped the tenant route group for the request
+            // and made every /api/* call 404 with "route ... could not be
+            // found" until the next full page load.
+            //
+            // The InitializeTenancyByDomainOrSubdomain middleware performs the
+            // authoritative per-request tenant lookup, and the exception
+            // handler turns a genuinely unknown tenant into a clean redirect to
+            // the central app (web) or a 404 JSON payload (api). So registering
+            // the tenant routes here is safe for raw IPs / unknown domains too.
+            $this->mapTenantRoutes();
         }
     }
 
@@ -78,32 +85,6 @@ class RouteServiceProvider extends ServiceProvider
         Route::middleware('web')
             ->namespace($this->namespace)
             ->group(base_path('routes/central.php'));
-    }
-
-    /**
-     * Check if the host matches a known tenant domain.
-     */
-    protected function isTenantDomain(string $host): bool
-    {
-        try {
-            // Full domain match (custom domains like shop.example.com)
-            if (Domain::where('domain', $host)->exists()) {
-                return true;
-            }
-
-            // Subdomain match: guest.stockysaas.site → look up "guest"
-            foreach (config('tenancy.central_domains', []) as $central) {
-                if (str_ends_with($host, '.' . $central)) {
-                    $subdomain = substr($host, 0, -(strlen($central) + 1));
-
-                    return Domain::where('domain', $subdomain)->exists();
-                }
-            }
-
-            return false;
-        } catch (\Throwable) {
-            return false;
-        }
     }
 
     /**

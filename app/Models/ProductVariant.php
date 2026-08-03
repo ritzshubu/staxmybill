@@ -9,7 +9,7 @@ class ProductVariant extends Model
     protected $table = 'product_variants';
 
     protected $fillable = [
-        'product_id', 'name', 'qty', 'cost', 'price', 'wholesale', 'min_price', 'code', 'image',
+        'product_id', 'name', 'qty', 'cost', 'price', 'wholesale', 'min_price', 'code', 'gtin', 'image',
         'woocommerce_variation_id',
     ];
 

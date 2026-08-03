@@ -8,6 +8,7 @@ use App\Jobs\WooCommerceStockSyncJob;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\SyncJob;
 use App\Models\WooCommerceLog;
 use App\Models\WooCommerceSetting;
@@ -29,6 +30,12 @@ class WooCommerceSyncController extends BaseController
     private const ACTIVE_PRODUCTS_SYNC_TOKENS_KEY = 'woo_products_sync_active_tokens';
     private const WOO_PRODUCTS_QUEUE_PREFIX = 'woocommerce-sync-';
     private const WOO_STOCK_QUEUE_PREFIX = 'woocommerce-stock-';
+
+    // Fixed queue names so a persistent worker / Supervisor can subscribe reliably.
+    // Previously jobs were dispatched to dynamic per-sync queues (e.g. woocommerce-sync-33),
+    // which no static worker could listen to, causing syncs to hang at "queued_next_batch".
+    private const WOO_PRODUCTS_QUEUE = 'woocommerce-sync';
+    private const WOO_STOCK_QUEUE = 'woocommerce-stock';
 
     private function progressCache()
     {
@@ -119,6 +126,12 @@ class WooCommerceSyncController extends BaseController
         return $count;
     }
 
+    /**
+     * POST /api/woocommerce/sync/products/stop
+     * Body: { token: string }
+     *
+     * Signals the queue job to cancel ASAP and marks the progress state as cancelled.
+     */
     public function stopProductsSync(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -267,6 +280,10 @@ class WooCommerceSyncController extends BaseController
             return response()->json(['ok' => false, 'error' => 'WooCommerce not configured'], 422);
         }
 
+        // Fresh sync: drop any cached remote index so the first batch rebuilds it
+        // from the current remote catalog (later batches reuse the fresh copy).
+        SyncService::forgetRemoteIndexCache($settings);
+
         $mode = (string) $request->query('mode', 'push');
         if ($mode === 'pull') {
             // Woo -> Stocky
@@ -324,7 +341,7 @@ class WooCommerceSyncController extends BaseController
 
             $this->addActiveProductsSyncToken($token);
 
-            $queue = self::WOO_PRODUCTS_QUEUE_PREFIX.(int) $syncJob->id;
+            $queue = self::WOO_PRODUCTS_QUEUE;
             if (method_exists(WooCommerceProductsPullJob::class, 'dispatchAfterResponse')) {
                 WooCommerceProductsPullJob::dispatchAfterResponse($token, $onlyUnsynced, (int) $syncJob->id)
                     ->onConnection('database')
@@ -386,7 +403,7 @@ class WooCommerceSyncController extends BaseController
 
         $this->addActiveProductsSyncToken($token);
 
-        $queue = self::WOO_PRODUCTS_QUEUE_PREFIX.(int) $syncJob->id;
+        $queue = self::WOO_PRODUCTS_QUEUE;
         if (method_exists(WooCommerceProductsSyncJob::class, 'dispatchAfterResponse')) {
             WooCommerceProductsSyncJob::dispatchAfterResponse($token, $onlyUnsynced, (int) $syncJob->id)
                 ->onConnection('database')
@@ -400,6 +417,11 @@ class WooCommerceSyncController extends BaseController
         return response()->json(['ok' => true, 'token' => $token, 'sync_job_id' => (int) $syncJob->id]);
     }
 
+    /**
+     * Manual "no-cron" mode:
+     * When the UI polls progress and the job is queued, run ONE queued batch inline.
+     * This makes "Sync now" work on shared hosting without a persistent queue worker.
+     */
     private function tickProductsQueueOnce(array $state): void
     {
         try {
@@ -421,7 +443,7 @@ class WooCommerceSyncController extends BaseController
                 return;
             }
 
-            $queue = self::WOO_PRODUCTS_QUEUE_PREFIX.$syncJobId;
+            $queue = self::WOO_PRODUCTS_QUEUE;
             $hasQueued = DB::table('jobs')->where('queue', $queue)->exists();
             if (!$hasQueued) {
                 return;
@@ -476,7 +498,7 @@ class WooCommerceSyncController extends BaseController
         // Start queued job and return a progress token
         $total = (int) Product::whereNull('deleted_at')->whereNotNull('woocommerce_id')->count();
         $token = 'woo_stock_sync_'.uniqid();
-        $queue = self::WOO_STOCK_QUEUE_PREFIX.$token;
+        $queue = self::WOO_STOCK_QUEUE;
         $this->progressCache()->put($token, [
             'total_products' => $total,
             'synced_products' => 0,
@@ -529,7 +551,7 @@ class WooCommerceSyncController extends BaseController
         // Best-effort: delete queued stock jobs for this token/queue
         try {
             if (Schema::hasTable('jobs')) {
-                $queue = (string) ($state['queue'] ?? (self::WOO_STOCK_QUEUE_PREFIX.$token));
+                $queue = (string) ($state['queue'] ?? self::WOO_STOCK_QUEUE);
                 DB::table('jobs')->where('queue', $queue)->delete();
             }
         } catch (\Throwable $e) {
@@ -554,7 +576,7 @@ class WooCommerceSyncController extends BaseController
 
             $queue = (string) ($state['queue'] ?? '');
             if ($queue === '') {
-                $queue = self::WOO_STOCK_QUEUE_PREFIX.$token;
+                $queue = self::WOO_STOCK_QUEUE;
             }
 
             $hasQueued = DB::table('jobs')->where('queue', $queue)->exists();
@@ -594,6 +616,9 @@ class WooCommerceSyncController extends BaseController
         }
     }
 
+    /**
+     * GET /api/woocommerce/sync-stock/progress?token=...
+     */
     public function syncStockProgress(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -650,6 +675,9 @@ class WooCommerceSyncController extends BaseController
         return response()->json(['ok' => $state !== null, 'state' => $state]);
     }
 
+    /**
+     * GET /api/woocommerce/sync/products/progress?token=...
+     */
     public function syncProductsProgress(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -708,6 +736,9 @@ class WooCommerceSyncController extends BaseController
         return response()->json(['ok' => $state !== null, 'state' => $state]);
     }
 
+    /**
+     * GET /api/woocommerce/stock-metrics
+     */
     public function stockMetrics(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -785,6 +816,10 @@ class WooCommerceSyncController extends BaseController
         return response()->json(['data' => $logs]);
     }
 
+    /**
+     * DELETE /woocommerce/logs
+     * Clear WooCommerce sync logs.
+     */
     public function clearLogs(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -793,12 +828,23 @@ class WooCommerceSyncController extends BaseController
         return response()->json(['success' => true]);
     }
 
+    /**
+     * POST /woocommerce/reset-sync
+     * Reset sync state for products, categories, logs, and last sync timestamp.
+     */
     public function resetSync(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
 
         // Kill/cancel any running Woo product sync jobs immediately
         $this->cancelAllActiveProductsSyncTokens('cancelled_by_reset');
+
+        // Mappings are being cleared; a cached remote index would now be stale and
+        // could cause duplicate remote products on the next sync.
+        $resetSettings = WooCommerceSetting::first();
+        if ($resetSettings) {
+            SyncService::forgetRemoteIndexCache($resetSettings);
+        }
 
         DB::transaction(function () {
             // Clear mappings
@@ -841,12 +887,23 @@ class WooCommerceSyncController extends BaseController
         return response()->json(['success' => true]);
     }
 
+    /**
+     * POST /woocommerce/reset-products-sync
+     * Reset sync state for products and variants only.
+     */
     public function resetProductsSync(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
 
         // Kill/cancel any running Woo product sync jobs immediately
         $this->cancelAllActiveProductsSyncTokens('cancelled_by_reset');
+
+        // Mappings are being cleared; invalidate the cached remote index to avoid
+        // creating duplicate remote products on the next sync.
+        $resetSettings = WooCommerceSetting::first();
+        if ($resetSettings) {
+            SyncService::forgetRemoteIndexCache($resetSettings);
+        }
 
         DB::transaction(function () {
             // Clear product mappings
@@ -867,6 +924,10 @@ class WooCommerceSyncController extends BaseController
         return response()->json(['success' => true]);
     }
 
+    /**
+     * POST /api/woocommerce/products/fix-categories
+     * Fix Woo products that became "Uncategorized" by re-applying mapped categories.
+     */
     public function fixProductCategories(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -882,6 +943,10 @@ class WooCommerceSyncController extends BaseController
         return response()->json($result);
     }
 
+    /**
+     * POST /woocommerce/reset-categories-sync
+     * Reset sync state for categories only.
+     */
     public function resetCategoriesSync(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -897,6 +962,10 @@ class WooCommerceSyncController extends BaseController
         return response()->json(['success' => true]);
     }
 
+    /**
+     * POST /woocommerce/reset-brands-sync
+     * Reset sync state for brands only.
+     */
     public function resetBrandsSync(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -912,6 +981,10 @@ class WooCommerceSyncController extends BaseController
         return response()->json(['success' => true]);
     }
 
+    /**
+     * POST /woocommerce/reset-stock-sync
+     * Reset sync state for stock (clears stock-related logs).
+     */
     public function resetStockSync(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -951,6 +1024,9 @@ class WooCommerceSyncController extends BaseController
         return response()->json(['count' => $count]);
     }
 
+    /**
+     * GET /api/woocommerce/customers/unsynced-count
+     */
     public function unsyncedCustomersCount(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -959,6 +1035,10 @@ class WooCommerceSyncController extends BaseController
         return response()->json(['count' => $count]);
     }
 
+    /**
+     * GET /api/woocommerce/customers/stats
+     * Get customer statistics: total, synced (with woocommerce_id), unsynced
+     */
     public function getCustomersStats(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -984,6 +1064,10 @@ class WooCommerceSyncController extends BaseController
         ]);
     }
 
+    /**
+     * GET /api/woocommerce/products/pull-stats
+     * Get stats for WooCommerce → Stocky: total in WooCommerce, imported (Stocky products with woocommerce_id), not imported
+     */
     public function getProductsPullStats(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -1116,6 +1200,10 @@ class WooCommerceSyncController extends BaseController
         ]);
     }
 
+    /**
+     * GET /api/woocommerce/categories/pull-stats
+     * Get stats for WooCommerce → Stocky categories: total in WooCommerce, imported (Stocky categories with woocommerce_id), not imported
+     */
     public function getCategoriesPullStats(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -1148,6 +1236,10 @@ class WooCommerceSyncController extends BaseController
         ]);
     }
 
+    /**
+     * GET /api/woocommerce/brands/pull-stats
+     * Get stats for WooCommerce → Stocky brands: total in WooCommerce, imported (Stocky brands with woocommerce_id), not imported
+     */
     public function getBrandsPullStats(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -1179,6 +1271,10 @@ class WooCommerceSyncController extends BaseController
         ]);
     }
 
+    /**
+     * POST /api/woocommerce/sync/customers
+     * Query params: mode=push|pull (default: push), only_unsynced=true|false (for push mode), customer_id=int (for single customer sync)
+     */
     public function syncCustomers(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -1224,6 +1320,10 @@ class WooCommerceSyncController extends BaseController
         return response()->json(['ok' => true, 'result' => $result]);
     }
 
+    /**
+     * POST /api/woocommerce/sync/orders
+     * Pull orders from WooCommerce -> Stocky sales.
+     */
     public function syncOrders(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -1276,6 +1376,9 @@ class WooCommerceSyncController extends BaseController
         return response()->json($result);
     }
 
+    /**
+     * POST /woocommerce/reset-customers-sync
+     */
     public function resetCustomersSync(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -1290,6 +1393,10 @@ class WooCommerceSyncController extends BaseController
         return response()->json(['success' => true]);
     }
 
+    /**
+     * GET /api/woocommerce/customers
+     * Fetch WooCommerce customers with pagination
+     */
     public function getWooCommerceCustomers(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -1371,6 +1478,10 @@ class WooCommerceSyncController extends BaseController
         }
     }
 
+    /**
+     * GET /api/woocommerce/orders
+     * Fetch WooCommerce orders with pagination
+     */
     public function getWooCommerceOrders(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -1511,6 +1622,10 @@ class WooCommerceSyncController extends BaseController
         }
     }
 
+    /**
+     * GET /api/woocommerce/orders/imported
+     * Fetch Stocky sales imported from WooCommerce (woocommerce_order_id not null).
+     */
     public function getImportedWooOrders(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -1580,6 +1695,9 @@ class WooCommerceSyncController extends BaseController
         ]);
     }
 
+    /**
+     * GET /api/woocommerce/orders/imported/stats
+     */
     public function getImportedWooOrdersStats(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -1602,6 +1720,10 @@ class WooCommerceSyncController extends BaseController
         ]);
     }
 
+    /**
+     * GET /api/woocommerce/customers/sync-issues
+     * List Stocky clients that have a sync issue recorded.
+     */
     public function getCustomerSyncIssues(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -1667,6 +1789,10 @@ class WooCommerceSyncController extends BaseController
         ]);
     }
 
+    /**
+     * POST /api/woocommerce/customers/sync-issues/{id}/resolve
+     * Clears the issue fields for a Stocky client.
+     */
     public function resolveCustomerSyncIssue(Request $request, int $id)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -1681,6 +1807,11 @@ class WooCommerceSyncController extends BaseController
         return response()->json(['ok' => true]);
     }
 
+    /**
+     * POST /api/woocommerce/customers/sync-issues/{id}/link
+     * Body: { woocommerce_id: int }
+     * Manually links a Stocky client to a WooCommerce customer ID and clears the issue.
+     */
     public function manualLinkCustomerSyncIssue(Request $request, int $id)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -1700,6 +1831,10 @@ class WooCommerceSyncController extends BaseController
         return response()->json(['ok' => true]);
     }
 
+    /**
+     * POST /woocommerce/categories/map
+     * Body: { mappings: [ { id: <local_category_id>, woocommerce_id: <int|null> }, ... ] }
+     */
     public function mapCategories(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
@@ -1720,5 +1855,320 @@ class WooCommerceSyncController extends BaseController
         }, 3);
 
         return response()->json(['success' => true]);
+    }
+
+    /**
+     * POST /woocommerce/products/auto-link
+     *
+     * Walk WooCommerce products and stamp `woocommerce_id` on Stocky products
+     * (and `woocommerce_variation_id` on variants) where the SKU/code matches
+     * exactly and only one match exists. Eliminates the most common cause of
+     * "Order contains unmapped products" failures during order pull.
+     */
+    public function autoLinkProductsBySku(Request $request)
+    {
+        $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
+
+        $settings = WooCommerceSetting::first();
+        if (! $settings) {
+            return response()->json(['ok' => false, 'error' => 'WooCommerce not configured'], 422);
+        }
+
+        try {
+            $client = new WooCommerceClient($settings->store_url, $settings->consumer_key, $settings->consumer_secret);
+        } catch (\Throwable $e) {
+            return response()->json(['ok' => false, 'error' => 'Failed to init WooCommerce client: '.$e->getMessage()], 500);
+        }
+
+        $skuToWooId = [];        // sku => [woo_id, ...]
+        $variableParents = [];   // [woo_parent_id, ...]
+
+        $page = 1;
+        $per = 100;
+        $cap = (int) env('WOO_AUTOLINK_PAGE_CAP', 200);
+        $cap = max(1, min(2000, $cap));
+
+        while ($page <= $cap) {
+            try {
+                $res = $client->getNoRetry('products', [
+                    'page' => $page,
+                    'per_page' => $per,
+                    'status' => 'any',
+                    'orderby' => 'id',
+                    'order' => 'asc',
+                    '_fields' => 'id,sku,type',
+                ], 30, 5);
+            } catch (\Throwable $e) {
+                break;
+            }
+
+            if (!$res->successful()) {
+                break;
+            }
+
+            $items = $res->json();
+            if (!is_array($items) || empty($items)) {
+                break;
+            }
+
+            foreach ($items as $it) {
+                if (!is_array($it)) continue;
+                $id = (int) ($it['id'] ?? 0);
+                $sku = trim((string) ($it['sku'] ?? ''));
+                $type = (string) ($it['type'] ?? '');
+                if ($id <= 0 || $type === 'variation') continue;
+                if ($sku !== '') {
+                    // Case-insensitive match: Woo admin search is case-insensitive,
+                    // and Stocky users routinely enter SKUs in mixed case.
+                    $skuKey = mb_strtolower($sku);
+                    $skuToWooId[$skuKey][] = $id;
+                }
+                if ($type === 'variable') {
+                    $variableParents[] = $id;
+                }
+            }
+
+            if (count($items) < $per) break;
+            $page++;
+        }
+
+        $linked = 0;
+        $ambiguous = 0;
+        $noMatch = 0;
+        $ambiguousSamples = [];
+        $noMatchSamples = [];
+
+        $candidates = Product::whereNull('deleted_at')
+            ->whereNull('woocommerce_id')
+            ->whereNotNull('code')
+            ->where('code', '!=', '')
+            ->select('id', 'name', 'code')
+            ->get();
+
+        foreach ($candidates as $p) {
+            $sku = trim((string) $p->code);
+            if ($sku === '') {
+                $noMatch++;
+                continue;
+            }
+            $matches = $skuToWooId[mb_strtolower($sku)] ?? [];
+            if (count($matches) === 1) {
+                DB::table('products')->where('id', $p->id)->update([
+                    'woocommerce_id' => $matches[0],
+                    'updated_at' => now(),
+                ]);
+                $linked++;
+            } elseif (count($matches) > 1) {
+                $ambiguous++;
+                if (count($ambiguousSamples) < 10) {
+                    $ambiguousSamples[] = ['product_id' => (int) $p->id, 'sku' => $sku, 'woo_ids' => $matches];
+                }
+            } else {
+                $noMatch++;
+                if (count($noMatchSamples) < 10) {
+                    $noMatchSamples[] = ['product_id' => (int) $p->id, 'sku' => $sku];
+                }
+            }
+        }
+
+        // Variant linking — fetch variations only for variable parents.
+        $variantsLinked = 0;
+        $variantsAmbiguous = 0;
+        $variantsNoMatch = 0;
+
+        $variableParents = array_values(array_unique($variableParents));
+        foreach ($variableParents as $wooParentId) {
+            $localParent = Product::whereNull('deleted_at')
+                ->where('woocommerce_id', $wooParentId)
+                ->first();
+            if (!$localParent) continue;
+
+            $localVariants = ProductVariant::where('product_id', $localParent->id)
+                ->whereNull('woocommerce_variation_id')
+                ->whereNull('deleted_at')
+                ->whereNotNull('code')
+                ->where('code', '!=', '')
+                ->get();
+            if ($localVariants->isEmpty()) continue;
+
+            $varSkuMap = [];
+            $vp = 1;
+            $vpc = 50;
+            while ($vp <= 20) {
+                try {
+                    $vres = $client->getNoRetry("products/{$wooParentId}/variations", [
+                        'page' => $vp,
+                        'per_page' => $vpc,
+                        '_fields' => 'id,sku',
+                    ], 30, 5);
+                } catch (\Throwable $e) {
+                    break;
+                }
+                if (!$vres->successful()) break;
+                $vitems = $vres->json();
+                if (!is_array($vitems) || empty($vitems)) break;
+                foreach ($vitems as $vi) {
+                    if (!is_array($vi)) continue;
+                    $vid = (int) ($vi['id'] ?? 0);
+                    $vsku = trim((string) ($vi['sku'] ?? ''));
+                    if ($vid > 0 && $vsku !== '') {
+                        $varSkuMap[mb_strtolower($vsku)][] = $vid;
+                    }
+                }
+                if (count($vitems) < $vpc) break;
+                $vp++;
+            }
+
+            if (empty($varSkuMap)) continue;
+
+            foreach ($localVariants as $lv) {
+                $vsku = trim((string) $lv->code);
+                if ($vsku === '') {
+                    $variantsNoMatch++;
+                    continue;
+                }
+                $matches = $varSkuMap[mb_strtolower($vsku)] ?? [];
+                if (count($matches) === 1) {
+                    DB::table('product_variants')->where('id', $lv->id)->update([
+                        'woocommerce_variation_id' => $matches[0],
+                        'updated_at' => now(),
+                    ]);
+                    $variantsLinked++;
+                } elseif (count($matches) > 1) {
+                    $variantsAmbiguous++;
+                } else {
+                    $variantsNoMatch++;
+                }
+            }
+        }
+
+        try {
+            WooCommerceLog::create([
+                'action' => 'products.autolink',
+                'level' => 'info',
+                'message' => "Auto-link by SKU: products linked={$linked}, ambiguous={$ambiguous}, no_match={$noMatch}; variants linked={$variantsLinked}",
+                'context' => [
+                    'products_scanned' => $candidates->count(),
+                    'woo_skus_indexed' => count($skuToWooId),
+                    'woo_variable_parents' => count($variableParents),
+                    'ambiguous_samples' => $ambiguousSamples,
+                ],
+            ]);
+        } catch (\Throwable $e) {
+        }
+
+        return response()->json([
+            'ok' => true,
+            'products' => [
+                'scanned' => $candidates->count(),
+                'linked' => $linked,
+                'ambiguous' => $ambiguous,
+                'no_match' => $noMatch,
+            ],
+            'variants' => [
+                'linked' => $variantsLinked,
+                'ambiguous' => $variantsAmbiguous,
+                'no_match' => $variantsNoMatch,
+            ],
+            'samples' => [
+                'ambiguous' => $ambiguousSamples,
+                'no_match' => $noMatchSamples,
+            ],
+        ]);
+    }
+
+    /**
+     * GET /woocommerce/products/unmapped-report
+     *
+     * Returns three lists to help the user fix order import failures:
+     *  - unlinked Stocky products (no woocommerce_id)
+     *  - unlinked Stocky variants (no woocommerce_variation_id)
+     *  - aggregated WooCommerce line items from recent failed-order logs
+     */
+    public function getUnmappedItemsReport(Request $request)
+    {
+        $this->authorizeForUser($request->user('api'), 'view', WooCommerceSetting::class);
+
+        $limit = (int) $request->query('limit', 50);
+        $limit = max(1, min(500, $limit));
+
+        $unlinkedProductsQuery = Product::whereNull('deleted_at')->whereNull('woocommerce_id');
+        $unlinkedProducts = (clone $unlinkedProductsQuery)
+            ->orderBy('id', 'desc')
+            ->limit($limit)
+            ->get(['id', 'name', 'code']);
+        $unlinkedProductsCount = $unlinkedProductsQuery->count();
+
+        // Exclude soft-deleted variants AND variants whose parent product is soft-deleted
+        // (ProductVariant model doesn't use SoftDeletes trait, so the deleted_at column
+        // must be filtered explicitly).
+        $unlinkedVariantsQuery = ProductVariant::query()
+            ->whereNull('product_variants.woocommerce_variation_id')
+            ->whereNull('product_variants.deleted_at')
+            ->whereExists(function ($q) {
+                $q->select(DB::raw(1))
+                    ->from('products')
+                    ->whereColumn('products.id', 'product_variants.product_id')
+                    ->whereNull('products.deleted_at');
+            });
+        $unlinkedVariants = (clone $unlinkedVariantsQuery)
+            ->orderBy('product_variants.id', 'desc')
+            ->limit($limit)
+            ->get(['product_variants.id', 'product_variants.product_id', 'product_variants.name', 'product_variants.code']);
+        $unlinkedVariantsCount = $unlinkedVariantsQuery->count();
+
+        $recentFailed = WooCommerceLog::where('action', 'orders.pull')
+            ->where('level', 'warning')
+            ->where('message', 'Skipped order: could not map line item product')
+            ->orderBy('id', 'desc')
+            ->limit(500)
+            ->get(['id', 'context', 'created_at']);
+
+        $issueMap = [];
+        foreach ($recentFailed as $row) {
+            $ctx = is_array($row->context) ? $row->context : (json_decode((string) $row->context, true) ?: []);
+            $wooId = (int) ($ctx['woo_product_id'] ?? 0);
+            $varId = (int) ($ctx['woo_variation_id'] ?? 0);
+            $sku = trim((string) ($ctx['sku'] ?? ''));
+            $orderId = $ctx['woocommerce_order_id'] ?? null;
+
+            if ($varId > 0) {
+                $key = 'v:'.$varId;
+            } elseif ($wooId > 0) {
+                $key = 'p:'.$wooId;
+            } elseif ($sku !== '') {
+                $key = 's:'.$sku;
+            } else {
+                continue;
+            }
+
+            if (!isset($issueMap[$key])) {
+                $issueMap[$key] = [
+                    'woo_product_id' => $wooId ?: null,
+                    'woo_variation_id' => $varId ?: null,
+                    'sku' => $sku ?: null,
+                    'count' => 0,
+                    'last_order_id' => $orderId,
+                    'last_seen_at' => optional($row->created_at)->toDateTimeString(),
+                ];
+            }
+            $issueMap[$key]['count']++;
+        }
+
+        $orderFailures = array_values($issueMap);
+        usort($orderFailures, fn($a, $b) => ($b['count'] <=> $a['count']));
+
+        return response()->json([
+            'ok' => true,
+            'unlinked_products' => [
+                'total' => $unlinkedProductsCount,
+                'sample' => $unlinkedProducts,
+            ],
+            'unlinked_variants' => [
+                'total' => $unlinkedVariantsCount,
+                'sample' => $unlinkedVariants,
+            ],
+            'order_failures' => $orderFailures,
+        ]);
     }
 }

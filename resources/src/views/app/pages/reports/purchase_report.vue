@@ -12,7 +12,7 @@
            @update="Submit_filter_dateRange"
           :locale-data="locale" > 
 
-          <template v-slot:input="picker">
+          <template v-slot:input="picker" style="min-width: 350px;">
               {{ fmt(picker.startDate) }} - {{ fmt(picker.endDate) }}
           </template>        
         </date-range-picker>
@@ -46,14 +46,14 @@
       >
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button variant="outline-info ripple m-1" size="sm" v-b-toggle.sidebar-right>
-            <i class="i-Filter-2"></i>
+            <lucide-icon name="filter" />
             {{ $t("Filter") }}
           </b-button>
           <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-            <i class="i-Printer"></i> {{ $t("print") }}
+            <lucide-icon name="printer" /> {{ $t("print") }}
           </b-button>
           <b-button @click="Purchase_PDF()" size="sm" variant="outline-success ripple m-1">
-            <i class="i-File-Copy"></i> PDF
+            <lucide-icon name="copy" /> PDF
           </b-button>
           <vue-excel-xlsx
               class="btn btn-sm btn-outline-danger ripple m-1"
@@ -63,7 +63,7 @@
               :file-type="'xlsx'"
               :sheet-name="'purchases_report'"
               >
-              <i class="i-File-Excel"></i> EXCEL
+              <lucide-icon name="file-spreadsheet" /> EXCEL
           </vue-excel-xlsx>
         </div>
 
@@ -178,13 +178,13 @@
               size="sm"
               block
             >
-              <i class="i-Filter-2"></i>
+              <lucide-icon name="filter" />
               {{ $t("Filter") }}
             </b-button>
           </b-col>
           <b-col md="6" sm="12">
             <b-button @click="Reset_Filter()" variant="danger ripple m-1" size="sm" block>
-              <i class="i-Power-2"></i>
+              <lucide-icon name="power" />
               {{ $t("Reset") }}
             </b-button>
           </b-col>
@@ -206,7 +206,8 @@ import Util from '../../../../utils'
 import { mapGetters } from "vuex";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
@@ -268,7 +269,10 @@ components: { DateRangePicker },
 
   computed: {
     ...mapGetters(["currentUser"]),
-    
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     columns() {
       return [
         {
@@ -486,9 +490,9 @@ components: { DateRangePicker },
         '',
         '',
         '',
-        totalGrandTotal.toFixed(2),
-        totalPaidAmount.toFixed(2),
-        totalDue.toFixed(2),
+        totalGrandTotal.toFixed(this.priceDecimals),
+        totalPaidAmount.toFixed(this.priceDecimals),
+        totalDue.toFixed(this.priceDecimals),
         '',
         ''
       ]];
@@ -658,7 +662,7 @@ components: { DateRangePicker },
     // to the existing toLocaleString behavior to preserve current behavior.
     formatPriceDisplay(number, dec) {
       try {
-        const decimals = Number.isInteger(dec) ? dec : 2;
+        const decimals = this.priceDecimals;
         const n = Number(number || 0);
         const key = this.price_format_key || getPriceFormatSetting({ store: this.$store });
         if (key) {

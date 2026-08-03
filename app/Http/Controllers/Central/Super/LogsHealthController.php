@@ -28,7 +28,7 @@ class LogsHealthController extends Controller
             'to'     => $request->input('to', ''),
         ];
 
-        $query = SystemLog::query()->with(['tenant', 'resolver:id,name']);
+        $query = SystemLog::query()->visible()->with(['tenant', 'resolver:id,name']);
 
         if ($filters['search'] !== '') {
             $s = $filters['search'];
@@ -57,12 +57,13 @@ class LogsHealthController extends Controller
         $logs = $query->orderByDesc('occurred_at')->paginate(25)->withQueryString();
 
         $stats = [
-            'total'       => SystemLog::count(),
-            'unresolved'  => SystemLog::unresolved()->count(),
-            'critical'    => SystemLog::unresolved()->critical()->count(),
-            'resolved'    => SystemLog::resolved()->count(),
-            'last_24h'    => SystemLog::where('occurred_at', '>=', now()->subDay())->count(),
+            'total'       => SystemLog::visible()->count(),
+            'unresolved'  => SystemLog::visible()->unresolved()->count(),
+            'critical'    => SystemLog::visible()->unresolved()->critical()->count(),
+            'resolved'    => SystemLog::visible()->resolved()->count(),
+            'last_24h'    => SystemLog::visible()->where('occurred_at', '>=', now()->subDay())->count(),
             'by_type'     => SystemLog::selectRaw('type, count(*) as c')
+                ->visible()
                 ->unresolved()
                 ->groupBy('type')
                 ->pluck('c', 'type')
@@ -87,7 +88,8 @@ class LogsHealthController extends Controller
     {
         $log->load(['tenant', 'resolver:id,name,email']);
 
-        $tenantHistory = SystemLog::where('tenant_id', $log->tenant_id)
+        $tenantHistory = SystemLog::visible()
+            ->where('tenant_id', $log->tenant_id)
             ->where('id', '!=', $log->id)
             ->orderByDesc('occurred_at')
             ->limit(20)
@@ -102,14 +104,15 @@ class LogsHealthController extends Controller
 
     public function tenantHistory(Tenant $tenant)
     {
-        $logs = SystemLog::where('tenant_id', $tenant->id)
+        $logs = SystemLog::visible()
+            ->where('tenant_id', $tenant->id)
             ->orderByDesc('occurred_at')
             ->paginate(30);
 
         $stats = [
-            'total'      => SystemLog::where('tenant_id', $tenant->id)->count(),
-            'unresolved' => SystemLog::where('tenant_id', $tenant->id)->unresolved()->count(),
-            'critical'   => SystemLog::where('tenant_id', $tenant->id)->critical()->count(),
+            'total'      => SystemLog::visible()->where('tenant_id', $tenant->id)->count(),
+            'unresolved' => SystemLog::visible()->where('tenant_id', $tenant->id)->unresolved()->count(),
+            'critical'   => SystemLog::visible()->where('tenant_id', $tenant->id)->critical()->count(),
         ];
 
         return view('central.super.logs-health.tenant', [

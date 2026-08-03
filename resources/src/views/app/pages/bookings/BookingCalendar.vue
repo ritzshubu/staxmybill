@@ -17,7 +17,7 @@
             :to="{ name: 'index_booking' }"
             class="action-btn"
           >
-            <i class="i-List"></i>
+            <lucide-icon name="list" />
             <span>{{ $t('Booking_List') || 'List' }}</span>
           </router-link>
 
@@ -25,7 +25,7 @@
             :to="{ name: 'store_booking' }"
             class="action-btn add-btn"
           >
-            <i class="i-Add"></i>
+            <lucide-icon name="plus" />
             <span>{{ $t('Add') }}</span>
           </router-link>
         </div>
@@ -149,13 +149,15 @@ export default {
             const link = document.createElement("link");
             link.id = cssId;
             link.rel = "stylesheet";
-            link.href = "/vendor/fullcalendar/main.min.css";
+            link.href =
+              "https://cdn.jsdelivr.net/npm/fullcalendar@5.11.5/main.min.css";
             document.head.appendChild(link);
           }
 
           // JS
           const script = document.createElement("script");
-          script.src = "/vendor/fullcalendar/main.min.js";
+          script.src =
+            "https://cdn.jsdelivr.net/npm/fullcalendar@5.11.5/main.min.js";
           script.async = true;
           script.onload = () => resolve();
           script.onerror = (err) => reject(err);
@@ -436,3 +438,451 @@ export default {
   }
 };
 </script>
+
+<style scoped lang="scss">
+.bookings-page-modern {
+  padding: 1.5rem;
+  background: linear-gradient(135deg, #f5f7fa 0%, #e8ecf1 100%);
+  min-height: 100vh;
+}
+
+.page-wrapper {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.control-bar {
+  background: white;
+  border-radius: 16px;
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.page-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.control-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.control-right {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.action-btn {
+  background: white;
+  border: 2px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.4rem 0.875rem;
+  font-weight: 600;
+  font-size: 0.75rem;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  text-decoration: none;
+
+  i {
+    font-size: 0.875rem;
+  }
+
+  span {
+    font-size: 0.75rem;
+  }
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  }
+
+  &.add-btn {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: none;
+
+    &:hover {
+      box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4);
+    }
+  }
+}
+
+.calendar-card {
+  background: white;
+  border-radius: 16px;
+  padding: 1.5rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+  
+  @media (max-width: 768px) {
+    border-radius: 12px;
+    padding: 1rem;
+  }
+  
+  @media (max-width: 480px) {
+    border-radius: 0;
+    padding: 0.75rem;
+    margin-left: -1rem;
+    margin-right: -1rem;
+  }
+}
+
+.fc-container {
+  min-height: 600px;
+  width: 100%;
+  
+  @media (max-width: 768px) {
+    min-height: 500px;
+  }
+  
+  @media (max-width: 480px) {
+    min-height: 400px;
+  }
+}
+
+/* FullCalendar custom styles */
+:deep(.fc) {
+  font-family: inherit;
+  
+  @media (max-width: 768px) {
+    font-size: 0.875rem;
+  }
+  
+  @media (max-width: 480px) {
+    font-size: 0.75rem;
+  }
+}
+
+/* Header Toolbar */
+:deep(.fc-header-toolbar) {
+  @media (max-width: 768px) {
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-bottom: 1rem !important;
+    
+    .fc-toolbar-chunk {
+      display: flex;
+      justify-content: center;
+      width: 100%;
+    }
+    
+    .fc-button-group {
+      button {
+        padding: 0.4rem 0.6rem;
+        font-size: 0.75rem;
+      }
+    }
+    
+    .fc-button {
+      padding: 0.4rem 0.8rem;
+      font-size: 0.75rem;
+    }
+    
+    .fc-toolbar-title {
+      font-size: 1rem !important;
+      margin: 0.5rem 0;
+    }
+  }
+  
+  @media (max-width: 480px) {
+    .fc-button-group {
+      button {
+        padding: 0.3rem 0.5rem;
+        font-size: 0.7rem;
+      }
+    }
+    
+    .fc-button {
+      padding: 0.3rem 0.6rem;
+      font-size: 0.7rem;
+    }
+    
+    .fc-toolbar-title {
+      font-size: 0.9rem !important;
+    }
+  }
+}
+
+/* Calendar Grid */
+:deep(.fc-daygrid-day-frame) {
+  @media (max-width: 480px) {
+    min-height: 60px !important;
+  }
+}
+
+:deep(.fc-daygrid-day-number) {
+  @media (max-width: 480px) {
+    padding: 2px 4px !important;
+    font-size: 0.75rem !important;
+  }
+}
+
+:deep(.fc-col-header-cell) {
+  @media (max-width: 480px) {
+    padding: 0.5rem 0.25rem !important;
+    
+    .fc-col-header-cell-cushion {
+      font-size: 0.7rem !important;
+    }
+  }
+}
+
+:deep(.fc-event) {
+  cursor: pointer;
+  border-radius: 4px;
+  
+  @media (max-width: 480px) {
+    font-size: 0.7rem;
+    padding: 1px 2px;
+    margin: 1px 0;
+  }
+}
+
+:deep(.fc-daygrid-event) {
+  border-radius: 4px;
+  padding: 2px 4px;
+  
+  @media (max-width: 480px) {
+    padding: 1px 2px;
+    font-size: 0.7rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+:deep(.fc-timegrid-event) {
+  border-radius: 4px;
+  
+  @media (max-width: 480px) {
+    font-size: 0.7rem;
+  }
+}
+
+:deep(.fc-more-link) {
+  @media (max-width: 480px) {
+    font-size: 0.7rem;
+    padding: 2px 4px;
+  }
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+
+  &.pending {
+    background: #fed7aa;
+    color: #9a3412;
+  }
+
+  &.confirmed {
+    background: #dbeafe;
+    color: #1d4ed8;
+  }
+
+  &.cancelled {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+
+  &.completed {
+    background: #bbf7d0;
+    color: #15803d;
+  }
+}
+
+.white-space-preline {
+  white-space: pre-line;
+}
+
+/* Booking Detail Modal Responsive */
+::v-deep .booking-calendar-modal-wrapper {
+  .modal-dialog {
+    @media (max-width: 768px) {
+      max-width: 100% !important;
+      margin: 0 !important;
+      width: 100% !important;
+    }
+  }
+
+  .modal-content {
+    @media (max-width: 768px) {
+      border-radius: 0 !important;
+      min-height: 100vh !important;
+      height: 100vh !important;
+    }
+  }
+  
+  .modal-body {
+    @media (max-width: 768px) {
+      padding: 1rem !important;
+      overflow-y: auto !important;
+    }
+    
+    @media (max-width: 480px) {
+      padding: 0.75rem !important;
+    }
+  }
+  
+  .modal-header {
+    @media (max-width: 768px) {
+      padding: 1rem !important;
+      border-bottom: 2px solid #f1f5f9;
+    }
+    
+    @media (max-width: 480px) {
+      padding: 0.75rem !important;
+      
+      .modal-title {
+        font-size: 1rem !important;
+      }
+    }
+  }
+}
+
+/* Responsive columns in modal */
+@media (max-width: 768px) {
+  ::v-deep .booking-calendar-modal-wrapper {
+    .row {
+      margin-left: -0.5rem;
+      margin-right: -0.5rem;
+    }
+    
+    [class*="col-"] {
+      padding-left: 0.5rem;
+      padding-right: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+    
+    strong {
+      font-size: 0.875rem;
+      display: block;
+      margin-bottom: 0.25rem;
+      color: #64748b;
+    }
+    
+    .status-badge {
+      font-size: 0.7rem;
+      padding: 0.35rem 0.7rem;
+    }
+  }
+}
+
+@media (max-width: 991px) {
+  .bookings-page-modern {
+    padding: 1rem;
+  }
+
+  .control-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 1rem;
+  }
+
+  .control-left,
+  .control-right {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .control-right {
+    flex-direction: column;
+
+    .action-btn {
+      width: 100%;
+      justify-content: center;
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .bookings-page-modern {
+    padding: 0.75rem;
+  }
+  
+  .page-wrapper {
+    max-width: 100%;
+  }
+
+  .control-bar {
+    padding: 0.875rem;
+    border-radius: 12px;
+    margin-bottom: 1rem;
+  }
+
+  .page-title {
+    font-size: 1rem;
+  }
+
+  .calendar-card {
+    border-radius: 12px;
+    padding: 0.75rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .bookings-page-modern {
+    padding: 0.5rem;
+    background: #f5f7fa;
+  }
+
+  .control-bar {
+    padding: 0.75rem;
+    border-radius: 8px;
+    margin-bottom: 0.75rem;
+  }
+
+  .page-title {
+    font-size: 0.9rem;
+  }
+
+  .control-right {
+    gap: 0.5rem;
+    
+    .action-btn {
+      padding: 0.35rem 0.75rem;
+      font-size: 0.7rem;
+      
+      i {
+        font-size: 0.8rem;
+      }
+      
+      span {
+        font-size: 0.7rem;
+      }
+    }
+  }
+}
+</style>
+
+
+
+
+
+
+
+
+
+
+
+

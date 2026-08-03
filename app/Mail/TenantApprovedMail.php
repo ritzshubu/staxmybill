@@ -15,7 +15,9 @@ class TenantApprovedMail extends Mailable
     public string $tenantUrl;
     public string $loginUrl;
     public string $appName;
-    public ?string $locale;
+    // NOTE: $locale is inherited (untyped) from Mailable — redeclaring it with
+    // a type is a PHP fatal error. Assigning it also makes Laravel render the
+    // mail in that locale.
 
     public function __construct(string $companyName, string $tenantUrl, string $loginUrl, string $appName, ?string $locale = null)
     {

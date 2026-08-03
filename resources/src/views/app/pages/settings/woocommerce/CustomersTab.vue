@@ -1,14 +1,14 @@
 <template>
-  <div class="wc-gradient-stats">
+  <div>
     <b-alert variant="info" show class="info-alert-modern mb-4">
       <div class="d-flex align-items-start">
-        <i class="i-Information mr-3 mt-1"></i>
+        <lucide-icon class="mr-3 mt-1" name="info" />
         <div>
           <strong>Two-way customer sync:</strong> Sync customers between Stocky and WooCommerce.<br>
           <strong>Email is required</strong> for sync; customers without email are skipped.<br>
           Matching uses <strong>Email</strong> as the unique identifier to prevent duplicates.<br>
           <span v-if="lastSyncResult" class="d-block mt-2">
-            <i class="i-Check-2 mr-1 text-success"></i>
+            <lucide-icon class="mr-1 text-success" name="check-check" />
             Last sync: 
             <span v-if="lastSyncResult.created > 0">Created: <strong>{{ lastSyncResult.created }}</strong></span>
             <span v-if="lastSyncResult.created > 0 && lastSyncResult.updated > 0"> · </span>
@@ -24,7 +24,7 @@
       <!-- Stocky Customers Tab -->
       <b-tab title="Stocky Customers" active>
         <template slot="title">
-          <i class="i-User mr-2"></i>
+          <lucide-icon class="mr-2" name="user" />
           Stocky Customers
           <span v-if="loadingStockyTab" class="mini-spinner ml-2"></span>
         </template>
@@ -36,7 +36,7 @@
           <div class="d-flex flex-wrap align-items-center">
             <b-button variant="info" class="btn-action-primary mr-3 mb-2 d-inline-flex align-items-center" @click="manualSync('push')" :disabled="syncing || syncMode !== null">
               <template v-if="!syncing || syncMode !== 'push'">
-                <i class="i-Arrow-Right mr-2"></i>
+                <lucide-icon class="mr-2" name="arrow-right" />
                 Sync Stocky to WooCommerce
               </template>
               <template v-else>
@@ -45,7 +45,7 @@
               </template>
             </b-button>
             <b-button variant="danger" size="sm" class="btn-action-danger mr-2 mb-2" :disabled="resetting" @click="resetSync">
-              <i class="i-Reset mr-1"></i>
+              <lucide-icon class="mr-1" name="refresh-ccw" />
               <span v-if="!resetting">Reset Sync State</span>
               <span v-else>Resetting...</span>
             </b-button>
@@ -56,7 +56,7 @@
         <div class="stats-dashboard mb-4">
           <div class="stat-card total-customers">
             <div class="stat-icon-wrapper">
-              <i class="i-User stat-icon"></i>
+              <lucide-icon class="stat-icon" name="user" />
             </div>
             <div class="stat-content">
               <div class="stat-value">{{ stockyStats.total }}</div>
@@ -67,7 +67,7 @@
 
           <div class="stat-card synced-customers">
             <div class="stat-icon-wrapper">
-              <i class="i-Check-2 stat-icon"></i>
+              <lucide-icon class="stat-icon" name="check-check" />
             </div>
             <div class="stat-content">
               <div class="stat-value">{{ stockyStats.synced }}</div>
@@ -78,7 +78,7 @@
 
           <div class="stat-card unsynced-customers">
             <div class="stat-icon-wrapper">
-              <i class="i-Pause stat-icon"></i>
+              <lucide-icon class="stat-icon" name="pause" />
             </div>
             <div class="stat-content">
               <div class="stat-value">{{ stockyStats.unsynced }}</div>
@@ -114,10 +114,10 @@
             <template slot="table-row" slot-scope="props">
                 <span v-if="props.column.field === 'sync_status'">
                   <b-badge v-if="props.row.woocommerce_id && parseInt(props.row.woocommerce_id, 10) > 0" variant="success">
-                    <i class="i-Check-2 mr-1"></i> Synced
+                    <lucide-icon class="mr-1" name="check-check" /> Synced
                   </b-badge>
                   <b-badge v-else variant="warning">
-                    <i class="i-Pause mr-1"></i> Not Synced
+                    <lucide-icon class="mr-1" name="pause" /> Not Synced
                   </b-badge>
                 </span>
               <span v-else-if="props.column.field === 'actions'">
@@ -128,7 +128,7 @@
                   :disabled="syncingCustomerId === props.row.id"
                 >
                   <template v-if="syncingCustomerId !== props.row.id">
-                    <i class="i-Arrow-Right mr-1"></i> Sync
+                    <lucide-icon class="mr-1" name="arrow-right" /> Sync
                   </template>
                   <template v-else>
                     <span class="mini-spinner mr-1"></span> Syncing...
@@ -144,7 +144,7 @@
       <!-- WooCommerce Customers Tab -->
       <b-tab title="WooCommerce Customers">
         <template slot="title">
-          <i class="i-Shopping-Bag mr-2"></i>
+          <lucide-icon class="mr-2" name="shopping-bag" />
           WooCommerce Customers
           <span v-if="loadingWooTab" class="mini-spinner ml-2"></span>
         </template>
@@ -156,7 +156,7 @@
           <div class="d-flex flex-wrap align-items-center">
             <b-button variant="success" class="btn-action-secondary mr-3 mb-2 d-inline-flex align-items-center" @click="manualSync('pull')" :disabled="syncing || syncMode !== null">
               <template v-if="!syncing || syncMode !== 'pull'">
-                <i class="i-Arrow-Left mr-2"></i>
+                <lucide-icon class="mr-2" name="arrow-left" />
                 Sync WooCommerce to Stocky
               </template>
               <template v-else>
@@ -165,7 +165,7 @@
               </template>
             </b-button>
             <b-button variant="danger" size="sm" class="btn-action-danger mr-2 mb-2" :disabled="resetting" @click="resetSync">
-              <i class="i-Reset mr-1"></i>
+              <lucide-icon class="mr-1" name="refresh-ccw" />
               <span v-if="!resetting">Reset Sync State</span>
               <span v-else>Resetting...</span>
             </b-button>
@@ -176,7 +176,7 @@
         <div class="stats-dashboard mb-4">
           <div class="stat-card total-customers">
             <div class="stat-icon-wrapper">
-              <i class="i-User stat-icon"></i>
+              <lucide-icon class="stat-icon" name="user" />
             </div>
             <div class="stat-content">
               <div class="stat-value">{{ wooStats.total }}</div>
@@ -187,7 +187,7 @@
 
           <div class="stat-card synced-customers">
             <div class="stat-icon-wrapper">
-              <i class="i-Check-2 stat-icon"></i>
+              <lucide-icon class="stat-icon" name="check-check" />
             </div>
             <div class="stat-content">
               <div class="stat-value">{{ wooStats.synced }}</div>
@@ -198,7 +198,7 @@
 
           <div class="stat-card unsynced-customers">
             <div class="stat-icon-wrapper">
-              <i class="i-Pause stat-icon"></i>
+              <lucide-icon class="stat-icon" name="pause" />
             </div>
             <div class="stat-content">
               <div class="stat-value">{{ wooStats.unsynced }}</div>
@@ -234,10 +234,10 @@
             <template slot="table-row" slot-scope="props">
               <span v-if="props.column.field === 'sync_status'">
                 <b-badge v-if="props.row.sync_status === 'synced'" variant="success">
-                  <i class="i-Check-2 mr-1"></i> Synced
+                  <lucide-icon class="mr-1" name="check-check" /> Synced
                 </b-badge>
                 <b-badge v-else variant="warning">
-                  <i class="i-Pause mr-1"></i> Not Synced
+                  <lucide-icon class="mr-1" name="pause" /> Not Synced
                 </b-badge>
               </span>
               <span v-else-if="props.column.field === 'actions'">
@@ -248,7 +248,7 @@
                   :disabled="syncingCustomerId === props.row.id"
                 >
                   <template v-if="syncingCustomerId !== props.row.id">
-                    <i class="i-Arrow-Left mr-1"></i> Sync
+                    <lucide-icon class="mr-1" name="arrow-left" /> Sync
                   </template>
                   <template v-else>
                     <span class="mini-spinner mr-1"></span> Syncing...
@@ -264,7 +264,7 @@
       <!-- Sync Issues Tab -->
       <b-tab>
         <template slot="title">
-          <i class="i-Warning mr-2"></i>
+          <lucide-icon class="mr-2" name="alert-triangle" />
           Sync Issues
           <span v-if="loadingIssuesTab" class="mini-spinner ml-2"></span>
           <b-badge v-if="issuesTotalRows > 0" variant="danger" class="ml-2">{{ issuesTotalRows }}</b-badge>
@@ -993,3 +993,196 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.info-alert-modern {
+  border-radius: 12px;
+  border-left: 4px solid #17a2b8;
+  background: linear-gradient(135deg, #e0f7fa 0%, #ffffff 100%);
+  padding: 1.25rem;
+}
+
+.stats-dashboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.stat-card {
+  position: relative;
+  background: white;
+  border-radius: 16px;
+  padding: 1.75rem;
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.stat-card:hover {
+  transform: translateY(-8px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+}
+
+.stat-decoration {
+  position: absolute;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  opacity: 0.08;
+  top: -30px;
+  right: -30px;
+}
+
+.stat-icon-wrapper {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+}
+
+.stat-icon {
+  font-size: 28px;
+  color: white;
+}
+
+.stat-content {
+  flex: 1;
+  z-index: 1;
+}
+
+.stat-value {
+  font-size: 2.25rem;
+  font-weight: 800;
+  line-height: 1;
+  margin-bottom: 0.5rem;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.stat-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.stat-card.total-customers .stat-icon-wrapper {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.stat-card.total-customers .stat-decoration {
+  background: #667eea;
+}
+
+.stat-card.synced-customers .stat-icon-wrapper {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+}
+
+.stat-card.synced-customers .stat-decoration {
+  background: #10b981;
+}
+
+.stat-card.synced-customers .stat-value {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.stat-card.unsynced-customers .stat-icon-wrapper {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+}
+
+.stat-card.unsynced-customers .stat-decoration {
+  background: #f59e0b;
+}
+
+.stat-card.unsynced-customers .stat-value {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.action-card {
+  border-radius: 12px;
+  border: none;
+  padding: 1.5rem;
+  background: #f8f9fa;
+}
+
+.btn-action-primary {
+  border-radius: 8px;
+  padding: 0.75rem 1.5rem;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(23, 162, 184, 0.3);
+  transition: all 0.3s ease;
+}
+
+.btn-action-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(23, 162, 184, 0.4);
+}
+
+.btn-action-secondary {
+  border-radius: 8px;
+  padding: 0.75rem 1.5rem;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(40, 167, 69, 0.3);
+  transition: all 0.3s ease;
+}
+
+.btn-action-secondary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(40, 167, 69, 0.4);
+}
+
+.btn-action-bidirectional {
+  border-radius: 8px;
+  padding: 0.75rem 1.5rem;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(255, 193, 7, 0.3);
+  transition: all 0.3s ease;
+}
+
+.btn-action-bidirectional:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(255, 193, 7, 0.4);
+}
+
+.btn-action-danger {
+  border-radius: 8px;
+  font-weight: 600;
+  transition: all 0.3s ease;
+}
+
+.btn-action-danger:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.mini-spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(23, 162, 184, 0.2);
+  border-top-color: #17a2b8;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+</style>

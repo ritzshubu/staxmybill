@@ -96,8 +96,17 @@
                             <span>{{detail.code}}</span>
                             <br>
                             <span class="badge badge-success">{{detail.name}}</span>
+                            <div v-if="detail.is_batch_tracked" class="mt-1">
+                              <span
+                                class="badge"
+                                style="background:#eef2ff; color:#4f46e5; font-weight:600; letter-spacing:0.3px;"
+                                :title="$t('Auto_FEFO_Hint') || 'Oldest-expiring batches will be auto-allocated (FEFO) when this return is completed.'"
+                              >
+                                <lucide-icon name="package" style="margin-right:3px;" />{{ $t('Batches') || 'Batches' }} · FEFO
+                              </span>
+                            </div>
                           </td>
-                          <td>{{currentUser.currency}} {{formatNumber(detail.Net_cost, 3)}}</td>
+                          <td>{{currentUser.currency}} {{formatNumber(detail.Net_cost, priceDecimals)}}</td>
                           <td>
                             <span
                               class="badge badge-outline-warning"
@@ -133,9 +142,9 @@
                               </b-input-group>
                             </div>
                           </td>
-                          <td>{{currentUser.currency}} {{formatNumber(detail.DiscountNet * detail.quantity, 2)}}</td>
-                          <td>{{currentUser.currency}} {{formatNumber(detail.taxe * detail.quantity , 2)}}</td>
-                          <td>{{currentUser.currency}} {{detail.subtotal.toFixed(2)}}</td>
+                          <td>{{currentUser.currency}} {{formatNumber(detail.DiscountNet * detail.quantity, priceDecimals)}}</td>
+                          <td>{{currentUser.currency}} {{formatNumber(detail.taxe * detail.quantity , priceDecimals)}}</td>
+                          <td>{{currentUser.currency}} {{detail.subtotal.toFixed(priceDecimals)}}</td>
                          
                         </tr>
                       </tbody>
@@ -149,16 +158,16 @@
                       <tr>
                         <td class="bold">{{$t('OrderTax')}}</td>
                         <td>
-                          <span>{{currentUser.currency}} {{purchase_return.TaxNet.toFixed(2)}} ({{formatNumber(purchase_return.tax_rate ,2)}} %)</span>
+                          <span>{{currentUser.currency}} {{purchase_return.TaxNet.toFixed(priceDecimals)}} ({{formatNumber(purchase_return.tax_rate ,2)}} %)</span>
                         </td>
                       </tr>
                       <tr>
                         <td class="bold">{{$t('Discount')}}</td>
-                        <td>{{currentUser.currency}} {{purchase_return.discount.toFixed(2)}}</td>
+                        <td>{{currentUser.currency}} {{purchase_return.discount.toFixed(priceDecimals)}}</td>
                       </tr>
                       <tr>
                         <td class="bold">{{$t('Shipping')}}</td>
-                        <td>{{currentUser.currency}} {{purchase_return.shipping.toFixed(2)}}</td>
+                        <td>{{currentUser.currency}} {{purchase_return.shipping.toFixed(priceDecimals)}}</td>
                       </tr>
                       <tr>
                         <td>
@@ -167,7 +176,7 @@
                         <td>
                           <span
                             class="font-weight-bold"
-                          >{{currentUser.currency}} {{GrandTotal.toFixed(2)}}</span>
+                          >{{currentUser.currency}} {{GrandTotal.toFixed(priceDecimals)}}</span>
                         </td>
                       </tr>
                     </tbody>
@@ -259,7 +268,7 @@
 
                 <b-col md="12">
                   <b-form-group>
-                    <b-button variant="primary" @click="Submit_purchase_return" :disabled="SubmitProcessing"><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+                    <b-button variant="primary" @click="Submit_purchase_return" :disabled="SubmitProcessing"><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
                      <div v-once class="typo__p" v-if="SubmitProcessing">
                       <div class="spinner sm spinner-primary mt-3"></div>
                     </div>
@@ -277,6 +286,7 @@
 
 <script>
 import { mapActions, mapGetters } from "vuex";
+import { getPriceDecimals } from "../../../../utils/priceFormat";
 import NProgress from "nprogress";
 
 export default {
@@ -308,7 +318,11 @@ export default {
   },
 
   computed: {
-    ...mapGetters(["currentUser"])
+    ...mapGetters(["currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    }
   },
 
   methods: {
@@ -443,7 +457,7 @@ export default {
           this.purchase_return.shipping
       );
 
-      var grand_total =  this.GrandTotal.toFixed(2);
+      var grand_total =  this.GrandTotal.toFixed(this.priceDecimals);
       this.GrandTotal = parseFloat(grand_total);
     },
 

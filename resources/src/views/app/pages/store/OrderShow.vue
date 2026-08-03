@@ -6,11 +6,14 @@
     <div v-if="loading" class="loading_page spinner spinner-primary mr-3"></div>
 
     <b-card v-else class="wrapper">
-      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-3">
         <h5 class="mb-0">{{ code }}</h5>
         <div class="d-flex align-items-center">
           <b-badge :variant="badgeVariant(order.status)" class="mr-2 text-uppercase">
             {{ order.status }}
+          </b-badge>
+          <b-badge v-if="order.has_preorder_items" variant="warning" class="mr-2">
+            {{ $t('HasPreorderItems') }}
           </b-badge>
         </div>
       </div>
@@ -31,7 +34,12 @@
                 </thead>
                 <tbody>
                   <tr v-for="it in order.items" :key="it.id">
-                    <td>{{ it.name }}</td>
+                    <td>
+                      {{ it.name }}
+                      <b-badge v-if="it.is_preorder" variant="warning" class="ml-1">
+                        {{ $t('PreOrder') }}
+                      </b-badge>
+                    </td>
                     <td>{{ it.qty }}</td>
                     <td>{{ currency(it.price) }}</td>
                     <td class="text-right">{{ currency(it.price * it.qty) }}</td>
@@ -61,6 +69,22 @@
             <h6>Warehouse</h6>
             <div class="text-muted">
               {{ order.warehouse_name || '-' }}
+            </div>
+          </b-card>
+
+          <b-card class="mb-3">
+            <h6>{{ $t('Payment') }}</h6>
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted">{{ $t('Method') }}</span>
+              <b-badge :variant="paymentMethodVariant(order.payment_method)">
+                {{ paymentMethodLabel(order.payment_method) }}
+              </b-badge>
+            </div>
+            <div class="d-flex justify-content-between">
+              <span class="text-muted">{{ $t('Status') }}</span>
+              <b-badge :variant="order.payment_status === 'paid' ? 'success' : 'warning'">
+                {{ order.payment_status || 'pending' }}
+              </b-badge>
             </div>
           </b-card>
 
@@ -128,6 +152,12 @@ export default {
 
     badgeVariant(s){
       return { pending:'warning', confirmed:'success', cancelled:'danger' }[s] || 'secondary'
+    },
+    paymentMethodLabel(m) {
+      return { credit_card: 'Credit Card', mobile_money: 'Mobile Money', cod: 'Cash on Delivery' }[m] || m || 'N/A'
+    },
+    paymentMethodVariant(m) {
+      return { credit_card: 'primary', mobile_money: 'info', cod: 'secondary' }[m] || 'secondary'
     },
     async fetch(){
       try{

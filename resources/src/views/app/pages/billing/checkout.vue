@@ -5,7 +5,7 @@
     <div v-else class="billing-page">
       <div class="mb-3">
         <router-link to="/app/billing/change-plan" class="text-muted small text-decoration-none">
-          <i class="i-Arrow-Left mr-1"></i> {{ $t('Back_to_plans') || 'Back to plans' }}
+          <lucide-icon name="arrow-left" class="mr-1" /> {{ $t('Back_to_plans') || 'Back to plans' }}
         </router-link>
       </div>
 
@@ -13,7 +13,7 @@
       <div v-if="pendingUpgrade" class="pending-upgrade-alert mb-4">
         <div class="d-flex align-items-start gap-3">
           <div class="pending-upgrade-icon">
-            <i class="i-Clock"></i>
+            <lucide-icon name="clock" />
           </div>
           <div>
             <h5 class="mb-1">{{ $t('Pending_Upgrade') || 'Pending Upgrade Request' }}</h5>
@@ -23,7 +23,7 @@
               {{ $t('Pending_upgrade_checkout_block') || 'You cannot submit a new request until the pending one is processed or cancelled.' }}
             </p>
             <router-link to="/app/billing/current-plan" class="btn btn-outline-secondary btn-sm">
-              <i class="i-Arrow-Left mr-1"></i> {{ $t('Back_to_plan') || 'Back to Current Plan' }}
+              <lucide-icon name="arrow-left" class="mr-1" /> {{ $t('Back_to_plan') || 'Back to Current Plan' }}
             </router-link>
           </div>
         </div>
@@ -33,7 +33,7 @@
         <!-- Order summary (right on desktop) -->
         <div class="col-lg-5 order-lg-2 mb-4">
           <div class="billing-card sticky-card">
-            <div class="billing-card-header"><i class="i-Receipt mr-2"></i>{{ $t('Order_Summary') || 'Order Summary' }}</div>
+            <div class="billing-card-header"><lucide-icon name="receipt" class="mr-2" />{{ $t('Order_Summary') || 'Order Summary' }}</div>
             <div class="billing-card-body">
               <div class="summary-row"><span class="text-muted">{{ $t('Plan') || 'Plan' }}</span><span class="fw-bold">{{ plan.name }}</span></div>
               <div class="summary-row"><span class="text-muted">{{ $t('Billing_Cycle') || 'Billing Cycle' }}</span><span class="fw-bold">{{ selectedCycleLabel }}</span></div>
@@ -47,7 +47,7 @@
               </div>
 
               <div v-if="isUpgrade !== null" class="upgrade-note mt-3">
-                <i class="i-Information mr-1"></i>
+                <lucide-icon name="info" class="mr-1" />
                 <span v-if="isUpgrade">{{ $t('Upgrade_note') || 'Your current plan will be replaced immediately after payment.' }}</span>
                 <span v-else>{{ $t('Downgrade_note') || 'Your new plan will start immediately after payment.' }}</span>
               </div>
@@ -56,10 +56,10 @@
               <div class="mt-3 pt-3 summary-included">
                 <div class="small fw-bold text-muted text-uppercase mb-2">{{ $t('Included') || 'Included' }}</div>
                 <div v-for="(limit, key) in plan.limits" :key="'l'+key" class="d-flex align-items-center gap-1 mb-1 small">
-                  <i class="i-Yes text-success"></i> {{ limit.display }} {{ limit.label }}
+                  <lucide-icon name="check" class="text-success" /> {{ limit.display }} {{ limit.label }}
                 </div>
                 <div v-for="(feat, key) in plan.features" :key="'f'+key" class="d-flex align-items-center gap-1 mb-1 small">
-                  <i class="i-Yes text-success"></i> {{ feat.label }}
+                  <lucide-icon name="check" class="text-success" /> {{ feat.label }}
                 </div>
               </div>
             </div>
@@ -70,7 +70,7 @@
         <div class="col-lg-7 order-lg-1">
           <!-- Billing cycle -->
           <div class="billing-card mb-4">
-            <div class="billing-card-header"><i class="i-Calendar mr-2"></i>{{ $t('Billing_Cycle') || 'Billing Cycle' }}</div>
+            <div class="billing-card-header"><lucide-icon name="calendar" class="mr-2" />{{ $t('Billing_Cycle') || 'Billing Cycle' }}</div>
             <div class="billing-card-body">
               <div class="d-flex gap-3">
                 <label :class="['cycle-option flex-fill', { selected: selectedCycle === 'monthly' }]">
@@ -102,10 +102,10 @@
 
           <!-- Payment gateway -->
           <div class="billing-card mb-4">
-            <div class="billing-card-header"><i class="i-Credit-Card mr-2"></i>{{ $t('Payment_Method') || 'Payment Method' }}</div>
+            <div class="billing-card-header"><lucide-icon name="credit-card" class="mr-2" />{{ $t('Payment_Method') || 'Payment Method' }}</div>
             <div class="billing-card-body">
               <div v-if="gateways.length === 0" class="text-center py-4">
-                <i class="i-Warning1 text-warning no-gateways-icon"></i>
+                <lucide-icon name="alert-triangle" class="text-warning no-gateways-icon" />
                 <p class="text-muted mt-2">{{ $t('No_gateways') || 'No payment gateways available. Please contact support.' }}</p>
               </div>
               <div v-else class="d-flex flex-column gap-2">
@@ -115,7 +115,7 @@
                   <div class="gateway-card">
                     <div class="d-flex align-items-center gap-3">
                       <div class="gateway-icon" :style="{ background: gw.color + '15' }">
-                        <i :class="mapGatewayIcon(gw.icon)" :style="{ color: gw.color }"></i>
+                        <lucide-icon :name="mapGatewayIcon(gw.icon)" :style="{ color: gw.color }" />
                       </div>
                       <div>
                         <div class="fw-bold small">{{ gw.label }}</div>
@@ -133,7 +133,7 @@
 
           <!-- Bank Transfer Details (shown only when offline is selected) -->
           <div v-if="isOfflinePayment" class="billing-card mb-4">
-            <div class="billing-card-header"><i class="i-Bank mr-2"></i>{{ $t('Bank_Transfer_Details') || 'Bank Transfer Details' }}</div>
+            <div class="billing-card-header"><lucide-icon name="landmark" class="mr-2" />{{ $t('Bank_Transfer_Details') || 'Bank Transfer Details' }}</div>
             <div class="billing-card-body">
               <!-- Amount to transfer -->
               <div class="offline-amount-box mb-3">
@@ -177,7 +177,7 @@
 
               <!-- No bank details warning -->
               <div v-if="!hasBankDetails" class="alert alert-warning d-flex align-items-center gap-2 mb-3 small">
-                <i class="i-Warning1"></i>
+                <lucide-icon name="alert-triangle" />
                 {{ $t('Bank_details_not_configured') || 'Bank details are not configured yet. Please contact support.' }}
               </div>
 
@@ -186,7 +186,7 @@
               <!-- Proof of payment upload -->
               <div class="mb-2">
                 <label class="fw-bold small-label mb-2">
-                  <i class="i-Upload mr-1"></i> {{ $t('Upload_Proof') || 'Upload Proof of Payment' }} <span class="text-danger">*</span>
+                  <lucide-icon name="upload" class="mr-1" /> {{ $t('Upload_Proof') || 'Upload Proof of Payment' }} <span class="text-danger">*</span>
                 </label>
                 <div class="offline-upload-area"
                   @click="$refs.proofInput.click()"
@@ -196,15 +196,15 @@
                   :class="{ 'drag-over': dragOver }">
                   <input ref="proofInput" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" class="d-none" @change="onProofSelected">
                   <div v-if="!proofFile" class="text-center">
-                    <i class="i-Upload upload-icon"></i>
+                    <lucide-icon name="upload" class="upload-icon" />
                     <p class="mb-1 fw-bold small-label">{{ $t('Click_or_drag') || 'Click or drag file here' }}</p>
                     <p class="mb-0 text-muted tiny-text">{{ $t('File_formats') || 'JPG, PNG, WebP or PDF (max 5MB)' }}</p>
                   </div>
                   <div v-else class="text-center">
-                    <i class="i-File-Text upload-icon-success"></i>
+                    <lucide-icon name="file-text" class="upload-icon-success" />
                     <p class="mb-0 fw-bold small-label">{{ proofFile.name }}</p>
                     <button type="button" class="btn btn-sm btn-outline-danger mt-2" @click.stop="removeProof">
-                      <i class="i-Close"></i> {{ $t('Remove') || 'Remove' }}
+                      <lucide-icon name="x" /> {{ $t('Remove') || 'Remove' }}
                     </button>
                   </div>
                 </div>
@@ -215,11 +215,11 @@
           <!-- Submit -->
           <button v-if="gateways.length > 0" @click="submitPayment" :disabled="processing" class="btn btn-primary w-100 py-2">
             <span v-if="processing" class="spinner-border spinner-border-sm mr-2"></span>
-            <i v-else class="i-Lock mr-1"></i>
+            <lucide-icon v-else name="lock" class="mr-1" />
             {{ processing ? ($t('Processing') || 'Processing...') : submitButtonText }}
           </button>
           <p class="text-center text-muted small mt-3">
-            <i class="i-Lock mr-1"></i>
+            <lucide-icon name="lock" class="mr-1" />
             {{ isOfflinePayment ? ($t('Proof_review_note') || 'Your proof will be reviewed by our team. Your plan activates after approval.') : ($t('Payment_secure') || 'Your payment is secured and encrypted. You will be redirected to complete payment.') }}
           </p>
         </div>
@@ -278,16 +278,16 @@ export default {
   methods: {
     mapGatewayIcon(biIcon) {
       const map = {
-        'bi-credit-card-2-front': 'i-Billing',
-        'bi-credit-card':         'i-Billing',
-        'bi-paypal':              'i-Paypal',
-        'bi-currency-rupee':      'i-Coins',
-        'bi-cash-stack':          'i-Money-2',
-        'bi-cash-coin':           'i-Coins',
-        'bi-wallet2':             'i-Wallet',
-        'bi-bank':                'i-Bank',
+        'bi-credit-card-2-front': 'receipt',
+        'bi-credit-card':         'receipt',
+        'bi-paypal':              'wallet',
+        'bi-currency-rupee':      'coins',
+        'bi-cash-stack':          'banknote',
+        'bi-cash-coin':           'coins',
+        'bi-wallet2':             'wallet',
+        'bi-bank':                'landmark',
       };
-      return map[biIcon] || 'i-Billing';
+      return map[biIcon] || 'receipt';
     },
     async fetchCheckoutData() {
       this.loading = true;

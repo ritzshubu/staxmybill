@@ -55,4 +55,14 @@ class Purchase extends Model
     {
         return $this->hasMany('App\Models\PurchaseDocument', 'purchase_id');
     }
+
+    public function extra_charges()
+    {
+        return $this->hasMany('App\Models\PurchaseExtraCharge', 'purchase_id')->whereNull('deleted_at');
+    }
+
+    public function custom_fields()
+    {
+        return $this->hasMany('App\Models\PurchaseCustomField', 'purchase_id')->whereNull('deleted_at');
+    }
 }

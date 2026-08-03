@@ -64,7 +64,7 @@
                       <div class="col-md-6">
                         <button type="submit" :disabled="Submit_Processing" class="btn btn-primary">
                           <span v-if="Submit_Processing" class="spinner-border spinner-border-sm" role="status"
-                            aria-hidden="true"></span> <i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}
+                            aria-hidden="true"></span> <lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}
                         </button>
                       </div>
                     </div>
@@ -102,7 +102,7 @@
                       <div class="col-md-6">
                         <button type="submit" :disabled="Submit_Processing" class="btn btn-primary">
                           <span v-if="Submit_Processing" class="spinner-border spinner-border-sm" role="status"
-                            aria-hidden="true"></span> <i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}
+                            aria-hidden="true"></span> <lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}
                         </button>
                       </div>
                     </div>
@@ -139,7 +139,7 @@
                       <div class="col-md-6">
                         <button type="submit" :disabled="Submit_Processing" class="btn btn-primary">
                           <span v-if="Submit_Processing" class="spinner-border spinner-border-sm" role="status"
-                            aria-hidden="true"></span> <i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}
+                            aria-hidden="true"></span> <lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}
                         </button>
                       </div>
                     </div>
@@ -176,7 +176,7 @@
                       <div class="col-md-6">
                         <button type="submit" :disabled="Submit_Processing" class="btn btn-primary">
                           <span v-if="Submit_Processing" class="spinner-border spinner-border-sm" role="status"
-                            aria-hidden="true"></span> <i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}
+                            aria-hidden="true"></span> <lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}
                         </button>
                       </div>
                     </div>
@@ -225,7 +225,7 @@
                       <div class="col-md-6">
                         <button type="submit" :disabled="Submit_Processing" class="btn btn-primary">
                           <span v-if="Submit_Processing" class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-                          <i class="i-Yes me-2 font-weight-bold"></i> {{ $t('submit') }}
+                          <lucide-icon class="me-2 font-weight-bold" name="check" /> {{ $t('submit') }}
                         </button>
                       </div>
                     </div>
@@ -280,7 +280,7 @@
                       <div class="col-md-6">
                         <button type="submit" :disabled="Submit_Processing" class="btn btn-primary">
                           <span v-if="Submit_Processing" class="spinner-border spinner-border-sm" role="status"
-                            aria-hidden="true"></span> <i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}
+                            aria-hidden="true"></span> <lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}
                         </button>
                       </div>
                     </div>
@@ -317,7 +317,7 @@
                       <div class="col-md-6">
                         <button type="submit" :disabled="Submit_Processing" class="btn btn-primary">
                           <span v-if="Submit_Processing" class="spinner-border spinner-border-sm" role="status"
-                            aria-hidden="true"></span> <i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}
+                            aria-hidden="true"></span> <lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}
                         </button>
                       </div>
                     </div>

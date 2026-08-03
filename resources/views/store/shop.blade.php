@@ -8,19 +8,20 @@
 @endphp
 
 {{-- ===== Top bar ===== --}}
-<section class="shop-hero border-bottom bg-gradient-subtle">
-  <div class="container py-4">
-    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+<section class="border-b border-line-subtle"
+         style="background: linear-gradient(135deg, rgb(var(--color-accent-500) / .04), rgb(var(--color-bg-surface)));">
+  <div class="container py-6">
+    <div class="flex items-end justify-between flex-wrap gap-4">
       <div>
-        <h1 class="h3 mb-1">{{ __('messages.Shop') }}</h1>
-        <div class="text-muted small">
+        <span class="section-kicker">{{ __('messages.Shop') }}</span>
+        <h1 class="section-title mt-1">{{ __('messages.Shop') }}</h1>
+        <div class="text-sm text-fg-muted mt-1">
           {{ trans_choice('messages.products', $total, ['count' => $total]) }}
-          @if($hasFilters) • {{ __('messages.FiltersApplied') }} @endif
+          @if($hasFilters) · <span class="text-accent-500">{{ __('messages.FiltersApplied') }}</span>@endif
         </div>
       </div>
 
-      <form method="get" action="{{ route('store.shop') }}" class="d-flex align-items-end gap-2 flex-wrap">
-        {{-- keep other query params when changing sort --}}
+      <form method="get" action="{{ route('store.shop') }}" class="flex items-end gap-2 flex-wrap">
         @foreach(request()->except(['sort','page']) as $k => $v)
           @if(is_array($v))
             @foreach($v as $vv)<input type="hidden" name="{{ $k }}[]" value="{{ $vv }}">@endforeach
@@ -29,32 +30,33 @@
           @endif
         @endforeach
 
-        <div class="d-flex align-items-end gap-2">
+        <div class="flex items-end gap-2">
           <div>
-            <label class="form-label small mb-1">{{ __('messages.Sort') }}</label>
-            <select name="sort" class="form-select form-select-sm">
+            <label class="form-label text-xs mb-1">{{ __('messages.Sort') }}</label>
+            <select name="sort" class="select h-9 text-sm py-1">
               <option value="latest" @selected(($sort ?? 'latest') === 'latest')>{{ __('messages.Latest') }}</option>
               <option value="price_asc" @selected($sort === 'price_asc')>{{ __('messages.PriceUp') }}</option>
               <option value="price_desc" @selected($sort === 'price_desc')>{{ __('messages.PriceDown') }}</option>
             </select>
           </div>
-          <button class="btn btn-sm btn-primary">
-            <i class="bi bi-arrow-repeat"></i> {{ __('messages.Update') }}
+          <button class="btn btn-primary btn-sm" type="submit">
+            <x-store.icon name="refresh" class="w-4 h-4" />{{ __('messages.Update') }}
           </button>
         </div>
 
-        <button class="btn btn-outline-primary d-lg-none ms-2" type="button" data-bs-toggle="offcanvas" data-bs-target="#filtersOffcanvas">
-          <i class="bi bi-funnel"></i> {{ __('messages.Filters') }}
+        <button class="btn btn-outline btn-sm lg:hidden" type="button"
+                @click="window.StoreUI.open('filtersDrawer')">
+          <x-store.icon name="filter" class="w-4 h-4" />{{ __('messages.Filters') }}
         </button>
       </form>
     </div>
   </div>
 </section>
 
-<div class="container py-4">
-  <div class="row">
+<div class="container py-8">
+  <div class="grid lg:grid-cols-[280px_1fr] gap-6">
     {{-- ===== Sidebar filters (desktop) ===== --}}
-    <aside class="col-lg-3 d-none d-lg-block">
+    <aside class="hidden lg:block">
       @include('store.partials.filters-card', [
         'q' => $q, 'cat' => $cat, 'collection' => $collection,
         'min' => $min, 'max' => $max, 'sort' => $sort,
@@ -63,7 +65,7 @@
     </aside>
 
     {{-- ===== Main content ===== --}}
-    <main class="col-lg-9">
+    <main>
       @include('store.partials.shop-product-grid', [
         's' => $s,
         'products' => $products,
@@ -81,20 +83,36 @@
   </div>
 </div>
 
-{{-- ===== Offcanvas Filters (mobile) ===== --}}
-<div class="offcanvas offcanvas-end" tabindex="-1" id="filtersOffcanvas" aria-labelledby="filtersOffcanvasLabel">
-  <div class="offcanvas-header">
-    <h5 class="offcanvas-title" id="filtersOffcanvasLabel">{{ __('messages.Filters') }}</h5>
-    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="{{ __('messages.Close') }}"></button>
-  </div>
-  <div class="offcanvas-body">
-    @include('store.partials.filters-card', [
-      'q' => $q, 'cat' => $cat, 'collection' => $collection,
-      'min' => $min, 'max' => $max, 'sort' => $sort,
-      'categories' => $categories, 'collections' => $collections,
-      'isOffcanvas' => true
-    ])
-  </div>
+{{-- ===== Drawer Filters (mobile) ===== --}}
+<div x-data="drawer()" x-cloak id="filtersDrawer">
+  <div x-show="isOpen" class="drawer-backdrop"
+       x-transition.opacity
+       @click="close()"></div>
+
+  <aside class="drawer-panel drawer-end"
+         x-show="isOpen"
+         x-transition:enter="transition-transform duration-300"
+         x-transition:enter-start="translate-x-full"
+         x-transition:enter-end="translate-x-0"
+         x-transition:leave="transition-transform duration-200"
+         x-transition:leave-start="translate-x-0"
+         x-transition:leave-end="translate-x-full"
+         role="dialog" aria-modal="true" aria-label="{{ __('messages.Filters') }}">
+    <div class="drawer-header">
+      <h5 class="font-semibold m-0">{{ __('messages.Filters') }}</h5>
+      <button type="button" class="btn btn-ghost btn-icon btn-sm" @click="close()" aria-label="{{ __('messages.Close') }}">
+        <x-store.icon name="x" class="w-5 h-5" />
+      </button>
+    </div>
+    <div class="drawer-body">
+      @include('store.partials.filters-card', [
+        'q' => $q, 'cat' => $cat, 'collection' => $collection,
+        'min' => $min, 'max' => $max, 'sort' => $sort,
+        'categories' => $categories, 'collections' => $collections,
+        'isDrawer' => true
+      ])
+    </div>
+  </aside>
 </div>
 
 @include('store.partials.shop-modals-scripts', ['currency' => $currency])

@@ -4,7 +4,6 @@
 
 namespace App\Jobs;
 
-use App\Jobs\Concerns\TenantAwareJob;
 use App\Models\Sale;
 use App\Services\QuickBooksService;
 use Illuminate\Bus\Queueable;
@@ -13,17 +12,12 @@ use Illuminate\Foundation\Bus\Dispatchable;
 
 class SyncSaleToQuickBooks implements ShouldQueue
 {
-    use Dispatchable, Queueable, TenantAwareJob;
+    use Dispatchable, Queueable;
 
-    public function __construct(public int $saleId, public ?string $realmId = null, ?string $tenantId = null)
-    {
-        $this->tenantId = $tenantId;
-    }
+    public function __construct(public int $saleId, public ?string $realmId = null) {}
 
     public function handle(QuickBooksService $qb): void
     {
-        $this->ensureTenantContext();
-
         $sale = Sale::with(['saleDetails.product', 'client'])->find($this->saleId);
         if (! $sale) {
             return;

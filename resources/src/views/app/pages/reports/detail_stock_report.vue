@@ -78,10 +78,10 @@
               >
               <div slot="table-actions" class="mt-2 mb-3">
                 <b-button @click="printTableOnly('sales')" size="sm" variant="outline-secondary ripple m-1">
-                  <i class="i-Printer"></i> {{ $t("print") }}
+                  <lucide-icon name="printer" /> {{ $t("print") }}
                 </b-button>
                 <b-button @click="Sales_PDF()" size="sm" variant="outline-success ripple m-1">
-                  <i class="i-File-Copy"></i> PDF
+                  <lucide-icon name="copy" /> PDF
                 </b-button>
 
                 <vue-excel-xlsx
@@ -92,7 +92,7 @@
                     :file-type="'xlsx'"
                     :sheet-name="'sales_report'"
                     >
-                    <i class="i-File-Excel"></i> EXCEL
+                    <lucide-icon name="file-spreadsheet" /> EXCEL
                 </vue-excel-xlsx>
 
               </div>
@@ -142,10 +142,10 @@
               >
               <div slot="table-actions" class="mt-2 mb-3">
                 <b-button @click="printTableOnly('quotations')" size="sm" variant="outline-secondary ripple m-1">
-                  <i class="i-Printer"></i> {{ $t("print") }}
+                  <lucide-icon name="printer" /> {{ $t("print") }}
                 </b-button>
                 <b-button @click="Quotation_PDF()" size="sm" variant="outline-success ripple m-1">
-                  <i class="i-File-Copy"></i> PDF
+                  <lucide-icon name="copy" /> PDF
                 </b-button>
 
                 <vue-excel-xlsx
@@ -156,7 +156,7 @@
                     :file-type="'xlsx'"
                     :sheet-name="'Quotation_report'"
                     >
-                    <i class="i-File-Excel"></i> EXCEL
+                    <lucide-icon name="file-spreadsheet" /> EXCEL
                 </vue-excel-xlsx>
               </div>
                 <template slot="table-row" slot-scope="props">
@@ -205,10 +205,10 @@
               >
               <div slot="table-actions" class="mt-2 mb-3">
                 <b-button @click="printTableOnly('purchases')" size="sm" variant="outline-secondary ripple m-1">
-                  <i class="i-Printer"></i> {{ $t("print") }}
+                  <lucide-icon name="printer" /> {{ $t("print") }}
                 </b-button>
                 <b-button @click="Purchase_PDF()" size="sm" variant="outline-success ripple m-1">
-                  <i class="i-File-Copy"></i> PDF
+                  <lucide-icon name="copy" /> PDF
                 </b-button>
 
                 <vue-excel-xlsx
@@ -219,7 +219,7 @@
                     :file-type="'xlsx'"
                     :sheet-name="'purchases_report'"
                     >
-                    <i class="i-File-Excel"></i> EXCEL
+                    <lucide-icon name="file-spreadsheet" /> EXCEL
                 </vue-excel-xlsx>
               </div>
                 <template slot="table-row" slot-scope="props">
@@ -268,10 +268,10 @@
               >
               <div slot="table-actions" class="mt-2 mb-3">
                 <b-button @click="printTableOnly('sales_return')" size="sm" variant="outline-secondary ripple m-1">
-                  <i class="i-Printer"></i> {{ $t("print") }}
+                  <lucide-icon name="printer" /> {{ $t("print") }}
                 </b-button>
                 <b-button @click="Sale_Return_PDF()" size="sm" variant="outline-success ripple m-1">
-                  <i class="i-File-Copy"></i> PDF
+                  <lucide-icon name="copy" /> PDF
                 </b-button>
 
                 <vue-excel-xlsx
@@ -282,7 +282,7 @@
                     :file-type="'xlsx'"
                     :sheet-name="'sales_return_report'"
                     >
-                    <i class="i-File-Excel"></i> EXCEL
+                    <lucide-icon name="file-spreadsheet" /> EXCEL
                 </vue-excel-xlsx>
               </div>
                 <template slot="table-row" slot-scope="props">
@@ -331,10 +331,10 @@
               >
                <div slot="table-actions" class="mt-2 mb-3">
                 <b-button @click="printTableOnly('purchases_return')" size="sm" variant="outline-secondary ripple m-1">
-                  <i class="i-Printer"></i> {{ $t("print") }}
+                  <lucide-icon name="printer" /> {{ $t("print") }}
                 </b-button>
                 <b-button @click="Returns_Purchase_PDF()" size="sm" variant="outline-success ripple m-1">
-                  <i class="i-File-Copy"></i> PDF
+                  <lucide-icon name="copy" /> PDF
                 </b-button>
 
                 <vue-excel-xlsx
@@ -345,7 +345,7 @@
                     :file-type="'xlsx'"
                     :sheet-name="'purchases_return_report'"
                     >
-                    <i class="i-File-Excel"></i> EXCEL
+                    <lucide-icon name="file-spreadsheet" /> EXCEL
                 </vue-excel-xlsx>
               </div>
                 <template slot="table-row" slot-scope="props">
@@ -390,10 +390,10 @@
               >
               <div slot="table-actions" class="mt-2 mb-3">
                 <b-button @click="printTableOnly('transfers')" size="sm" variant="outline-secondary ripple m-1">
-                  <i class="i-Printer"></i> {{ $t("print") }}
+                  <lucide-icon name="printer" /> {{ $t("print") }}
                 </b-button>
                 <b-button @click="Transfer_PDF()" size="sm" variant="outline-success ripple m-1">
-                  <i class="i-File-Copy"></i> PDF
+                  <lucide-icon name="copy" /> PDF
                 </b-button>
               </div>
                
@@ -424,10 +424,10 @@
               >
                <div slot="table-actions" class="mt-2 mb-3">
                 <b-button @click="printTableOnly('adjustments')" size="sm" variant="outline-secondary ripple m-1">
-                  <i class="i-Printer"></i> {{ $t("print") }}
+                  <lucide-icon name="printer" /> {{ $t("print") }}
                 </b-button>
                 <b-button @click="Adjustment_PDF()" size="sm" variant="outline-success ripple m-1">
-                  <i class="i-File-Copy"></i> PDF
+                  <lucide-icon name="copy" /> PDF
                 </b-button>
               </div>
               </vue-good-table>
@@ -449,7 +449,8 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
@@ -508,6 +509,10 @@ export default {
 
   computed: {
     ...mapGetters(["currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     columns_quotations() {
       return [
          {
@@ -1167,7 +1172,7 @@ export default {
     // to the existing toLocaleString behavior to preserve current behavior.
     formatPriceDisplay(number, dec) {
       try {
-        const decimals = Number.isInteger(dec) ? dec : 2;
+        const decimals = this.priceDecimals;
         const n = Number(number || 0);
         const key = this.price_format_key || getPriceFormatSetting({ store: this.$store });
         if (key) {
@@ -1230,11 +1235,11 @@ export default {
       }
       
       // Build table header with all columns
-      let tableHTML = '<table class="report-html-export-table">';
+      let tableHTML = '<table style="width: 100%; border-collapse: collapse; font-size: 10px;">';
       tableHTML += '<thead><tr>';
       
       columns.forEach(col => {
-        tableHTML += `<th class="report-html-export-th">${col.label}</th>`;
+        tableHTML += `<th style="border: 1px solid #ddd; padding: 6px 8px; background-color: #f5f5f5; font-weight: bold; text-align: left;">${col.label}</th>`;
       });
       tableHTML += '</tr></thead><tbody>';
       
@@ -1252,7 +1257,7 @@ export default {
             cellValue = row[col.field] || '';
           }
           
-          tableHTML += `<td class="report-html-export-td">${cellValue}</td>`;
+          tableHTML += `<td style="border: 1px solid #ddd; padding: 6px 8px; text-align: left;">${cellValue}</td>`;
         });
         tableHTML += '</tr>';
       });

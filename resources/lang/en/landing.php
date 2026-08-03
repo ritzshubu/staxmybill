@@ -80,6 +80,8 @@ return [
     'subdomain_hint_reg'       => 'Lowercase letters, numbers, and hyphens only.',
     'company_name'             => 'Your Business name',
     'admin_email'              => 'Admin email',
+    'owner_phone'              => 'Phone number (optional)',
+    'owner_phone_hint'         => 'For SMS reminders about your subscription. You can add it later.',
     'password'                 => 'Password',
     'confirm_password'         => 'Confirm Password',
     'min_chars'                => 'Min. 8 chars',
@@ -125,6 +127,26 @@ return [
 
     // ── Language switcher ───────────────────────────────
     'language'           => 'Language',
+
+    // ── Terms & Conditions ─────────────────────────────
+    'terms_and_conditions'       => 'Terms & Conditions',
+    'terms_last_updated'         => 'Last updated',
+    'terms_acceptance_title'     => 'Acceptance of Terms',
+    'terms_acceptance_text'      => 'By accessing or using our platform, you agree to be bound by these Terms & Conditions and all applicable laws and regulations.',
+    'terms_license_title'        => 'Use of Service',
+    'terms_license_text'         => 'We grant you a limited, non-exclusive, non-transferable right to access and use the service for your business operations in accordance with these terms.',
+    'terms_accounts_title'       => 'User Accounts',
+    'terms_accounts_text'        => 'You are responsible for maintaining the confidentiality of your account credentials and for all activities that occur under your account.',
+    'terms_payments_title'       => 'Payments & Subscriptions',
+    'terms_payments_text'        => 'Paid plans are billed in advance on a recurring basis. Fees are non-refundable except where required by applicable law.',
+    'terms_prohibited_title'     => 'Prohibited Activities',
+    'terms_prohibited_text'      => 'You may not misuse the service, attempt unauthorized access, disrupt the platform, or use it for any unlawful or harmful purpose.',
+    'terms_ip_title'             => 'Intellectual Property',
+    'terms_ip_text'              => 'All content, trademarks, and software associated with the platform remain the property of us or our licensors and are protected by law.',
+    'terms_liability_title'      => 'Limitation of Liability',
+    'terms_liability_text'       => 'The service is provided "as is" without warranties of any kind. We are not liable for any indirect, incidental, or consequential damages.',
+    'terms_law_title'            => 'Governing Law & Changes',
+    'terms_law_text'             => 'These terms are governed by applicable local laws. We may update them from time to time, and continued use of the service constitutes acceptance of the changes.',
 
     // ── Privacy Policy ─────────────────────────────────
     'privacy_policy'             => 'Privacy Policy',

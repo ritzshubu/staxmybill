@@ -44,14 +44,14 @@
                     class="mr-2"
                     @click.stop="editCategory(props.row)"
                   >
-                    <i class="i-Edit"></i>
+                    <lucide-icon name="pencil" />
                   </b-button>
                   <b-button
                     size="sm"
                     variant="outline-danger"
                     @click.stop="removeCategory(props.row)"
                   >
-                    <i class="i-Close-Window"></i>
+                    <lucide-icon name="x" />
                   </b-button>
                 </span>
               </template>

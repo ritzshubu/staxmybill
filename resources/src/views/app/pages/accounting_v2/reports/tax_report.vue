@@ -13,7 +13,7 @@
 
     <!-- Error State -->
     <div v-if="error" class="alert alert-danger" role="alert">
-      <i class="i-Close-Window"></i> {{ error }}
+      <lucide-icon name="x" /> {{ error }}
     </div>
 
     <template v-if="!isLoading">
@@ -29,7 +29,7 @@
           </div>
           <div class="col-md-4 mb-2 text-right">
             <button class="btn btn-outline-primary" @click="fetch" :disabled="isLoading">
-              <i class="i-Reload"></i> {{ $t('Refresh') }}
+              <lucide-icon name="refresh-cw" /> {{ $t('Refresh') }}
             </button>
           </div>
         </div>
@@ -101,7 +101,8 @@
 import { mapGetters } from "vuex";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../../utils/priceFormat";
 
 export default {
@@ -133,7 +134,11 @@ export default {
     };
   },
   computed: {
-    ...mapGetters(["currentUserPermissions", "currentUser"])
+    ...mapGetters(["currentUserPermissions", "currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
   },
   created() {
     this.initializeDates();
@@ -196,15 +201,21 @@ export default {
           this.price_format_key = key;
         }
         const effectiveKey = key || null;
-        return formatPriceDisplayHelper(n, 2, effectiveKey);
+        return formatPriceDisplayHelper(n, this.priceDecimals, effectiveKey);
       } catch (e) {
         const n = parseFloat(v || 0);
         return n.toLocaleString(undefined, {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2
+          minimumFractionDigits: this.priceDecimals,
+          maximumFractionDigits: this.priceDecimals
         });
       }
     }
   }
 };
 </script>
+
+<style scoped>
+</style>
+
+
+

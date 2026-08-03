@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content customers-page">
+  <div class="main-content">
     <breadcumb :page="$t('CustomerManagement')" :folder="$t('Customers')"/>
     <div v-if="isLoading" class="loading_page spinner spinner-primary mr-3"></div>
     <div v-else>
@@ -43,11 +43,11 @@
         </div>
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button variant="outline-info m-1" size="sm" v-b-toggle.sidebar-right>
-            <i class="i-Filter-2"></i>
+            <lucide-icon name="filter" />
             {{ $t("Filter") }}
           </b-button>
           <b-button @click="clients_PDF()" size="sm" variant="outline-success m-1">
-            <i class="i-File-Copy"></i> PDF
+            <lucide-icon name="copy" /> PDF
           </b-button>
            <vue-excel-xlsx
               class="btn btn-sm btn-outline-danger ripple m-1"
@@ -57,14 +57,14 @@
               :file-type="'xlsx'"
               :sheet-name="'clients'"
               >
-              <i class="i-File-Excel"></i> EXCEL
+              <lucide-icon name="file-spreadsheet" /> EXCEL
           </vue-excel-xlsx>
          <router-link
             v-if="currentUserPermissions && currentUserPermissions.includes('customers_import')"
             :to="{ name: 'Import_Customers' }"
             class="btn btn-info btn-sm m-1"
           >
-            <i class="i-Download"></i>
+            <lucide-icon name="download" />
             Import Customers
           </router-link>
           <b-button
@@ -73,7 +73,7 @@
             variant="btn btn-primary btn-icon m-1"
             v-if="currentUserPermissions && currentUserPermissions.includes('Customers_add')"
           >
-            <i class="i-Add"></i>
+            <lucide-icon name="plus" />
             {{$t('Add')}}
           </b-button>
         </div>
@@ -107,7 +107,7 @@
                 </template>
 
                  <b-dropdown-item @click="$router.push({ name: 'CustomerLedger', params: { id: props.row.id } })">
-                  <i class="nav-icon i-Receipt font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="receipt" />
                  {{$t('Customer_Ledger')}}
                 </b-dropdown-item>
 
@@ -116,7 +116,7 @@
                  (currentUserPermissions && currentUserPermissions.includes('Customers_edit'))"
                   @click="Edit_Online_Store_Account(props.row)"
                 >
-                <i class="nav-icon i-Edit font-weight-bold mr-2"></i>
+                <lucide-icon class="nav-icon font-weight-bold mr-2" name="pencil" />
                   {{$t('Edit_Online_Store_Account')}}
                 </b-dropdown-item>
 
@@ -124,7 +124,7 @@
                   v-if="props.row.due > 0 && currentUserPermissions && currentUserPermissions.includes('pay_due')"
                   @click="Pay_due(props.row)"
                 >
-                  <i class="nav-icon i-Dollar font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="dollar-sign" />
                   {{$t('pay_all_sell_due_at_a_time')}}
                 </b-dropdown-item>
 
@@ -132,24 +132,29 @@
                   v-if="props.row.return_Due > 0 && currentUserPermissions && currentUserPermissions.includes('pay_sale_return_due')"
                   @click="Pay_return_due(props.row)"
                 >
-                  <i class="nav-icon i-Dollar font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="dollar-sign" />
                   {{$t('pay_all_sell_return_due_at_a_time')}}
                 </b-dropdown-item>
 
                  <b-dropdown-item 
                   @click="$router.push({ name: 'CustomerDetails', params: { id: props.row.id } })"
                 >
-                  <i class="nav-icon i-Eye font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="eye" />
                   {{$t('Customer_details')}}
                 </b-dropdown-item>
 
                 <b-dropdown-item @click="openPointsModal(props.row)">
-                  <i class="nav-icon i-Edit font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="pencil" />
                   {{$t('Adjust_Customer_Points')}}
                 </b-dropdown-item>
 
+                <b-dropdown-item @click="openOpeningBalanceModal(props.row)">
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="calculator" />
+                  {{ $t('Adjust_Opening_Balance') || 'Adjust Opening Balance' }}
+                </b-dropdown-item>
+
                 <b-dropdown-item @click="openPortalClientModal(props.row)">
-                  <i class="nav-icon i-Key font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="key" />
                   {{ $t('Portal_Client') || 'Portal Client' }}
                 </b-dropdown-item>
                
@@ -157,7 +162,7 @@
                  v-if="currentUserPermissions && currentUserPermissions.includes('Customers_edit')"
                   @click="Edit_Client(props.row)"
                 >
-                  <i class="nav-icon i-Edit font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="pencil" />
                   {{$t('Edit_Customer')}}
                 </b-dropdown-item>
 
@@ -168,7 +173,7 @@
                   v-if="currentUserPermissions.includes('Customers_delete')"
                   @click="Remove_Client(props.row.id)"
                 >
-                  <i class="nav-icon i-Close-Window font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="x" />
                   {{$t('Delete_Customer')}}
                 </b-dropdown-item>
                 </b-dropdown>
@@ -213,13 +218,13 @@
 
           <b-col md="6" sm="12">
             <b-button @click="Get_Clients(serverParams.page)" variant="primary m-1" size="sm" block>
-              <i class="i-Filter-2"></i>
+              <lucide-icon name="filter" />
               {{ $t("Filter") }}
             </b-button>
           </b-col>
           <b-col md="6" sm="12">
             <b-button @click="Reset_Filter()" variant="danger m-1" size="sm" block>
-              <i class="i-Power-2"></i>
+              <lucide-icon name="power" />
               {{ $t("Reset") }}
             </b-button>
           </b-col>
@@ -253,6 +258,68 @@
       </b-form>
     </b-modal>
 
+    <b-modal
+      id="adjust-opening-balance-modal"
+      ref="openingBalanceModal"
+      :title="$t('Adjust_Opening_Balance') || 'Adjust Opening Balance'"
+      hide-footer
+    >
+      <div class="mb-3">
+        <small class="text-muted">{{ $t('Customer') }}</small>
+        <h5 class="mb-1">{{ adjustOpeningBalanceForm.customer_name }}</h5>
+        <small class="text-muted">{{ $t('Current_Opening_Balance') || 'Current opening balance' }}</small>
+        <h4 :class="adjustOpeningBalanceForm.current > 0 ? 'text-danger font-weight-bold' : 'text-success font-weight-bold'">
+          {{ formatPriceWithSymbol(currentUser.currency, adjustOpeningBalanceForm.current || 0, 2) }}
+        </h4>
+      </div>
+
+      <b-form @submit.prevent="submitOpeningBalanceAdjustment">
+        <b-form-group :label="$t('Adjustment_Type') || 'Adjustment'">
+          <b-form-radio-group
+            v-model="adjustOpeningBalanceForm.mode"
+            :options="[
+              { text: '+ ' + ($t('Increase') || 'Increase'), value: 'add' },
+              { text: '- ' + ($t('Decrease') || 'Decrease'), value: 'subtract' },
+              { text: ($t('Set_To') || 'Set to'), value: 'set' }
+            ]"
+            buttons
+            button-variant="outline-primary"
+            size="sm"
+          />
+        </b-form-group>
+
+        <b-form-group :label="$t('Amount')">
+          <b-form-input
+            v-model.number="adjustOpeningBalanceForm.amount"
+            type="number"
+            step="0.01"
+            :min="adjustOpeningBalanceForm.mode === 'set' ? null : 0"
+            placeholder="0.00"
+            required
+          />
+          <small class="text-muted" v-if="adjustOpeningBalanceForm.mode !== 'set'">
+            {{ $t('Enter_amount_as_positive_number') || 'Enter the amount as a positive number.' }}
+          </small>
+        </b-form-group>
+
+        <div class="alert alert-info py-2 px-3 mb-3" v-if="adjustOpeningBalanceForm.amount !== '' && adjustOpeningBalanceForm.amount !== null">
+          <small>{{ $t('New_Opening_Balance') || 'New opening balance' }}:</small>
+          <strong class="ml-1">
+            {{ formatPriceWithSymbol(currentUser.currency, openingBalancePreview, 2) }}
+          </strong>
+        </div>
+
+        <div class="text-right">
+          <b-button variant="secondary" @click="$refs.openingBalanceModal.hide()" :disabled="adjustOpeningBalanceForm.submitting">
+            {{ $t('Cancel') }}
+          </b-button>
+          <b-button variant="primary" type="submit" :disabled="adjustOpeningBalanceForm.submitting">
+            {{ $t('Save') }}
+          </b-button>
+        </div>
+      </b-form>
+    </b-modal>
+
 
     <!-- Modal Pay_due-->
     <b-modal
@@ -266,7 +333,7 @@
           <b-row>
             <!-- Customer Name -->
             <b-col lg="12" md="12" sm="12" class="mb-3">
-              <h5 class="text-primary"><i class="i-User mr-2"></i>{{ payment.client_name }}</h5>
+              <h5 class="text-primary"><lucide-icon class="mr-2" name="user" />{{ payment.client_name }}</h5>
             </b-col>
 
             <!-- Summary Cards -->
@@ -279,7 +346,7 @@
                     :class="{'border-left-danger': payment.opening_balance > 0}"
                   >
                     <div class="mb-2">
-                      <i class="i-Calendar-4 text-primary pay-due-icon-lg"></i>
+                      <lucide-icon class="text-primary" name="calendar-days" style="font-size: 2rem;" />
                     </div>
                     <h6 class="text-muted mb-2">{{ $t('Opening_Balance') }}</h6>
                     <h4 class="mb-0" :class="payment.opening_balance > 0 ? 'text-danger font-weight-bold' : 'text-success'">
@@ -296,7 +363,7 @@
                     :class="{'border-left-danger': payment.due > 0}"
                   >
                     <div class="mb-2">
-                      <i class="i-Shopping-Cart text-warning pay-due-icon-lg"></i>
+                      <lucide-icon class="text-warning" name="shopping-cart" style="font-size: 2rem;" />
                     </div>
                     <h6 class="text-muted mb-2">Sales Due</h6>
                     <h4 class="mb-0" :class="payment.due > 0 ? 'text-danger font-weight-bold' : 'text-success'">
@@ -313,7 +380,7 @@
                     :class="{'border-left-success': totalDue <= 0}"
                   >
                     <div class="mb-2">
-                      <i class="i-Money-Bag text-danger pay-due-icon-lg"></i>
+                      <lucide-icon class="text-danger" name="wallet" style="font-size: 2rem;" />
                     </div>
                     <h6 class="text-muted mb-2">Total Due</h6>
                     <h4 class="mb-0 font-weight-bold" :class="totalDue > 0 ? 'text-danger' : 'text-success'">
@@ -329,7 +396,7 @@
             <b-col lg="12" md="12" sm="12" class="mb-3">
               <b-alert variant="info" show class="mb-0">
                 <div class="d-flex align-items-center">
-                  <i class="i-Information mr-2 pay-due-icon-md"></i>
+                  <lucide-icon class="mr-2" name="info" style="font-size: 1.5rem;" />
                   <div>
                     <strong>{{ $t('Payment_Allocation') }}:</strong> {{ $t('Payment_Allocation_description') }}
                   </div>
@@ -409,7 +476,7 @@
                 variant="primary"
                 type="submit"
                 :disabled="paymentProcessing"
-              ><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+              ><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
               <div v-once class="typo__p" v-if="paymentProcessing">
                 <div class="spinner sm spinner-primary mt-3"></div>
               </div>
@@ -501,7 +568,7 @@
                 variant="primary"
                 type="submit"
                 :disabled="payment_return_Processing"
-              ><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+              ><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
               <div v-once class="typo__p" v-if="payment_return_Processing">
                 <div class="spinner sm spinner-primary mt-3"></div>
               </div>
@@ -515,7 +582,7 @@
     <!-- Modal Show Customer_Invoice-->
     <b-modal hide-footer size="sm" scrollable id="Show_invoice" :title="$t('Customer_Credit_Note')">
         <div id="invoice-POS">
-          <div class="invoice-content">
+          <div style="max-width:400px;margin:0px auto">
           <div class="info" >
             <h2 class="text-center">{{company_info.CompanyName}}</h2>
 
@@ -527,30 +594,33 @@
               </p>
           </div>
 
-           <table class="change mt-3 invoice-table w-100">
+           <table
+                class="change mt-3"
+                style=" font-size: 10px;width: 100%;"
+              >
                 <tbody>
                   <tr>
-                    <th class="invoice-label-cell">{{$t('Payment_Method')}}:</th>
-                    <td class="invoice-value-cell">{{ paymentMethodName }}</td>
+                    <th style="text-align: left; background: #eee; width: 50%;">{{$t('Payment_Method')}}:</th>
+                    <td style="text-align: right; width: 50%;">{{ paymentMethodName }}</td>
                   </tr>
                   <tr>
-                    <th class="invoice-label-cell">{{$t('Amount')}}:</th>
-                    <td class="invoice-value-cell">{{ formatPriceWithSymbol(currentUser.currency, payment.amount, 2) }}</td>
+                    <th style="text-align: left; background: #eee;">{{$t('Amount')}}:</th>
+                    <td style="text-align: right;">{{ formatPriceWithSymbol(currentUser.currency, payment.amount, 2) }}</td>
                   </tr>
                   <tr>
-                    <th class="invoice-label-cell">{{$t('Due_Before')}}:</th>
-                    <td class="invoice-value-cell">{{ formatPriceWithSymbol(currentUser.currency, totalDue, 2) }}</td>
+                    <th style="text-align: left; background: #eee;">{{$t('Due_Before')}}:</th>
+                    <td style="text-align: right;">{{ formatPriceWithSymbol(currentUser.currency, totalDue, 2) }}</td>
                   </tr>
                   <tr>
-                    <th class="invoice-label-cell">{{$t('Due_After')}}:</th>
-                    <td class="invoice-value-cell">{{ formatPriceWithSymbol(currentUser.currency, totalDue - (parseFloat(payment.amount) || 0), 2) }}</td>
+                    <th style="text-align: left; background: #eee;">{{$t('Due_After')}}:</th>
+                    <td style="text-align: right;">{{ formatPriceWithSymbol(currentUser.currency, totalDue - (parseFloat(payment.amount) || 0), 2) }}</td>
                   </tr>
                 </tbody>
               </table>
           </div>
         </div>
       <button @click="print_it()" class="btn btn-outline-primary">
-        <i class="i-Billing"></i>
+        <lucide-icon name="receipt" />
         {{$t('print')}}
       </button>
     </b-modal>
@@ -558,7 +628,7 @@
     <!-- Modal Show_invoice_return-->
     <b-modal hide-footer size="sm" scrollable id="Show_invoice_return" :title="$t('Sell_return_due')">
         <div id="invoice-POS-return">
-          <div class="invoice-content">
+          <div style="max-width:400px;margin:0px auto">
           <div class="info" >
             <h2 class="text-center">{{company_info.CompanyName}}</h2>
 
@@ -570,22 +640,27 @@
               </p>
           </div>
 
-           <table class="change mt-3 invoice-table">
+           <table
+                class="change mt-3"
+                style=" font-size: 10px;"
+              >
                 <thead>
-                  <tr class="invoice-header-row">
-                    <th class="text-left" colspan="2">{{$t('Amount')}}:</th>
-                    <th class="text-right" colspan="2">{{$t('Due')}}:</th>
+                  <tr style="background: #eee; ">
+                    <!-- <th style="text-align: left;" colspan="1">{{$t('PayeBy')}}:</th> -->
+                    <th style="text-align: left;" colspan="2">{{$t('Amount')}}:</th>
+                    <th style="text-align: right;" colspan="2">{{$t('Due')}}:</th>
                   </tr>
                 </thead>
 
                 <tbody>
                   <tr>
+                    <!-- <td style="text-align: left;" colspan="1">{{payment_return.Reglement}}</td> -->
                     <td
-                      class="text-left"
+                      style="text-align: left;"
                       colspan="2"
                     >{{formatNumber(payment_return.amount ,2)}}</td>
                     <td
-                      class="text-right"
+                      style="text-align: right;"
                       colspan="2"
                     >{{formatNumber(payment_return.return_Due - payment_return.amount ,2)}}</td>
                   </tr>
@@ -594,7 +669,7 @@
           </div>
         </div>
       <button @click="print_return_due()" class="btn btn-outline-primary">
-        <i class="i-Billing"></i>
+        <lucide-icon name="receipt" />
         {{$t('print')}}
       </button>
     </b-modal>
@@ -671,7 +746,7 @@
           <!-- Custom Fields Section -->
           <div v-if="clientCustomFields && clientCustomFields.length > 0" class="mt-4">
             <h6 class="text-primary mb-3">
-              <i class="i-Data-Settings mr-2"></i>
+              <lucide-icon class="mr-2" name="database-zap" />
               {{ $t('CustomFields') }}
             </h6>
             <table class="table table-striped table-md">
@@ -851,7 +926,7 @@
         <div class="portal-client-header mb-4">
           <div class="d-flex align-items-center">
             <div class="portal-client-avatar rounded-circle d-flex align-items-center justify-content-center">
-              <i class="i-User text-white"></i>
+              <lucide-icon class="text-white" name="user" />
             </div>
             <div class="ml-3">
               <h6 class="mb-0 font-weight-bold text-dark">{{ portalClient.client_name }}</h6>
@@ -871,7 +946,7 @@
           <div class="d-flex align-items-center justify-content-between">
             <div class="d-flex align-items-center">
               <div class="portal-status-icon rounded-circle d-flex align-items-center justify-content-center mr-3">
-                <i :class="portalClient.enabled ? 'i-Key text-white' : 'i-Lock-2 text-white'"></i>
+                <lucide-icon class="text-white" :name="portalClient.enabled ? 'key' : 'lock'" />
               </div>
               <div>
                 <span class="font-weight-bold d-block">{{ portalClient.enabled ? ($t('Portal_Enabled') || 'Portal enabled') : ($t('Portal_Disabled') || 'Portal disabled') }}</span>
@@ -920,7 +995,7 @@
                 class="portal-password-toggle position-absolute"
                 @click="portalClient.showPassword = !portalClient.showPassword"
               >
-                <i :class="portalClient.showPassword ? 'i-Eye-Slash' : 'i-Eye'"></i>
+                <lucide-icon :name="portalClient.showPassword ? 'eye-off' : 'eye'" />
               </b-button>
             </div>
           </b-form-group>
@@ -1038,6 +1113,14 @@ export default {
         customer_id: null,
         points: 0
       },
+      adjustOpeningBalanceForm: {
+        customer_id: null,
+        customer_name: "",
+        current: 0,
+        mode: "add",
+        amount: "",
+        submitting: false
+      },
       client_store: {
         name: "",
         email: "",
@@ -1081,6 +1164,17 @@ export default {
       return openingBalance + salesDue;
     },
 
+    openingBalancePreview() {
+      const current = parseFloat(this.adjustOpeningBalanceForm.current) || 0;
+      const amount = Math.abs(parseFloat(this.adjustOpeningBalanceForm.amount) || 0);
+      switch (this.adjustOpeningBalanceForm.mode) {
+        case "add": return current + amount;
+        case "subtract": return current - amount;
+        case "set": return parseFloat(this.adjustOpeningBalanceForm.amount) || 0;
+        default: return current;
+      }
+    },
+
     paymentMethodName() {
       if (!this.payment.payment_method_id || !this.payment_methods.length) {
         return '-';
@@ -1108,6 +1202,18 @@ export default {
         {
           label: this.$t("Name"),
           field: "name",
+          tdClass: "text-left",
+          thClass: "text-left"
+        },
+        {
+          label: this.$t("Firstname"),
+          field: "firstname",
+          tdClass: "text-left",
+          thClass: "text-left"
+        },
+        {
+          label: this.$t("lastname"),
+          field: "lastname",
           tdClass: "text-left",
           thClass: "text-left"
         },
@@ -1304,6 +1410,46 @@ export default {
             'Error updating points',
             this.$t("Failed")
           );
+      });
+    },
+
+    openOpeningBalanceModal(customer) {
+      this.adjustOpeningBalanceForm.customer_id = customer.id;
+      this.adjustOpeningBalanceForm.customer_name = customer.name;
+      this.adjustOpeningBalanceForm.current = parseFloat(customer.opening_balance) || 0;
+      this.adjustOpeningBalanceForm.mode = "add";
+      this.adjustOpeningBalanceForm.amount = "";
+      this.adjustOpeningBalanceForm.submitting = false;
+      this.$refs.openingBalanceModal.show();
+    },
+
+    submitOpeningBalanceAdjustment() {
+      const amount = parseFloat(this.adjustOpeningBalanceForm.amount);
+      if (isNaN(amount)) {
+        this.makeToast("danger", this.$t("InvalidData"), this.$t("Failed"));
+        return;
+      }
+
+      this.adjustOpeningBalanceForm.submitting = true;
+      axios.post(`customers/${this.adjustOpeningBalanceForm.customer_id}/adjust-opening-balance`, {
+        mode: this.adjustOpeningBalanceForm.mode,
+        amount: amount
+      }).then(() => {
+        this.makeToast(
+          "success",
+          this.$t("Successfully_Updated") || "Opening balance updated",
+          this.$t("Success")
+        );
+        this.$refs.openingBalanceModal.hide();
+        this.Get_Clients(this.serverParams.page);
+      }).catch(() => {
+        this.makeToast(
+          "danger",
+          this.$t("Failed_to_update_opening_balance") || "Failed to update opening balance",
+          this.$t("Failed")
+        );
+      }).finally(() => {
+        this.adjustOpeningBalanceForm.submitting = false;
       });
     },
 
@@ -2233,5 +2379,92 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.border-left-primary {
+  border-left: 4px solid #007bff !important;
+}
+
+.border-left-warning {
+  border-left: 4px solid #ffc107 !important;
+}
+
+.border-left-danger {
+  border-left: 4px solid #dc3545 !important;
+}
+
+.border-left-success {
+  border-left: 4px solid #28a745 !important;
+}
+
+.shadow-sm {
+  box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075) !important;
+}
+
+.card {
+  transition: transform 0.2s;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+}
+
+/* Portal Client Modal */
+.portal-client-modal .modal-header {
+  border-bottom: 1px solid #e9ecef;
+  padding: 1rem 1.25rem;
+}
+.portal-client-modal .modal-body {
+  padding: 1.25rem;
+}
+.portal-client-header {
+  padding: 0.5rem 0;
+}
+.portal-client-avatar {
+  width: 48px;
+  height: 48px;
+  background: linear-gradient(135deg, #5b6bf6 0%, #3f51b5 100%);
+  box-shadow: 0 4px 12px rgba(91, 107, 246, 0.35);
+}
+.portal-status-card {
+  padding: 1rem 1.25rem;
+  border-radius: 12px;
+  border: 1px solid #e9ecef;
+  transition: border-color 0.2s, background 0.2s;
+}
+.portal-status-card.portal-enabled {
+  background: linear-gradient(135deg, rgba(40, 167, 69, 0.08) 0%, rgba(40, 167, 69, 0.04) 100%);
+  border-color: rgba(40, 167, 69, 0.35);
+}
+.portal-status-card.portal-disabled {
+  background: #f8f9fa;
+  border-color: #e9ecef;
+}
+.portal-status-icon {
+  width: 40px;
+  height: 40px;
+}
+.portal-enabled .portal-status-icon {
+  background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+}
+.portal-disabled .portal-status-icon {
+  background: linear-gradient(135deg, #6c757d 0%, #495057 100%);
+}
+.portal-password-toggle {
+  right: 0.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0.25rem;
+  color: #6c757d;
+  text-decoration: none;
+}
+.portal-password-toggle:hover {
+  color: #495057;
+}
+.font-weight-semibold {
+  font-weight: 600;
+}
+</style>
 
 

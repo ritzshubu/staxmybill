@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Client;
 use App\Models\Product;
 use App\Models\QuickBooksAudit;
+use App\Models\QuickBooksSetting;
 use App\Models\QuickBooksToken;
 use App\Models\Sale;
 use Illuminate\Support\Facades\Log;
@@ -16,6 +17,16 @@ use QuickBooksOnline\API\Facades\Item;
 
 class QuickBooksService
 {
+    private ?array $qbSettings = null;
+
+    /** Per-tenant QuickBooks setting (memoized per instance) */
+    private function qbSetting(string $key)
+    {
+        $this->qbSettings ??= QuickBooksSetting::values();
+
+        return $this->qbSettings[$key] ?? null;
+    }
+
     private function audit(string $operation, string $level, array $ctx = []): void
     {
         // $ctx keys you can pass: sale_id, realm_id, environment, message, http, request, response, sdk_error, user_id
@@ -24,7 +35,7 @@ class QuickBooksService
                 'user_id' => $ctx['user_id'] ?? (auth()->id() ?? null),
                 'sale_id' => $ctx['sale_id'] ?? null,
                 'realm_id' => $ctx['realm_id'] ?? null,
-                'environment' => $this->normalizeEnv($ctx['environment'] ?? (config('services.quickbooks.env', 'Development'))),
+                'environment' => $this->normalizeEnv($ctx['environment'] ?? $this->qbSetting('env')),
                 'operation' => $operation,
                 'level' => $level, // 'info' | 'warning' | 'error'
                 'message' => $ctx['message'] ?? null,
@@ -50,7 +61,7 @@ class QuickBooksService
 
     private function resolveTokenRow(?string $realmId, ?string $environment): ?QuickBooksToken
     {
-        $env = $this->normalizeEnv($environment ?? config('services.quickbooks.env', 'Development'));
+        $env = $this->normalizeEnv($environment ?? $this->qbSetting('env'));
 
         if ($realmId) {
             $row = QuickBooksToken::where('realm_id', $realmId)->where('environment', $env)->first();
@@ -76,8 +87,8 @@ class QuickBooksService
 
         $ds = DataService::Configure([
             'auth_mode' => 'oauth2',
-            'ClientID' => config('services.quickbooks.client_id'),
-            'ClientSecret' => config('services.quickbooks.client_secret'),
+            'ClientID' => $this->qbSetting('client_id'),
+            'ClientSecret' => $this->qbSetting('client_secret'),
             'accessTokenKey' => $row->access_token,
             'refreshTokenKey' => $row->refresh_token,
             'QBORealmID' => $row->realm_id,
@@ -139,7 +150,7 @@ class QuickBooksService
 
     private function ensureIncomeAccountId(DataService $ds): array
     {
-        if ($nameCfg = trim((string) config('services.quickbooks.income_account_name'))) {
+        if ($nameCfg = trim((string) $this->qbSetting('income_account_name'))) {
             $nameEsc = $this->qboEscape($nameCfg);
             $hit = $ds->Query("select Id,Name from Account where Name = '$nameEsc' and Active = true");
             if (is_array($hit) && isset($hit[0]->Id)) {

@@ -23,7 +23,7 @@ class OfficeShiftController extends Controller
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $data = [];
         $office_shifts = OfficeShift::with('company:id,name')->where('deleted_at', '=', null)
 

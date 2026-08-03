@@ -5,27 +5,58 @@
     <meta charset="utf-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <title>Service Job - #{{$job['id']}}</title>
-    @php
-        $sjpBadgeMap = [
-            'pending' => 'sjp-badge sjp-badge--pending',
-            'in_progress' => 'sjp-badge sjp-badge--in_progress',
-            'completed' => 'sjp-badge sjp-badge--completed',
-            'cancelled' => 'sjp-badge sjp-badge--cancelled',
-        ];
-        $pdfCssPath = public_path('css/service_job_pdf.css');
-    @endphp
-    @if (is_file($pdfCssPath) && is_readable($pdfCssPath))
-        <style>{!! file_get_contents($pdfCssPath) !!}</style>
-    @endif
+    <style>
+        @page { size: A4; margin: 10mm 15mm; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, body * { font-family: 'DejaVu Sans', sans-serif !important; }
+        body { font-size: 9pt; color: #1f2937; line-height: 1.4; padding: 15px 20px; max-width: 100%; }
+        body.rtl { direction: rtl; text-align: right; }
+        body.rtl table { direction: rtl; }
+    </style>
 </head>
 <body class="{{ $isRtl ? 'rtl' : '' }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
-    <table class="sjp-header-table" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    @php
+        $statusColors = [
+            'pending' => ['bg' => '#fef3c7', 'color' => '#92400e'],
+            'intake' => ['bg' => '#fef3c7', 'color' => '#92400e'],
+            'diagnostic' => ['bg' => '#e0f2fe', 'color' => '#075985'],
+            'quoted' => ['bg' => '#e0f2fe', 'color' => '#075985'],
+            'approved' => ['bg' => '#dbeafe', 'color' => '#1e40af'],
+            'in_progress' => ['bg' => '#dbeafe', 'color' => '#1e40af'],
+            'ready' => ['bg' => '#d1fae5', 'color' => '#065f46'],
+            'delivered' => ['bg' => '#d1fae5', 'color' => '#065f46'],
+            'completed' => ['bg' => '#d1fae5', 'color' => '#065f46'],
+            'declined' => ['bg' => '#fee2e2', 'color' => '#991b1b'],
+            'cancelled' => ['bg' => '#fee2e2', 'color' => '#991b1b'],
+        ];
+        $statusKey = strtolower($job['status'] ?? 'pending');
+        $statusStyle = $statusColors[$statusKey] ?? ['bg' => '#e5e7eb', 'color' => '#374151'];
+        $statusLabel = ucfirst(str_replace('_', ' ', $job['status'] ?? ''));
+
+        $paymentColors = [
+            'paid' => ['bg' => '#d1fae5', 'color' => '#065f46'],
+            'partial' => ['bg' => '#fef3c7', 'color' => '#92400e'],
+            'unpaid' => ['bg' => '#fee2e2', 'color' => '#991b1b'],
+        ];
+        $paymentKey = strtolower($job['payment_status'] ?? 'unpaid');
+        $paymentStyle = $paymentColors[$paymentKey] ?? ['bg' => '#e5e7eb', 'color' => '#374151'];
+
+        $cur = $symbol ?? '';
+    @endphp
+
+    <!-- Header Section -->
+    <table style="width: 100%; margin-bottom: 12px;" cellpadding="0" cellspacing="0">
         <tr>
-            <td class="sjp-cell-logo">
+            <td style="width: 30%; vertical-align: top;">
                 @php
                     $logoSrc = null;
                     if (!empty($setting['logo'])) {
-                        $logoPath = public_path(upload_path('settings').'/'.$setting['logo']);
+                        // Tenant-aware upload location (images/tenants/{id}/settings or images/super/settings),
+                        // falling back to the legacy shared path for old files like logo-default.png.
+                        $logoPath = upload_public_path('settings/'.$setting['logo']);
+                        if (!is_file($logoPath)) {
+                            $logoPath = public_path('images/'.$setting['logo']);
+                        }
                         if (file_exists($logoPath) && is_readable($logoPath)) {
                             $logoData = @file_get_contents($logoPath);
                             if ($logoData !== false) {
@@ -39,17 +70,17 @@
                     }
                 @endphp
                 @if($logoSrc)
-                    <img src="{{ $logoSrc }}" alt="Logo" class="sjp-logo">
+                    <img src="{{ $logoSrc }}" alt="Logo" style="max-height: 60px; max-width: 180px;">
                 @endif
             </td>
-            <td class="sjp-cell-title">
-                <div class="sjp-title">{{ __('pdf.service_job') }}</div>
-                <div class="sjp-ref-badge">{{$job['Ref'] ?? '#'.$job['id']}}</div>
-                <table class="sjp-meta-table" cellpadding="3" cellspacing="0">
+            <td style="width: 70%; vertical-align: top; text-align: right;">
+                <div style="font-size: 18pt; font-weight: bold; color: #1a56db; margin-bottom: 6px; letter-spacing: 0.5px;">{{ __('pdf.service_job') }}</div>
+                <div style="display: inline-block; background: #f3f4f6; padding: 5px 12px; border-radius: 4px; font-size: 10pt; font-weight: bold; color: #4b5563; margin-bottom: 8px;">{{$job['Ref'] ?? '#'.$job['id']}}</div>
+                <table style="width: 100%; font-size: 8pt; margin-top: 6px;" cellpadding="3" cellspacing="0">
                     <tr>
-                        <td class="sjp-meta-label">{{ __('pdf.date') }}{{ $isRtl ? '' : ':' }}</td>
-                        <td class="sjp-meta-value">
-                            @if($job['scheduled_date'])
+                        <td style="text-align: right; color: #6b7280; font-weight: 600;">{{ __('pdf.date') }}{{ $isRtl ? '' : ':' }}</td>
+                        <td style="text-align: right; color: #1f2937; font-weight: 500;">
+                            @if(!empty($job['scheduled_date']))
                                 @php
                                     $dateFormat = $setting['date_format'] ?? 'YYYY-MM-DD';
                                     $dateTime = \Carbon\Carbon::parse($job['scheduled_date']);
@@ -63,18 +94,15 @@
                         </td>
                     </tr>
                     <tr>
-                        <td class="sjp-meta-label">Reference:</td>
-                        <td class="sjp-meta-value">{{$job['Ref'] ?? '#'.$job['id']}}</td>
+                        <td style="text-align: right; color: #6b7280; font-weight: 600;">{{ __('pdf.status') }}{{ $isRtl ? '' : ':' }}</td>
+                        <td style="text-align: right;">
+                            <span style="background: {{$statusStyle['bg']}}; color: {{$statusStyle['color']}}; padding: 3px 8px; border-radius: 3px; font-size: 7pt; font-weight: bold; text-transform: uppercase;">{{$statusLabel}}</span>
+                        </td>
                     </tr>
                     <tr>
-                        <td class="sjp-meta-label">{{ __('pdf.status') }}{{ $isRtl ? '' : ':' }}</td>
-                        <td class="sjp-meta-value--badge">
-                            @php
-                                $sjpStatusKey = strtolower($job['status']);
-                                $sjpHdrBadgeClass = $sjpBadgeMap[$sjpStatusKey] ?? 'sjp-badge sjp-badge--default';
-                                $sjpStatusLabel = ucfirst(str_replace('_', ' ', $job['status']));
-                            @endphp
-                            <span class="{{ $sjpHdrBadgeClass }}">{{$sjpStatusLabel}}</span>
+                        <td style="text-align: right; color: #6b7280; font-weight: 600;">Payment:</td>
+                        <td style="text-align: right;">
+                            <span style="background: {{$paymentStyle['bg']}}; color: {{$paymentStyle['color']}}; padding: 3px 8px; border-radius: 3px; font-size: 7pt; font-weight: bold; text-transform: uppercase;">{{ ucfirst($paymentKey) }}</span>
                         </td>
                     </tr>
                 </table>
@@ -82,43 +110,45 @@
         </tr>
     </table>
 
-    <div class="sjp-divider"></div>
+    <!-- Divider -->
+    <div style="height: 2px; background: #1a56db; margin: 8px 0 10px 0;"></div>
 
-    <table class="sjp-panels-table" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    <!-- Customer & Company Info -->
+    <table style="width: 100%; margin-bottom: 12px;" cellpadding="0" cellspacing="0">
         <tr>
-            <td class="sjp-col-48">
-                <div class="sjp-card">
-                    <div class="sjp-card-hdr">
-                        <div class="sjp-card-hdr-title">{{ __('pdf.customer') }}</div>
+            <td style="width: 48%; vertical-align: top;">
+                <div style="border: 1px solid #e5e7eb; border-radius: 4px; overflow: hidden;">
+                    <div style="background: #1a56db; padding: 5px 10px;">
+                        <div style="color: #ffffff; font-size: 9pt; font-weight: bold; text-transform: uppercase;">{{ __('pdf.customer') }}</div>
                     </div>
-                    <div class="sjp-card-body">
-                        <div class="sjp-party-name">{{$job['client_name']}}</div>
-                        <div class="sjp-party-lines">
-                            @if($job['client_phone'] && $job['client_phone'] !== '-')
-                                <div class="sjp-party-line"><strong class="sjp-strong">{{ __('pdf.phone') }}{{ $isRtl ? '' : ':' }}</strong> {{$job['client_phone']}}</div>
+                    <div style="padding: 8px 10px; background: #f9fafb;">
+                        <div style="font-size: 10pt; font-weight: bold; color: #1f2937; margin-bottom: 4px;">{{$job['client_name']}}</div>
+                        <div style="font-size: 7.5pt; color: #6b7280; line-height: 1.5;">
+                            @if(!empty($job['client_phone']) && $job['client_phone'] !== '-')
+                                <div><strong style="color: #1f2937;">{{ __('pdf.phone') }}{{ $isRtl ? '' : ':' }}</strong> {{$job['client_phone']}}</div>
                             @endif
-                            @if($job['client_email'] && $job['client_email'] !== '-')
-                                <div class="sjp-party-line"><strong class="sjp-strong">{{ __('pdf.email') }}{{ $isRtl ? '' : ':' }}</strong> {{$job['client_email']}}</div>
+                            @if(!empty($job['client_email']) && $job['client_email'] !== '-')
+                                <div><strong style="color: #1f2937;">{{ __('pdf.email') }}{{ $isRtl ? '' : ':' }}</strong> {{$job['client_email']}}</div>
                             @endif
-                            @if($job['client_adr'] && $job['client_adr'] !== '-')
-                                <div class="sjp-party-line"><strong class="sjp-strong">{{ __('pdf.address') }}{{ $isRtl ? '' : ':' }}</strong> {{$job['client_adr']}}</div>
+                            @if(!empty($job['client_adr']) && $job['client_adr'] !== '-')
+                                <div><strong style="color: #1f2937;">{{ __('pdf.address') }}{{ $isRtl ? '' : ':' }}</strong> {{$job['client_adr']}}</div>
                             @endif
                         </div>
                     </div>
                 </div>
             </td>
-            <td class="sjp-col-gap"></td>
-            <td class="sjp-col-48">
-                <div class="sjp-card">
-                    <div class="sjp-card-hdr">
-                        <div class="sjp-card-hdr-title">COMPANY</div>
+            <td style="width: 4%;"></td>
+            <td style="width: 48%; vertical-align: top;">
+                <div style="border: 1px solid #e5e7eb; border-radius: 4px; overflow: hidden;">
+                    <div style="background: #1a56db; padding: 5px 10px;">
+                        <div style="color: #ffffff; font-size: 9pt; font-weight: bold; text-transform: uppercase;">COMPANY</div>
                     </div>
-                    <div class="sjp-card-body">
-                        <div class="sjp-party-name">{{$setting['CompanyName']}}</div>
-                        <div class="sjp-party-lines">
-                            <div class="sjp-party-line"><strong class="sjp-strong">Phone:</strong> {{$setting['CompanyPhone']}}</div>
-                            <div class="sjp-party-line"><strong class="sjp-strong">Email:</strong> {{$setting['email']}}</div>
-                            <div class="sjp-party-line"><strong class="sjp-strong">Address:</strong> {{$setting['CompanyAdress']}}</div>
+                    <div style="padding: 8px 10px; background: #f9fafb;">
+                        <div style="font-size: 10pt; font-weight: bold; color: #1f2937; margin-bottom: 4px;">{{$setting['CompanyName']}}</div>
+                        <div style="font-size: 7.5pt; color: #6b7280; line-height: 1.5;">
+                            <div><strong style="color: #1f2937;">Phone:</strong> {{$setting['CompanyPhone']}}</div>
+                            <div><strong style="color: #1f2937;">Email:</strong> {{$setting['email']}}</div>
+                            <div><strong style="color: #1f2937;">Address:</strong> {{$setting['CompanyAdress']}}</div>
                         </div>
                     </div>
                 </div>
@@ -126,118 +156,241 @@
         </tr>
     </table>
 
-    <table class="sjp-details-table" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    <!-- Device Information -->
+    @if(!empty($job['device_brand']) || !empty($job['device_model']) || !empty($job['device_serial']) || !empty($job['device_imei']))
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px; border: 1px solid #e5e7eb;" cellpadding="0" cellspacing="0">
         <thead>
-            <tr class="sjp-details-thead">
-                <th class="sjp-th">{{ __('pdf.job_details') }}</th>
-                <th class="sjp-th sjp-th--right">{{ __('pdf.value') }}</th>
+            <tr style="background: #1a56db;">
+                <th colspan="4" style="padding: 6px 10px; text-align: left; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase;">Device Information</th>
             </tr>
         </thead>
         <tbody>
-            <tr class="sjp-detail-row sjp-detail-row--white">
-                <td class="sjp-detail-label">{{ __('pdf.service_item') }}</td>
-                <td class="sjp-detail-value">{{$job['service_item']}}</td>
+            <tr style="background: #ffffff;">
+                @if(!empty($job['device_brand']))
+                <td style="padding: 6px 10px; font-size: 8pt; width: 25%;"><strong style="color: #6b7280;">Brand:</strong><br>{{$job['device_brand']}}</td>
+                @endif
+                @if(!empty($job['device_model']))
+                <td style="padding: 6px 10px; font-size: 8pt; width: 25%;"><strong style="color: #6b7280;">Model:</strong><br>{{$job['device_model']}}</td>
+                @endif
+                @if(!empty($job['device_color']))
+                <td style="padding: 6px 10px; font-size: 8pt; width: 25%;"><strong style="color: #6b7280;">Color:</strong><br>{{$job['device_color']}}</td>
+                @endif
+                @if(!empty($job['device_serial']))
+                <td style="padding: 6px 10px; font-size: 8pt; width: 25%;"><strong style="color: #6b7280;">Serial:</strong><br>{{$job['device_serial']}}</td>
+                @endif
             </tr>
-            @if($job['job_type'])
-            <tr class="sjp-detail-row sjp-detail-row--gray">
-                <td class="sjp-detail-label">Job Type</td>
-                <td class="sjp-detail-value">{{$job['job_type']}}</td>
-            </tr>
-            @endif
-            <tr class="sjp-detail-row {{ $job['job_type'] ? 'sjp-detail-row--white' : 'sjp-detail-row--gray' }}">
-                <td class="sjp-detail-label">{{ __('pdf.technician') }}</td>
-                <td class="sjp-detail-value">{{$job['technician_name']}}</td>
-            </tr>
-            @if($job['scheduled_date'])
-            <tr class="sjp-detail-row sjp-detail-row--gray">
-                <td class="sjp-detail-label">Scheduled Date</td>
-                <td class="sjp-detail-value">
-                    @php
-                        $dateFormat = $setting['date_format'] ?? 'YYYY-MM-DD';
-                        $dateTime = \Carbon\Carbon::parse($job['scheduled_date']);
-                        $phpDateFormat = str_replace(['YYYY', 'MM', 'DD'], ['Y', 'm', 'd'], $dateFormat);
-                        $formattedDate = $dateTime->format($phpDateFormat);
-                    @endphp
-                    {{$formattedDate}}
-                </td>
+            @if(!empty($job['device_imei']) || !empty($job['accessories']))
+            <tr style="background: #f9fafb;">
+                @if(!empty($job['device_imei']))
+                <td colspan="2" style="padding: 6px 10px; font-size: 8pt;"><strong style="color: #6b7280;">IMEI:</strong> {{$job['device_imei']}}</td>
+                @endif
+                @if(!empty($job['accessories']) && is_array($job['accessories']))
+                <td colspan="{{ !empty($job['device_imei']) ? '2' : '4' }}" style="padding: 6px 10px; font-size: 8pt;"><strong style="color: #6b7280;">Accessories:</strong> {{ implode(', ', $job['accessories']) }}</td>
+                @endif
             </tr>
             @endif
-            @if($job['started_at'])
-            <tr class="sjp-detail-row sjp-detail-row--white">
-                <td class="sjp-detail-label">{{ __('pdf.started_at') }}</td>
-                <td class="sjp-detail-value">
-                    @php
-                        $startedDate = \Carbon\Carbon::parse($job['started_at']);
-                        $formattedStarted = $startedDate->format('Y-m-d H:i');
-                    @endphp
-                    {{$formattedStarted}}
-                </td>
+        </tbody>
+    </table>
+    @endif
+
+    <!-- Reported Issue / Diagnosis -->
+    @if(!empty($job['reported_issue']) || !empty($job['diagnosis']) || !empty($job['condition_on_arrival']))
+    <table style="width: 100%; margin-bottom: 10px;" cellpadding="0" cellspacing="0">
+        @if(!empty($job['condition_on_arrival']))
+        <tr><td style="padding: 6px 10px; background: #f9fafb; border-left: 3px solid #1a56db; margin-bottom: 6px;">
+            <div style="font-size: 7.5pt; font-weight: bold; color: #6b7280; text-transform: uppercase; margin-bottom: 3px;">Condition on Arrival</div>
+            <div style="font-size: 8pt; color: #1f2937; white-space: pre-line;">{{$job['condition_on_arrival']}}</div>
+        </td></tr>
+        @endif
+        @if(!empty($job['reported_issue']))
+        <tr><td style="padding: 6px 10px; background: #f9fafb; border-left: 3px solid #f59e0b;">
+            <div style="font-size: 7.5pt; font-weight: bold; color: #6b7280; text-transform: uppercase; margin-bottom: 3px;">Reported Issue</div>
+            <div style="font-size: 8pt; color: #1f2937; white-space: pre-line;">{{$job['reported_issue']}}</div>
+        </td></tr>
+        @endif
+        @if(!empty($job['diagnosis']))
+        <tr><td style="padding: 6px 10px; background: #f9fafb; border-left: 3px solid #10b981;">
+            <div style="font-size: 7.5pt; font-weight: bold; color: #6b7280; text-transform: uppercase; margin-bottom: 3px;">Technician Diagnosis</div>
+            <div style="font-size: 8pt; color: #1f2937; white-space: pre-line;">{{$job['diagnosis']}}</div>
+        </td></tr>
+        @endif
+    </table>
+    @endif
+
+    <!-- Service Job Summary -->
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px; border: 1px solid #e5e7eb;" cellpadding="0" cellspacing="0">
+        <thead>
+            <tr style="background: #1a56db;">
+                <th style="padding: 6px 10px; text-align: left; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; border-right: 1px solid rgba(255,255,255,0.2);">{{ __('pdf.job_details') }}</th>
+                <th style="padding: 6px 10px; text-align: right; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase;">{{ __('pdf.value') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr style="border-bottom: 1px solid #e5e7eb; background: #ffffff;">
+                <td style="padding: 8px 10px; font-weight: 600; font-size: 8.5pt;">{{ __('pdf.service_item') }}</td>
+                <td style="padding: 8px 10px; text-align: right; font-size: 8.5pt;">{{$job['service_item']}}</td>
+            </tr>
+            @if(!empty($job['job_type']))
+            <tr style="border-bottom: 1px solid #e5e7eb; background: #f9fafb;">
+                <td style="padding: 8px 10px; font-weight: 600; font-size: 8.5pt;">Job Type</td>
+                <td style="padding: 8px 10px; text-align: right; font-size: 8.5pt;">{{$job['job_type']}}</td>
             </tr>
             @endif
-            @if($job['completed_at'])
-            <tr class="sjp-detail-row sjp-detail-row--gray">
-                <td class="sjp-detail-label">{{ __('pdf.completed_at') }}</td>
-                <td class="sjp-detail-value">
-                    @php
-                        $completedDate = \Carbon\Carbon::parse($job['completed_at']);
-                        $formattedCompleted = $completedDate->format('Y-m-d H:i');
-                    @endphp
-                    {{$formattedCompleted}}
-                </td>
+            <tr style="border-bottom: 1px solid #e5e7eb; background: #ffffff;">
+                <td style="padding: 8px 10px; font-weight: 600; font-size: 8.5pt;">{{ __('pdf.technician') }}</td>
+                <td style="padding: 8px 10px; text-align: right; font-size: 8.5pt;">{{$job['technician_name']}}</td>
+            </tr>
+            @if(!empty($job['delivered_at']))
+            <tr style="border-bottom: 1px solid #e5e7eb; background: #f9fafb;">
+                <td style="padding: 8px 10px; font-weight: 600; font-size: 8.5pt;">Delivered On</td>
+                <td style="padding: 8px 10px; text-align: right; font-size: 8.5pt;">{{ \Carbon\Carbon::parse($job['delivered_at'])->format('Y-m-d H:i') }}</td>
             </tr>
             @endif
-            <tr class="sjp-detail-row {{ $job['completed_at'] ? 'sjp-detail-row--white' : 'sjp-detail-row--gray' }}">
-                <td class="sjp-detail-label">{{ __('pdf.status') }}</td>
-                <td class="sjp-detail-value">
-                    @php
-                        $sjpStatusKey2 = strtolower($job['status']);
-                        $sjpBodyBadgeClass = $sjpBadgeMap[$sjpStatusKey2] ?? 'sjp-badge sjp-badge--default';
-                        $sjpStatusLabel2 = ucfirst(str_replace('_', ' ', $job['status']));
-                    @endphp
-                    <span class="{{ $sjpBodyBadgeClass }}">{{$sjpStatusLabel2}}</span>
-                </td>
+            @if(!empty($job['warranty_expires_at']))
+            <tr style="border-bottom: 1px solid #e5e7eb; background: #ffffff;">
+                <td style="padding: 8px 10px; font-weight: 600; font-size: 8.5pt;">Warranty Until</td>
+                <td style="padding: 8px 10px; text-align: right; font-size: 8.5pt; color: #065f46; font-weight: bold;">{{ \Carbon\Carbon::parse($job['warranty_expires_at'])->format('Y-m-d') }}</td>
             </tr>
+            @endif
         </tbody>
     </table>
 
-    @if(!empty($job['checklist']) && count($job['checklist']) > 0)
-    <table class="sjp-checklist-table" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    <!-- Line Items -->
+    @if(!empty($job['items']) && count($job['items']) > 0)
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px; border: 1px solid #e5e7eb;" cellpadding="0" cellspacing="0">
         <thead>
-            <tr class="sjp-checklist-thead">
-                <th class="sjp-checklist-th sjp-checklist-th--narrow">✓</th>
-                <th class="sjp-checklist-th sjp-checklist-th--cat">Category</th>
-                <th class="sjp-checklist-th">Item</th>
+            <tr style="background: #1a56db;">
+                <th style="padding: 6px 10px; text-align: left; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; width: 10%;">Type</th>
+                <th style="padding: 6px 10px; text-align: left; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase;">Description</th>
+                <th style="padding: 6px 10px; text-align: right; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; width: 8%;">Qty</th>
+                <th style="padding: 6px 10px; text-align: right; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; width: 12%;">Unit Price</th>
+                <th style="padding: 6px 10px; text-align: right; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; width: 14%;">Total</th>
             </tr>
         </thead>
         <tbody>
-            @foreach($job['checklist'] as $index => $item)
-            <tr class="sjp-checklist-row {{ $index % 2 == 0 ? 'sjp-checklist-row--even' : 'sjp-checklist-row--odd' }}">
-                <td class="sjp-check-cell {{ $item['is_completed'] ? 'sjp-check-cell--done' : 'sjp-check-cell--open' }}">
-                    {{$item['is_completed'] ? '✓' : '○'}}
-                </td>
-                <td class="sjp-check-cat">{{$item['category_name'] ?? '-'}}</td>
-                <td class="sjp-check-item {{ $item['is_completed'] ? 'sjp-check-item--struck' : '' }}">{{$item['item_name']}}</td>
+            @foreach($job['items'] as $idx => $row)
+            <tr style="border-bottom: 1px solid #e5e7eb; background: {{$idx % 2 == 0 ? '#ffffff' : '#f9fafb'}};">
+                <td style="padding: 6px 10px; font-size: 8pt; text-transform: uppercase; color: #6b7280;">{{ $row['type'] ?? 'part' }}</td>
+                <td style="padding: 6px 10px; font-size: 8.5pt;">{{ $row['description'] }}</td>
+                <td style="padding: 6px 10px; font-size: 8.5pt; text-align: right;">{{ $row['quantity'] }}</td>
+                <td style="padding: 6px 10px; font-size: 8.5pt; text-align: right;">{{ $cur }}{{ number_format((float)$row['unit_price'], 2) }}</td>
+                <td style="padding: 6px 10px; font-size: 8.5pt; text-align: right; font-weight: bold;">{{ $cur }}{{ number_format((float)$row['total'], 2) }}</td>
+            </tr>
+            @endforeach
+        </tbody>
+        <tfoot>
+            @if(!empty($job['diagnostic_fee']) && (float)$job['diagnostic_fee'] > 0)
+            <tr style="background: #f9fafb;">
+                <td colspan="4" style="padding: 6px 10px; font-size: 8.5pt; text-align: right;">Diagnostic Fee</td>
+                <td style="padding: 6px 10px; font-size: 8.5pt; text-align: right;">{{ $cur }}{{ number_format((float)$job['diagnostic_fee'], 2) }}</td>
+            </tr>
+            @endif
+            <tr style="background: #1a56db; color: #ffffff;">
+                <td colspan="4" style="padding: 8px 10px; font-size: 9pt; text-align: right; font-weight: bold;">GRAND TOTAL</td>
+                <td style="padding: 8px 10px; font-size: 10pt; text-align: right; font-weight: bold;">{{ $cur }}{{ number_format((float)$job['total_amount'], 2) }}</td>
+            </tr>
+            @if((float)($job['paid_amount'] ?? 0) > 0)
+            <tr style="background: #d1fae5;">
+                <td colspan="4" style="padding: 6px 10px; font-size: 8.5pt; text-align: right; color: #065f46; font-weight: bold;">Paid</td>
+                <td style="padding: 6px 10px; font-size: 8.5pt; text-align: right; color: #065f46; font-weight: bold;">{{ $cur }}{{ number_format((float)$job['paid_amount'], 2) }}</td>
+            </tr>
+            <tr style="background: {{ ((float)$job['total_amount'] - (float)$job['paid_amount']) > 0 ? '#fee2e2' : '#d1fae5' }};">
+                <td colspan="4" style="padding: 6px 10px; font-size: 8.5pt; text-align: right; font-weight: bold;">Balance Due</td>
+                <td style="padding: 6px 10px; font-size: 8.5pt; text-align: right; font-weight: bold;">{{ $cur }}{{ number_format((float)$job['total_amount'] - (float)$job['paid_amount'], 2) }}</td>
+            </tr>
+            @endif
+        </tfoot>
+    </table>
+    @endif
+
+    <!-- Payments -->
+    @if(!empty($job['payments']) && count($job['payments']) > 0)
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px; border: 1px solid #e5e7eb;" cellpadding="0" cellspacing="0">
+        <thead>
+            <tr style="background: #1a56db;">
+                <th colspan="5" style="padding: 6px 10px; text-align: left; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase;">Payment History</th>
+            </tr>
+            <tr style="background: #f3f4f6;">
+                <th style="padding: 6px 10px; text-align: left; font-size: 7.5pt; font-weight: bold; color: #1f2937;">Reference</th>
+                <th style="padding: 6px 10px; text-align: left; font-size: 7.5pt; font-weight: bold; color: #1f2937;">Date</th>
+                <th style="padding: 6px 10px; text-align: left; font-size: 7.5pt; font-weight: bold; color: #1f2937;">Kind</th>
+                <th style="padding: 6px 10px; text-align: left; font-size: 7.5pt; font-weight: bold; color: #1f2937;">Method</th>
+                <th style="padding: 6px 10px; text-align: right; font-size: 7.5pt; font-weight: bold; color: #1f2937;">Amount</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach($job['payments'] as $idx => $p)
+            <tr style="border-bottom: 1px solid #e5e7eb; background: {{$idx % 2 == 0 ? '#ffffff' : '#f9fafb'}};">
+                <td style="padding: 6px 10px; font-size: 8pt;">{{ $p['Ref'] }}</td>
+                <td style="padding: 6px 10px; font-size: 8pt;">{{ $p['date'] }}</td>
+                <td style="padding: 6px 10px; font-size: 8pt; text-transform: capitalize;">{{ $p['payment_kind'] ?? 'payment' }}</td>
+                <td style="padding: 6px 10px; font-size: 8pt;">{{ $p['payment_method'] ?? '-' }}</td>
+                <td style="padding: 6px 10px; font-size: 8pt; text-align: right;">{{ $cur }}{{ number_format((float)$p['montant'], 2) }}</td>
             </tr>
             @endforeach
         </tbody>
     </table>
     @endif
 
-    @if($job['notes'])
-    <div class="sjp-notes">
-        <div class="sjp-notes-title">NOTES</div>
-        <div class="sjp-notes-body">{{$job['notes']}}</div>
+    <!-- Checklist Section -->
+    @if(!empty($job['checklist']) && count($job['checklist']) > 0)
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px; border: 1px solid #e5e7eb;" cellpadding="0" cellspacing="0">
+        <thead>
+            <tr style="background: #1a56db;">
+                <th style="padding: 6px 10px; text-align: left; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; width: 5%;">✓</th>
+                <th style="padding: 6px 10px; text-align: left; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase; width: 30%;">Category</th>
+                <th style="padding: 6px 10px; text-align: left; font-size: 8pt; font-weight: bold; color: #ffffff; text-transform: uppercase;">Item</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach($job['checklist'] as $index => $item)
+            <tr style="border-bottom: 1px solid #e5e7eb; background: {{$index % 2 == 0 ? '#ffffff' : '#f9fafb'}};">
+                <td style="padding: 8px 10px; text-align: center; font-size: 9pt; color: {{$item['is_completed'] ? '#10b981' : '#9ca3af'}};">
+                    {{$item['is_completed'] ? '✓' : '○'}}
+                </td>
+                <td style="padding: 8px 10px; font-size: 8pt; color: #6b7280;">{{$item['category_name'] ?? '-'}}</td>
+                <td style="padding: 8px 10px; font-size: 8.5pt; {{$item['is_completed'] ? 'text-decoration: line-through;' : ''}}">{{$item['item_name']}}</td>
+            </tr>
+            @endforeach
+        </tbody>
+    </table>
+    @endif
+
+    <!-- Notes -->
+    @if(!empty($job['notes']))
+    <div style="margin-top: 10px; padding: 10px; background: #f9fafb; border-left: 3px solid #1a56db; border-radius: 3px;">
+        <div style="font-size: 8pt; font-weight: bold; color: #1f2937; margin-bottom: 5px; text-transform: uppercase;">NOTES</div>
+        <div style="font-size: 8pt; color: #6b7280; line-height: 1.5; white-space: pre-line;">{{$job['notes']}}</div>
     </div>
     @endif
 
-    <div class="sjp-footer">
-        @if($setting['is_invoice_footer'] && $setting['invoice_footer'] !==null)
-            <div class="sjp-footer-note {{ $isRtl ? 'sjp-footer-note--rtl' : 'sjp-footer-note--ltr' }}">
-                <p class="sjp-footer-note-text">{{$setting['invoice_footer']}}</p>
+    <!-- Pickup acknowledgment / signature -->
+    @if(!empty($job['delivered_at']))
+    <table style="width: 100%; margin-top: 14px;" cellpadding="0" cellspacing="0">
+        <tr>
+            <td style="width: 60%; padding: 8px 10px; font-size: 7.5pt; color: #6b7280; line-height: 1.5;">
+                I acknowledge receipt of the device in working condition. Warranty period: {{ $job['warranty_days'] ?? 30 }} days
+                @if(!empty($job['warranty_expires_at']))
+                    (until {{ \Carbon\Carbon::parse($job['warranty_expires_at'])->format('Y-m-d') }})
+                @endif.
+            </td>
+            <td style="width: 40%; padding: 8px 10px;">
+                <div style="border-bottom: 1px solid #1f2937; height: 30px;"></div>
+                <div style="font-size: 7.5pt; color: #6b7280; text-align: center; margin-top: 4px;">Customer signature{{ !empty($job['pickup_signature']) ? ' — '.$job['pickup_signature'] : '' }}</div>
+            </td>
+        </tr>
+    </table>
+    @endif
+
+    <!-- Footer -->
+    <div style="margin-top: 15px; padding-top: 10px; border-top: 2px solid #e5e7eb;">
+        @if(!empty($setting['is_invoice_footer']) && !empty($setting['invoice_footer']))
+            <div style="padding: 8px 10px; background: #f9fafb; border-left: 3px solid #1a56db; border-radius: 3px; margin-bottom: 10px;">
+                <p style="font-size: 7.5pt; color: #6b7280; line-height: 1.5; margin: 0;">{{$setting['invoice_footer']}}</p>
             </div>
         @endif
-        <div class="sjp-footer-msg">
-            <p class="sjp-footer-thanks">Thank you for your business!</p>
+        <div style="text-align: center; padding: 8px 0;">
+            <p style="font-size: 10pt; font-weight: bold; color: #1a56db; margin: 0;">Thank you for your business!</p>
         </div>
     </div>
 </body>

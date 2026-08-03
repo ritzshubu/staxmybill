@@ -16,7 +16,7 @@ class SalesAgentController extends BaseController
         $pageStart = \Request::get('page', 1);
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField ?? 'id';
-        $dir = $request->SortType ?? 'desc';
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
 
         $query = SalesAgent::with('user:id,firstname,lastname,email')
             ->withCount('saleCommissions')

@@ -12,15 +12,6 @@ use Illuminate\Support\Str;
 class CustomerDisplayController extends Controller
 {
     /**
-     * Untagged cache store. Stancl's tenant Cache facade wraps the default store with
-     * tags(), which breaks drivers that do not support tagging (e.g. file, database).
-     */
-    protected function untaggedCache()
-    {
-        return Cache::store(config('cache.default'));
-    }
-
-    /**
      * Generate a temporary access token for the public customer display page.
      * The token is stored in cache for 24 hours and returned alongside the full URL
      * and an optional QR code SVG (if the QR library is installed).
@@ -31,7 +22,7 @@ class CustomerDisplayController extends Controller
 
         $token = Str::random(40);
         // Store token for 24 hours
-        $this->untaggedCache()->put('customer_display_token', $token, now()->addDay());
+        cache(['customer_display_token' => $token], now()->addDay());
 
         $url = url('/customer-display').'?token='.$token;
 
@@ -78,13 +69,20 @@ class CustomerDisplayController extends Controller
         ];
 
         $key = 'customer_display:last_cart:'.$screenId;
-        $this->untaggedCache()->put($key, [
+        Cache::put($key, [
             'cart' => $payload,
             'completed' => $completed,
             'ts' => now()->timestamp,
         ], now()->addMinutes(2));
 
-        event(new CartUpdated($payload, $completed, $screenId));
+        // Best-effort real-time push. The cached last-cart above is what the
+        // polling display actually reads, so a broadcasting failure (driver
+        // misconfig, transport down, etc.) must never break the POS request.
+        try {
+            event(new CartUpdated($payload, $completed, $screenId));
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return response()->json(['ok' => true]);
     }
@@ -93,7 +91,7 @@ class CustomerDisplayController extends Controller
     public function lastCart(Request $request)
     {
         $screenId = (string) ($request->query('screen', '1'));
-        $data = $this->untaggedCache()->get('customer_display:last_cart:'.$screenId);
+        $data = Cache::get('customer_display:last_cart:'.$screenId);
         if (! $data) {
             return response()->json(['cart' => null, 'completed' => false]);
         }

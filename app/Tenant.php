@@ -61,7 +61,10 @@ class Tenant extends BaseTenant implements TenantWithDatabase
 
     public function subscription()
     {
-        return $this->hasOne(TenantSubscription::class, 'tenant_id', 'id');
+        // Tenants accumulate subscription rows over time (trial, upgrades) —
+        // "the subscription" is always the most recent one.
+        return $this->hasOne(TenantSubscription::class, 'tenant_id', 'id')
+            ->latest('id');
     }
 
     public function subscriptions()
@@ -81,11 +84,14 @@ class Tenant extends BaseTenant implements TenantWithDatabase
 
     public function activeSubscription()
     {
+        // A tenant can hold several matching rows (e.g. an old trial plus a newly
+        // activated paid subscription) — always resolve to the most recent one.
         return $this->hasOne(TenantSubscription::class, 'tenant_id', 'id')
             ->whereIn('status', [
                 TenantSubscription::STATUS_ACTIVE,
                 TenantSubscription::STATUS_TRIAL,
-            ]);
+            ])
+            ->latest('id');
     }
 
     public function isPending(): bool
@@ -130,7 +136,7 @@ class Tenant extends BaseTenant implements TenantWithDatabase
 
         // If the stored domain is a bare subdomain (no dots), append the central base domain
         if (! str_contains($hostname, '.')) {
-            $baseDomain = parse_url(config('app.url', 'http://localhost'), PHP_URL_HOST) ?? 'localhost';
+            $baseDomain = preg_replace('/^www\./i', '', parse_url(config('app.url', 'http://localhost'), PHP_URL_HOST) ?? 'localhost');
             $hostname = "{$hostname}.{$baseDomain}";
         }
 

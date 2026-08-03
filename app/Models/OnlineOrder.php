@@ -14,7 +14,9 @@ class OnlineOrder extends Model
         'date', 'time', 'ref',
         'client_id', 'warehouse_id',
         'total',
+        'payment_method', 'payment_status', 'stripe_payment_intent_id',
         'status',
+        'has_preorder_items',
     ];
 
     protected $casts = [
@@ -22,6 +24,7 @@ class OnlineOrder extends Model
         'client_id' => 'integer',
         'warehouse_id' => 'integer',
         'total' => 'decimal:2',
+        'has_preorder_items' => 'boolean',
     ];
 
     // Relationships

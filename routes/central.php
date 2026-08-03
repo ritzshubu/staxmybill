@@ -10,6 +10,12 @@ use Illuminate\Support\Facades\Storage;
 
 Route::get('password/find/{token}', 'PasswordResetController@find');
 
+// WhatsApp Cloud API webhook (public, tenant-scoped). GET = Meta verification
+// handshake, POST = delivery-status callbacks. Verified via the tenant's
+// verify token / app secret inside the controller.
+Route::get('/whatsapp/webhook/{tenant}', [\App\Http\Controllers\WhatsAppWebhookController::class, 'verify'])->name('whatsapp.webhook.verify');
+Route::post('/whatsapp/webhook/{tenant}', [\App\Http\Controllers\WhatsAppWebhookController::class, 'handle'])->name('whatsapp.webhook.handle');
+
 // Public locale switcher (landing, register, login pages)
 Route::post('/locale/{locale}', function (string $locale) {
     $available = \App\Models\Central\CentralLanguage::where('is_active', true)->pluck('locale')->toArray();
@@ -58,9 +64,19 @@ if ($installed === false) {
 }
 
 // ------------------------------------------------------------------\\
-// Central landing (when installed) — loads content from CMS
+// Central landing — loads content from CMS. The named route is registered
+// unconditionally: many central views (login, register, terms, …) link to
+// central.welcome, so if the installed marker is missing (fresh clone —
+// storage/app/public/installed is gitignored) they would all crash with
+// "Route [central.welcome] not defined". Before install it forwards to setup.
+Route::get('/', function (\Illuminate\Http\Request $request) {
+    if (! Storage::disk('public')->exists('installed')) {
+        return redirect('/setup');
+    }
+    return app(\App\Http\Controllers\Central\LandingPageController::class)->show($request);
+})->name('central.welcome');
+
 if ($installed) {
-    Route::get('/', [\App\Http\Controllers\Central\LandingPageController::class, 'show'])->name('central.welcome');
     Route::permanentRedirect('/landing-two', '/');
     Route::permanentRedirect('/landing-three', '/');
     Route::permanentRedirect('/landing-four', '/');
@@ -70,6 +86,9 @@ if ($installed) {
 
 // Privacy policy (public)
 Route::get('/privacy-policy', [\App\Http\Controllers\Central\LandingPageController::class, 'privacyPolicy'])->name('central.privacy-policy');
+
+// Terms & conditions (public)
+Route::get('/terms-conditions', [\App\Http\Controllers\Central\LandingPageController::class, 'termsConditions'])->name('central.terms-conditions');
 
 // ------------------------------------------------------------------\\
 // Tenant registration (central)
@@ -128,7 +147,7 @@ Route::post('/super/reset-password', [\App\Http\Controllers\Central\CentralForgo
 // Throttled to 120/min per IP: gateways typically retry 3–5× per event;
 // this blocks flood attacks while never dropping legitimate retries.
 Route::post('/webhook/{gateway}', [\App\Http\Controllers\Central\WebhookController::class, 'handle'])
-    ->where('gateway', 'stripe|paypal|paystack|flutterwave')
+    ->where('gateway', 'stripe|paypal|paystack|flutterwave|mollie')
     ->middleware('throttle:120,1')
     ->name('webhook.gateway');
 
@@ -139,7 +158,8 @@ Route::middleware(['web', 'auth.central'])->prefix('super')->name('super.')->gro
 
     // Language switcher
     Route::post('/locale/{locale}', function (string $locale) {
-        if (in_array($locale, ['en', 'fr', 'ar', 'es', 'hi', 'bn', 'tr', 'de', 'pt'])) {
+        $available = \App\Models\Central\CentralLanguage::where('is_active', true)->pluck('locale')->toArray();
+        if (in_array($locale, $available, true)) {
             session()->put('locale', $locale);
             cookie()->queue(cookie('locale', $locale, 60 * 24 * 365));
         }
@@ -194,6 +214,11 @@ Route::middleware(['web', 'auth.central'])->prefix('super')->name('super.')->gro
         Route::resource('plans', \App\Http\Controllers\Central\Super\PlanController::class)->except(['show']);
     });
 
+    // ── Subscription Reminders ──
+    Route::middleware('central.permission:reminders')->group(function () {
+        Route::get('/subscriptions/reminders', [\App\Http\Controllers\Central\Super\TenantSubscriptionController::class, 'reminders'])->name('subscriptions.reminders');
+    });
+
     // ── Subscriptions ──
     Route::middleware('central.permission:subscriptions')->group(function () {
         Route::get('/subscriptions', [\App\Http\Controllers\Central\Super\TenantSubscriptionController::class, 'index'])->name('subscriptions.index');
@@ -223,13 +248,28 @@ Route::middleware(['web', 'auth.central'])->prefix('super')->name('super.')->gro
         Route::get('/{payment}/invoice-download', [\App\Http\Controllers\Central\Super\PaymentController::class, 'invoiceDownload'])->name('invoice-download');
     });
 
+    // ── Support Tickets ──
+    Route::middleware('central.permission:support')->prefix('support')->name('support.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Central\Super\SupportController::class, 'index'])->name('index');
+        Route::get('/create', [\App\Http\Controllers\Central\Super\SupportController::class, 'create'])->name('create');
+        Route::post('/', [\App\Http\Controllers\Central\Super\SupportController::class, 'store'])->name('store');
+        Route::get('/{ticket}', [\App\Http\Controllers\Central\Super\SupportController::class, 'show'])->name('show');
+        Route::post('/{ticket}/reply', [\App\Http\Controllers\Central\Super\SupportController::class, 'reply'])->name('reply');
+        Route::post('/{ticket}/note', [\App\Http\Controllers\Central\Super\SupportController::class, 'note'])->name('note');
+        Route::post('/{ticket}/status', [\App\Http\Controllers\Central\Super\SupportController::class, 'updateStatus'])->name('status');
+        Route::post('/{ticket}/assign', [\App\Http\Controllers\Central\Super\SupportController::class, 'assign'])->name('assign');
+        Route::get('/attachments/{attachment}/download', [\App\Http\Controllers\Central\Super\SupportController::class, 'downloadAttachment'])->name('attachment.download');
+    });
+
     // ── Reports ──
     Route::middleware('central.permission:reports')->group(function () {
         Route::get('/reports', [\App\Http\Controllers\Central\Super\ReportController::class, 'index'])->name('reports.index');
     });
 
     // How It Works (provisioning flow documentation)
-    Route::get('/how-it-works', [\App\Http\Controllers\Central\Super\HowItWorksController::class, 'index'])->name('how-it-works');
+    Route::middleware('central.permission:how_it_works')->group(function () {
+        Route::get('/how-it-works', [\App\Http\Controllers\Central\Super\HowItWorksController::class, 'index'])->name('how-it-works');
+    });
 
     // ── Knowledge Base ──
     Route::middleware('central.permission:knowledge_base')->prefix('knowledge-base')->name('knowledge-base.')->group(function () {
@@ -276,6 +316,15 @@ Route::middleware(['web', 'auth.central'])->prefix('super')->name('super.')->gro
         Route::delete('/{template}/translations/{locale}', [\App\Http\Controllers\Central\Super\EmailTemplateController::class, 'destroyTranslation'])->name('translation.destroy');
     });
 
+    // ── SMS Templates ──
+    Route::middleware('central.permission:sms_templates')->prefix('sms-templates')->name('sms-templates.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Central\Super\SmsTemplateController::class, 'index'])->name('index');
+        Route::get('/{template}/edit', [\App\Http\Controllers\Central\Super\SmsTemplateController::class, 'edit'])->name('edit');
+        Route::put('/{template}', [\App\Http\Controllers\Central\Super\SmsTemplateController::class, 'update'])->name('update');
+        Route::post('/{template}/send-test', [\App\Http\Controllers\Central\Super\SmsTemplateController::class, 'sendTest'])->name('send-test');
+        Route::delete('/{template}/translations/{locale}', [\App\Http\Controllers\Central\Super\SmsTemplateController::class, 'destroyTranslation'])->name('translation.destroy');
+    });
+
     // ── Logs & System Health ──
     Route::middleware('central.permission:logs_health')->prefix('logs-health')->name('logs-health.')->group(function () {
         Route::get('/',                                       [\App\Http\Controllers\Central\Super\LogsHealthController::class, 'index'])->name('index');
@@ -294,6 +343,8 @@ Route::middleware(['web', 'auth.central'])->prefix('super')->name('super.')->gro
         Route::put('/general', [\App\Http\Controllers\Central\Super\GeneralSettingsController::class, 'update'])->name('general.update');
         Route::delete('/general/logo', [\App\Http\Controllers\Central\Super\GeneralSettingsController::class, 'removeLogo'])->name('general.remove-logo');
         Route::delete('/general/favicon', [\App\Http\Controllers\Central\Super\GeneralSettingsController::class, 'removeFavicon'])->name('general.remove-favicon');
+        Route::delete('/general/tenant-logo', [\App\Http\Controllers\Central\Super\GeneralSettingsController::class, 'removeTenantLogo'])->name('general.remove-tenant-logo');
+        Route::delete('/general/tenant-favicon', [\App\Http\Controllers\Central\Super\GeneralSettingsController::class, 'removeTenantFavicon'])->name('general.remove-tenant-favicon');
         Route::post('/general/clear-cache', [\App\Http\Controllers\Central\Super\GeneralSettingsController::class, 'clearCache'])->name('general.clear-cache');
 
         // ── Backup (central DB) — secured: super permission + strict filename whitelist ──
@@ -312,6 +363,16 @@ Route::middleware(['web', 'auth.central'])->prefix('super')->name('super.')->gro
         Route::get('/mail', [\App\Http\Controllers\Central\Super\MailSettingsController::class, 'index'])->name('mail');
         Route::put('/mail', [\App\Http\Controllers\Central\Super\MailSettingsController::class, 'update'])->name('mail.update');
         Route::post('/mail/test', [\App\Http\Controllers\Central\Super\MailSettingsController::class, 'sendTest'])->name('mail.test');
+
+        Route::get('/sms', [\App\Http\Controllers\Central\Super\SmsSettingsController::class, 'index'])->name('sms');
+        Route::put('/sms', [\App\Http\Controllers\Central\Super\SmsSettingsController::class, 'update'])->name('sms.update');
+        Route::post('/sms/test', [\App\Http\Controllers\Central\Super\SmsSettingsController::class, 'sendTest'])->name('sms.test');
+    });
+
+    // ── WhatsApp Settings ──
+    Route::middleware('central.permission:whatsapp')->prefix('settings')->name('settings.')->group(function () {
+        Route::get('/whatsapp', [\App\Http\Controllers\Central\Super\WhatsappSettingsController::class, 'index'])->name('whatsapp');
+        Route::put('/whatsapp', [\App\Http\Controllers\Central\Super\WhatsappSettingsController::class, 'update'])->name('whatsapp.update');
     });
 
     // ── CMS Landing Page ──
@@ -368,6 +429,9 @@ Route::middleware(['web', 'auth.central'])->prefix('super')->name('super.')->gro
 
         Route::get('/privacy-policy', [\App\Http\Controllers\Central\Super\LandingCmsController::class, 'privacyPolicy'])->name('privacy-policy');
         Route::put('/privacy-policy', [\App\Http\Controllers\Central\Super\LandingCmsController::class, 'privacyPolicyUpdate'])->name('privacy-policy.update');
+
+        Route::get('/terms-conditions', [\App\Http\Controllers\Central\Super\LandingCmsController::class, 'termsConditions'])->name('terms-conditions');
+        Route::put('/terms-conditions', [\App\Http\Controllers\Central\Super\LandingCmsController::class, 'termsConditionsUpdate'])->name('terms-conditions.update');
 
         Route::get('/how-it-works', [\App\Http\Controllers\Central\Super\LandingCmsController::class, 'howItWorks'])->name('how-it-works');
         Route::post('/how-it-works/section', [\App\Http\Controllers\Central\Super\LandingCmsController::class, 'howItWorksSectionUpdate'])->name('how-it-works.section.update');

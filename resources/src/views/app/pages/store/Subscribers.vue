@@ -20,7 +20,7 @@
         <template slot="table-row" slot-scope="props">
           <span v-if="props.column.field==='actions'">
             <a v-b-tooltip.hover :title="$t('Delete')" class="ml-2" @click="remove(props.row.id)">
-              <i class="i-Close-Window text-20 text-danger"></i>
+              <lucide-icon class="text-20 text-danger" name="x" />
             </a>
           </span>
           <span v-else>{{ props.formattedRow[props.column.field] }}</span>

@@ -11,6 +11,7 @@ use Carbon\Carbon;
 use DB;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class PayrollController extends Controller
 {
@@ -26,10 +27,10 @@ class PayrollController extends Controller
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $data = [];
 
-        $payrolls = Payroll::with('account', 'employee')->where('deleted_at', '=', null)
+        $payrolls = Payroll::with('account', 'employee', 'payment_method')->where('deleted_at', '=', null)
 
         // Search With Multiple Param
             ->where(function ($query) use ($request) {
@@ -67,7 +68,14 @@ class PayrollController extends Controller
             $item['date'] = $payroll->date;
             $item['amount'] = $payroll->amount;
             $item['payment_method_id'] = $payroll->payment_method_id;
+            $item['payment_method'] = $payroll['payment_method'] ? $payroll['payment_method']->name : '---';
             $item['payment_status'] = $payroll->payment_status;
+            $item['receiver_account_number'] = $payroll->receiver_account_number;
+            $item['payment_reference_number'] = $payroll->payment_reference_number;
+            $item['documents_count'] = DB::table('payroll_documents')
+                ->where('payroll_id', $payroll->id)
+                ->whereNull('deleted_at')
+                ->count();
 
             $data[] = $item;
         }
@@ -103,9 +111,9 @@ class PayrollController extends Controller
             'payment_method_id' => 'required',
         ]);
 
-        \DB::transaction(function () use ($request) {
+        $payroll = \DB::transaction(function () use ($request) {
 
-            Payroll::create([
+            $payroll = Payroll::create([
                 'user_id' => Auth::user()->id,
                 'Ref' => $this->getNumberOrder(),
                 'date' => $request['date'],
@@ -114,6 +122,8 @@ class PayrollController extends Controller
                 'amount' => $request['amount'],
                 'payment_method_id' => $request['payment_method_id'],
                 'payment_status' => 'paid',
+                'receiver_account_number' => $request['receiver_account_number'] ?? null,
+                'payment_reference_number' => $request['payment_reference_number'] ?? null,
             ]);
 
             $account = Account::where('id', $request['account_id'])->exists();
@@ -126,9 +136,11 @@ class PayrollController extends Controller
                 ]);
             }
 
+            return $payroll;
+
         }, 10);
 
-        return response()->json(['success' => true]);
+        return response()->json(['success' => true, 'id' => $payroll->id]);
     }
 
     // ------------ function show -----------\\
@@ -179,6 +191,8 @@ class PayrollController extends Controller
                 'account_id' => $request['account_id'] ? $request['account_id'] : null,
                 'amount' => $request['amount'],
                 'payment_method_id' => $request['payment_method_id'],
+                'receiver_account_number' => $request['receiver_account_number'] ?? null,
+                'payment_reference_number' => $request['payment_reference_number'] ?? null,
             ]);
 
             // update new account
@@ -219,9 +233,164 @@ class PayrollController extends Controller
                 ]);
             }
 
+            // Delete attached documents
+            $documents = DB::table('payroll_documents')
+                ->where('payroll_id', $id)
+                ->whereNull('deleted_at')
+                ->get();
+
+            foreach ($documents as $document) {
+                $filePath = public_path($document->path);
+                if (file_exists($filePath)) {
+                    unlink($filePath);
+                }
+            }
+
+            DB::table('payroll_documents')
+                ->where('payroll_id', $id)
+                ->whereNull('deleted_at')
+                ->update(['deleted_at' => Carbon::now()]);
+
         }, 10);
 
         return response()->json(['success' => true]);
+    }
+
+    // ------------- Get Payroll Documents ----------\\
+    public function getDocuments($payrollId)
+    {
+        $this->authorizeForUser(request()->user('api'), 'view', Payroll::class);
+
+        $payroll = Payroll::findOrFail($payrollId);
+
+        $documents = DB::table('payroll_documents')
+            ->where('payroll_id', $payrollId)
+            ->whereNull('deleted_at')
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        return response()->json([
+            'documents' => $documents,
+            'status' => true,
+        ]);
+    }
+
+    // ------------- Upload Payroll Documents ----------\\
+    public function uploadDocuments(Request $request, $payrollId)
+    {
+        $this->authorizeForUser($request->user('api'), 'update', Payroll::class);
+
+        $payroll = Payroll::findOrFail($payrollId);
+
+        $request->validate([
+            'documents.*' => 'required|file|max:10240', // Max 10MB per file
+        ]);
+
+        $uploadedDocuments = [];
+
+        if ($request->hasFile('documents')) {
+            // Create directory if it doesn't exist
+            $uploadPath = public_path('images/payroll_documents');
+            if (! file_exists($uploadPath)) {
+                mkdir($uploadPath, 0755, true);
+            }
+
+            foreach ($request->file('documents') as $file) {
+                // Capture metadata BEFORE moving the file (tmp file is still readable)
+                $originalName = $file->getClientOriginalName();
+                $size = $file->getSize();
+                $mimeType = $file->getMimeType();
+
+                $filename = time() . '_' . Str::random(10) . '_' . $originalName;
+
+                // Move file to public/images/payroll_documents
+                $file->move($uploadPath, $filename);
+
+                $relativePath = 'images/payroll_documents/'.$filename;
+
+                $documentId = DB::table('payroll_documents')->insertGetId([
+                    'payroll_id' => $payrollId,
+                    'name' => $originalName,
+                    'path' => $relativePath,
+                    'size' => $size,
+                    'mime_type' => $mimeType,
+                    'created_at' => Carbon::now(),
+                    'updated_at' => Carbon::now(),
+                ]);
+
+                $uploadedDocuments[] = $documentId;
+            }
+        }
+
+        return response()->json([
+            'message' => 'Documents uploaded successfully',
+            'documents' => $uploadedDocuments,
+            'status' => true,
+        ]);
+    }
+
+    // ------------- Download Payroll Document ----------\\
+    public function downloadDocument($documentId)
+    {
+        $this->authorizeForUser(request()->user('api'), 'view', Payroll::class);
+
+        $document = DB::table('payroll_documents')
+            ->where('id', $documentId)
+            ->whereNull('deleted_at')
+            ->first();
+
+        if (! $document) {
+            return response()->json([
+                'message' => 'Document not found in database',
+                'status' => false,
+            ], 404);
+        }
+
+        $filePath = public_path($document->path);
+
+        if (! file_exists($filePath)) {
+            return response()->json([
+                'message' => 'Physical file not found on server',
+                'status' => false,
+                'path' => $document->path,
+            ], 404);
+        }
+
+        return response()->download($filePath, $document->name);
+    }
+
+    // ------------- Delete Payroll Document ----------\\
+    public function deleteDocument($documentId)
+    {
+        $this->authorizeForUser(request()->user('api'), 'delete', Payroll::class);
+
+        $document = DB::table('payroll_documents')
+            ->where('id', $documentId)
+            ->whereNull('deleted_at')
+            ->first();
+
+        if (! $document) {
+            return response()->json([
+                'message' => 'Document not found',
+                'status' => false,
+            ], 404);
+        }
+
+        // Soft delete
+        DB::table('payroll_documents')
+            ->where('id', $documentId)
+            ->update(['deleted_at' => Carbon::now()]);
+
+        // Optionally delete the physical file
+        $filePath = public_path($document->path);
+        if (file_exists($filePath)) {
+            unlink($filePath);
+        }
+
+        return response()->json([
+            'message' => 'Document deleted successfully',
+            'status' => true,
+        ]);
     }
 
     // ------------ Reference Number of Adjustement  -----------\\

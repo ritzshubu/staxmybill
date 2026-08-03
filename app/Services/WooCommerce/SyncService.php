@@ -184,6 +184,130 @@ class SyncService
     }
 
     /**
+     * Woo statuses that should NOT result in a Stocky Sale (or, if a Sale was
+     * previously imported, should cause it to be reversed/soft-deleted).
+     */
+    private const WOO_REVERSAL_STATUSES = ['cancelled', 'canceled', 'failed', 'refunded', 'trash', 'checkout-draft'];
+
+    private function isWooReversalStatus(string $wooStatus): bool
+    {
+        return in_array(strtolower(trim($wooStatus)), self::WOO_REVERSAL_STATUSES, true);
+    }
+
+    /**
+     * Compute paid amount + payment status from the Woo order payload.
+     *
+     * Conservative rules:
+     *   - completed + no refunds         -> fully paid
+     *   - date_paid set + no refunds     -> fully paid (Woo only sets date_paid
+     *                                        once a gateway captures payment)
+     *   - partial refund                 -> partial = grand_total - refunded
+     *   - everything else                -> unpaid (e.g. processing without
+     *                                        date_paid covers BACS/COD/auth-only)
+     */
+    private function computePaymentFromWooOrder(array $order, float $grandTotal): array
+    {
+        $status = strtolower((string) ($order['status'] ?? ''));
+        $datePaid = trim((string) ($order['date_paid'] ?? ''));
+
+        // Woo refunds are negative amounts; sum absolute values.
+        $totalRefunded = 0.0;
+        if (isset($order['refunds']) && is_array($order['refunds'])) {
+            foreach ($order['refunds'] as $r) {
+                if (!is_array($r)) continue;
+                $totalRefunded += abs((float) ($r['total'] ?? 0));
+            }
+        }
+
+        if ($totalRefunded > 0 && $totalRefunded < $grandTotal) {
+            return [
+                'paid_amount' => round(max(0, $grandTotal - $totalRefunded), 2),
+                'payment_statut' => 'partial',
+            ];
+        }
+
+        if ($totalRefunded >= $grandTotal && $totalRefunded > 0) {
+            return ['paid_amount' => 0.0, 'payment_statut' => 'unpaid'];
+        }
+
+        if ($status === 'completed' || $datePaid !== '') {
+            return ['paid_amount' => $grandTotal, 'payment_statut' => 'paid'];
+        }
+
+        return ['paid_amount' => 0.0, 'payment_statut' => 'unpaid'];
+    }
+
+    /**
+     * Reverse a previously-imported Sale that was created from a Woo order
+     * which has since been cancelled/refunded/failed. Restores stock,
+     * soft-deletes payments and the sale itself.
+     */
+    private function reverseImportedSale(Sale $sale, string $reason, ?string $newWooStatus = null): void
+    {
+        DB::transaction(function () use ($sale, $reason, $newWooStatus) {
+            // Restore stock — only if the sale was previously decremented
+            // (i.e. statut was 'completed'). Mirrors SalesController::destroy.
+            if (($sale->statut ?? '') === 'completed') {
+                $details = SaleDetail::where('sale_id', $sale->id)
+                    ->whereNull('deleted_at')
+                    ->get();
+                foreach ($details as $d) {
+                    $unit = $d->sale_unit_id ? Unit::find($d->sale_unit_id) : null;
+                    if (!$unit) {
+                        $product = Product::find($d->product_id);
+                        if ($product && $product->unit_sale_id) {
+                            $unit = Unit::find($product->unit_sale_id);
+                        }
+                    }
+
+                    $qty = (float) $d->quantity;
+                    $opv = max((float) ($unit->operator_value ?? 1), 1);
+                    $addQ = ($unit && ($unit->operator ?? '') === '/') ? ($qty / $opv) : ($qty * $opv);
+
+                    $pwQuery = product_warehouse::whereNull('deleted_at')
+                        ->where('warehouse_id', $sale->warehouse_id)
+                        ->where('product_id', $d->product_id);
+                    if ($d->product_variant_id) {
+                        $pwQuery->where('product_variant_id', $d->product_variant_id);
+                    } else {
+                        $pwQuery->whereNull('product_variant_id');
+                    }
+                    $pw = $pwQuery->first();
+                    if ($pw && $unit) {
+                        $pw->qte = max(0, ((float) $pw->qte) + $addQ);
+                        $pw->save();
+                    }
+                }
+            }
+
+            // Soft-delete payments tied to this sale
+            PaymentSale::where('sale_id', $sale->id)
+                ->whereNull('deleted_at')
+                ->get()
+                ->each(fn ($p) => $p->delete());
+
+            // Soft-delete sale details and the sale itself
+            SaleDetail::where('sale_id', $sale->id)
+                ->whereNull('deleted_at')
+                ->get()
+                ->each(fn ($d) => $d->delete());
+
+            if ($newWooStatus !== null) {
+                $sale->woocommerce_order_status = $newWooStatus;
+            }
+            $sale->save();
+            $sale->delete();
+        }, 3);
+
+        $this->log('orders.pull', 'info', 'Reversed imported sale due to Woo status change', [
+            'sale_id' => $sale->id,
+            'woocommerce_order_id' => $sale->woocommerce_order_id,
+            'new_woo_status' => $newWooStatus,
+            'reason' => $reason,
+        ]);
+    }
+
+    /**
      * Pull WooCommerce orders into Stocky sales.
      *
      * Notes:
@@ -254,17 +378,35 @@ class SyncService
                             continue;
                         }
 
+                        $wooStatus = (string) ($order['status'] ?? '');
+
                         // Idempotency:
                         // - If an active sale exists => update STATUS ONLY (do not re-import lines/payments/stock).
+                        //   If the new Woo status is a reversal (cancelled/refunded/failed),
+                        //   reverse the imported sale: restore stock + soft-delete payments + soft-delete sale.
                         // - If a sale exists but is soft-deleted => allow inserting a new sale (do NOT restore).
                         $existingActiveSale = Sale::whereNull('deleted_at')->where('woocommerce_order_id', $wooOrderId)->first();
                         if ($existingActiveSale) {
-                            $wooStatus = (string) ($order['status'] ?? '');
+                            if ($this->isWooReversalStatus($wooStatus)) {
+                                $this->reverseImportedSale($existingActiveSale, 'woo status changed to '.$wooStatus, $wooStatus);
+                                $updated++;
+                                continue;
+                            }
                             $existingActiveSale->statut = $this->mapWooOrderStatusToStockyStatut($wooStatus);
                             $existingActiveSale->woocommerce_order_status = $wooStatus;
                             $existingActiveSale->woocommerce_order_number = (string) ($order['number'] ?? $existingActiveSale->woocommerce_order_number ?? '');
                             $existingActiveSale->save();
                             $updated++;
+                            continue;
+                        }
+
+                        // Skip new orders that are in a non-sale status (cancelled / failed / refunded / trash / draft).
+                        if ($this->isWooReversalStatus($wooStatus)) {
+                            $skipped++;
+                            $this->log('orders.pull', 'info', 'Skipped order: non-sale Woo status', [
+                                'woocommerce_order_id' => $wooOrderId,
+                                'woo_status' => $wooStatus,
+                            ]);
                             continue;
                         }
 
@@ -356,13 +498,9 @@ class SyncService
                         $shipping = (float) ($order['shipping_total'] ?? 0);
                         $discount = (float) ($order['discount_total'] ?? 0);
 
-                        $paidAmount = 0.0;
-                        $paymentStatut = 'unpaid';
-                        $datePaid = (string) ($order['date_paid'] ?? '');
-                        if ($datePaid !== '' || in_array($status, ['processing', 'completed'], true)) {
-                            $paidAmount = $grandTotal;
-                            $paymentStatut = 'paid';
-                        }
+                        $payment = $this->computePaymentFromWooOrder($order, $grandTotal);
+                        $paidAmount = $payment['paid_amount'];
+                        $paymentStatut = $payment['payment_statut'];
 
                         $saleStatut = $this->mapWooOrderStatusToStockyStatut($status);
 
@@ -393,20 +531,9 @@ class SyncService
                             $wooVariationId = (int) ($li['variation_id'] ?? 0);
                             $sku = trim((string) ($li['sku'] ?? ''));
 
-                            $product = null;
-                            $variant = null;
-                            if ($wooVariationId > 0) {
-                                $variant = ProductVariant::where('woocommerce_variation_id', $wooVariationId)->first();
-                                if ($variant) {
-                                    $product = Product::where('id', $variant->product_id)->whereNull('deleted_at')->first();
-                                }
-                            }
-                            if (!$product && $wooProductId > 0) {
-                                $product = Product::where('woocommerce_id', $wooProductId)->whereNull('deleted_at')->first();
-                            }
-                            if (!$product && $sku !== '') {
-                                $product = Product::where('code', $sku)->whereNull('deleted_at')->first();
-                            }
+                            $resolved = $this->resolveLineItemMapping($wooProductId, $wooVariationId, $sku);
+                            $product = $resolved['product'];
+                            $variant = $resolved['variant'];
 
                             if (!$product) {
                                 $errors++;
@@ -518,7 +645,9 @@ class SyncService
 
                             // Create a payment_sales record for paid Woo orders (idempotent per sale)
                             if ($paidAmount > 0) {
-                                $wooPayRef = (string) $wooOrderId;
+                                // Prefix with WO- so the Ref doesn't collide with manually-created
+                                // payments whose Ref happens to be the same numeric string.
+                                $wooPayRef = 'WO-'.$wooOrderId;
                                 // Idempotency:
                                 // - If an active payment exists for this sale, update it (avoid duplicates).
                                 // - Else if an active payment exists by Ref, update/link it to this sale.
@@ -666,15 +795,31 @@ class SyncService
                 return ['ok' => false, 'error' => 'Invalid WooCommerce order payload'];
             }
 
-            // If already imported, update status only and exit.
+            $wooStatus = (string) ($order['status'] ?? '');
+
+            // If already imported, update status only and exit. If the new Woo
+            // status is a reversal (cancelled/refunded/failed), reverse the
+            // imported sale instead.
             if ($existingActiveSale) {
-                $wooStatus = (string) ($order['status'] ?? '');
+                if ($this->isWooReversalStatus($wooStatus)) {
+                    $this->reverseImportedSale($existingActiveSale, 'woo status changed to '.$wooStatus, $wooStatus);
+                    return ['ok' => true, 'created' => 0, 'updated' => 1, 'skipped' => 0, 'errors' => 0, 'processed' => 1, 'reversed' => true];
+                }
                 $existingActiveSale->statut = $this->mapWooOrderStatusToStockyStatut($wooStatus);
                 $existingActiveSale->woocommerce_order_status = $wooStatus;
                 $existingActiveSale->woocommerce_order_number = (string) ($order['number'] ?? $existingActiveSale->woocommerce_order_number ?? '');
                 $existingActiveSale->save();
 
                 return ['ok' => true, 'created' => 0, 'updated' => 1, 'skipped' => 0, 'errors' => 0, 'processed' => 1, 'already_imported' => true];
+            }
+
+            // Skip new orders that are in a non-sale status.
+            if ($this->isWooReversalStatus($wooStatus)) {
+                $this->log('orders.pull', 'info', 'Skipped order: non-sale Woo status', [
+                    'woocommerce_order_id' => $wooOrderId,
+                    'woo_status' => $wooStatus,
+                ]);
+                return ['ok' => true, 'created' => 0, 'updated' => 0, 'skipped' => 1, 'errors' => 0, 'processed' => 1, 'skipped_reason' => 'non_sale_status'];
             }
 
             // Resolve client: prefer woocommerce_id -> fallback to email -> else default client (if configured)
@@ -751,13 +896,9 @@ class SyncService
             $shipping = (float) ($order['shipping_total'] ?? 0);
             $discount = (float) ($order['discount_total'] ?? 0);
 
-            $paidAmount = 0.0;
-            $paymentStatut = 'unpaid';
-            $datePaid = (string) ($order['date_paid'] ?? '');
-            if ($datePaid !== '' || in_array($status, ['processing', 'completed'], true)) {
-                $paidAmount = $grandTotal;
-                $paymentStatut = 'paid';
-            }
+            $payment = $this->computePaymentFromWooOrder($order, $grandTotal);
+            $paidAmount = $payment['paid_amount'];
+            $paymentStatut = $payment['payment_statut'];
 
             $saleStatut = $this->mapWooOrderStatusToStockyStatut($status);
             $ref = 'WO-'.$wooOrderId;
@@ -780,20 +921,10 @@ class SyncService
                 $wooVariationId = (int) ($li['variation_id'] ?? 0);
                 $sku = trim((string) ($li['sku'] ?? ''));
 
-                $product = null;
-                $variant = null;
-                if ($wooVariationId > 0) {
-                    $variant = ProductVariant::where('woocommerce_variation_id', $wooVariationId)->first();
-                    if ($variant) {
-                        $product = Product::where('id', $variant->product_id)->whereNull('deleted_at')->first();
-                    }
-                }
-                if (!$product && $wooProductId > 0) {
-                    $product = Product::where('woocommerce_id', $wooProductId)->whereNull('deleted_at')->first();
-                }
-                if (!$product && $sku !== '') {
-                    $product = Product::where('code', $sku)->whereNull('deleted_at')->first();
-                }
+                $resolved = $this->resolveLineItemMapping($wooProductId, $wooVariationId, $sku);
+                $product = $resolved['product'];
+                $variant = $resolved['variant'];
+
                 if (!$product) {
                     return ['ok' => false, 'error' => 'Order contains unmapped products'];
                 }
@@ -893,7 +1024,9 @@ class SyncService
 
                 // Create a payment_sales record for paid Woo orders (idempotent per sale)
                 if ($paidAmount > 0) {
-                    $wooPayRef = (string) $wooOrderId;
+                    // Prefix with WO- so the Ref doesn't collide with manually-created
+                    // payments whose Ref happens to be the same numeric string.
+                    $wooPayRef = 'WO-'.$wooOrderId;
                     $activePaymentForSale = PaymentSale::whereNull('deleted_at')
                         ->where('sale_id', $sale->id)
                         ->orderByDesc('id')
@@ -1622,6 +1755,70 @@ class SyncService
      *
      * This is faster + avoids the "GET /products?sku=Bow Ties" meta query path.
      */
+    /**
+     * Invalidate the cached remote product index for a given store.
+     *
+     * Must be called when a fresh sync starts or when local Woo mappings are reset,
+     * so a stale index can never cause duplicate remote products to be created.
+     */
+    public static function forgetRemoteIndexCache(WooCommerceSetting $settings): void
+    {
+        try {
+            $client = new Client($settings->store_url, $settings->consumer_key, $settings->consumer_secret);
+            \Illuminate\Support\Facades\Cache::store('file')->forget('woo_remote_index:'.$client->fingerprint());
+        } catch (\Throwable $e) {
+            // Best-effort: cache invalidation must never break the sync.
+        }
+    }
+
+    /**
+     * Return the remote product index, reusing a cached copy across sync batches.
+     *
+     * buildRemoteIndex() pages the entire remote catalog; with small per-batch sizes
+     * (default 5 products) rebuilding it every batch re-downloads the whole store many
+     * times, which is slow and can trip stuck-detection / Woo API rate limits.
+     *
+     * Caching is safe because each batch processes a distinct slice of LOCAL products
+     * (cursor = id > last_product_id), so an index of pre-existing remote products does
+     * not need to reflect rows we just created earlier in the same run.
+     *
+     * Set WOO_REMOTE_INDEX_TTL=0 to disable caching (always rebuild).
+     */
+    private function getRemoteIndexCached(?callable $progress = null): array
+    {
+        $ttl = (int) env('WOO_REMOTE_INDEX_TTL', 900);
+        if ($ttl <= 0) {
+            return $this->buildRemoteIndex($progress);
+        }
+        $ttl = min($ttl, 3600);
+
+        $cache = \Illuminate\Support\Facades\Cache::store('file');
+        $key = 'woo_remote_index:'.$this->client->fingerprint();
+
+        $cached = $cache->get($key);
+        if (is_array($cached)
+            && array_key_exists('by_sku', $cached)
+            && array_key_exists('by_external_id', $cached)) {
+            if ($progress) {
+                $progress(['stage' => 'index_remote', 'remote_cached' => true]);
+            }
+            return [$cached['by_sku'], $cached['by_external_id']];
+        }
+
+        [$remoteBySku, $remoteByExternalId] = $this->buildRemoteIndex($progress);
+
+        // Only cache a non-empty index (an empty result usually means the remote
+        // listing call failed; we don't want to pin that for 15 minutes).
+        if (!empty($remoteBySku) || !empty($remoteByExternalId)) {
+            $cache->put($key, [
+                'by_sku' => $remoteBySku,
+                'by_external_id' => $remoteByExternalId,
+            ], $ttl);
+        }
+
+        return [$remoteBySku, $remoteByExternalId];
+    }
+
     private function buildRemoteIndex(?callable $progress = null): array
     {
         $remoteBySku = [];
@@ -2431,6 +2628,13 @@ class SyncService
                     $pv->woocommerce_variation_id = $varWooId;
                     $pv->name = $variantName;
                     $pv->code = $sku;
+
+                    // Barcode (GTIN / UPC / EAN / ISBN) from Woo variation Global Unique ID (WooCommerce 9.2+).
+                    if (array_key_exists('global_unique_id', $v)) {
+                        $vGtin = trim((string) ($v['global_unique_id'] ?? ''));
+                        $pv->gtin = $vGtin !== '' ? $vGtin : null;
+                    }
+
                     $pv->price = $priceF;
                     // Keep cost aligned to price (same policy as product pull)
                     $pv->cost = $priceF;
@@ -2670,7 +2874,7 @@ class SyncService
      * - Creates missing products with safe defaults
      * - Best-effort maps category (Woo categories -> local categories by woocommerce_id)
      * - Best-effort maps brand (Woo product_brand -> local brands by woocommerce_id)
-     * - Best-effort downloads the first Woo image into public/images/products
+     * - Best-effort downloads the first Woo image into the tenant-aware products upload dir
      * - Creates/updates product_warehouse qty for default warehouse when stock_quantity is provided
      */
     public function pullProducts(
@@ -2812,6 +3016,13 @@ class SyncService
                         $product->woocommerce_id = $wooId;
                         $product->name = $name;
                         $product->code = $sku !== '' ? $sku : ('WC-'.$wooId);
+
+                        // Barcode (GTIN / UPC / EAN / ISBN) from Woo Global Unique ID (WooCommerce 9.2+).
+                        // Only touch when Woo actually returns the field, so older stores don't wipe it.
+                        if (array_key_exists('global_unique_id', $wp)) {
+                            $gtinVal = trim((string) ($wp['global_unique_id'] ?? ''));
+                            $product->gtin = $gtinVal !== '' ? $gtinVal : null;
+                        }
 
                         $price = $wp['regular_price'] ?? ($wp['price'] ?? null);
                         if ($price !== null && $price !== '') {
@@ -3052,11 +3263,13 @@ class SyncService
         $maxConsecutiveWooFailures = max(1, min(100, $maxConsecutiveWooFailures));
         $consecutiveWooFailures = 0;
 
-        // Build remote index ONCE (prevents per-product sku query hang)
+        // Build remote index ONCE (prevents per-product sku query hang).
+        // The index pages the ENTIRE remote catalog, so rebuilding it on every small
+        // batch is very expensive. Cache it per-store across batches of the same sync.
         if ($shouldCancel) {
             $shouldCancel();
         }
-        [$remoteBySku, $remoteByExternalId] = $this->buildRemoteIndex($progress);
+        [$remoteBySku, $remoteByExternalId] = $this->getRemoteIndexCached($progress);
 
         $query = Product::whereNull('deleted_at');
         if ($onlyUnsynced) {
@@ -3264,6 +3477,10 @@ class SyncService
                             ['key' => self::WOO_META_STOCKY_PRODUCT_ID,   'value' => (string) $product->id],
                         ],
                     ];
+
+                    // Barcode (GTIN / UPC / EAN / ISBN) -> Woo native Global Unique ID (WooCommerce 9.2+).
+                    // Always send so an emptied local value clears it remotely; ignored by older Woo.
+                    $payload['global_unique_id'] = trim((string) ($product->gtin ?? ''));
 
                     // Weight sync (Stocky -> Woo)
                     // Woo expects string; send empty string to clear.
@@ -4037,6 +4254,8 @@ class SyncService
                     'payload' => [
                         'sku' => $sku,
                         'regular_price' => number_format((float) ($var->price ?? 0), 2, '.', ''),
+                        // Barcode (GTIN / UPC / EAN / ISBN) -> Woo variation Global Unique ID (WooCommerce 9.2+).
+                        'global_unique_id' => trim((string) ($var->gtin ?? '')),
                         'attributes' => [[
                             'name' => 'Variant',
                             'option' => $option,
@@ -4873,12 +5092,12 @@ class SyncService
                 return null;
             }
 
-            $public = upload_public_path('products/'.$imageName);
+            $public = upload_public_path('products').'/'.$imageName;
             if (!is_file($public)) {
                 return null;
             }
 
-            return asset('images/products/'.$imageName);
+            return global_asset(upload_path('products').'/'.$imageName);
         } catch (\Throwable $e) {
             return null;
         }
@@ -4912,7 +5131,7 @@ class SyncService
                 return null;
             }
 
-            $abs = upload_public_path('products/'.$imageName);
+            $abs = upload_public_path('products').'/'.$imageName;
             if (!is_file($abs)) {
                 return null;
             }
@@ -5445,7 +5664,7 @@ class SyncService
                 return null;
             }
 
-            $abs = upload_public_path('brands/'.$imageName);
+            $abs = public_path('images/brands/'.$imageName);
             if (!is_file($abs)) {
                 return null;
             }
@@ -5512,7 +5731,7 @@ class SyncService
                     $ext = 'webp';
                 }
             }
-            $dir = upload_public_path('brands');
+            $dir = public_path('images/brands');
             if (!is_dir($dir)) {
                 return null;
             }
@@ -7293,6 +7512,92 @@ class SyncService
         $s = preg_replace('/\D/', '', $phone);
 
         return $s === '' ? '' : $s;
+    }
+
+    // ---------------------------------------------------------------------
+    // Order line item -> local Product/Variant resolution
+    // ---------------------------------------------------------------------
+    /**
+     * Resolve a Woo order line item (product_id, variation_id, sku) to a local
+     * Stocky Product (and optional ProductVariant). Used by both bulk and
+     * single-order pull paths so the lookup logic stays in one place.
+     *
+     * Returns ['product' => Product|null, 'variant' => ProductVariant|null].
+     * If product is null the caller should treat the line as unmapped.
+     *
+     * Lookup order:
+     *   1. ProductVariant by woocommerce_variation_id (with parent product
+     *      cross-check against woo product_id, soft-deleted excluded).
+     *   2. Product by woocommerce_id (soft-deleted excluded).
+     *   3. SKU fallback: ProductVariant.code first (variation SKUs in Woo are
+     *      stored on the variation, not the parent), then Product.code. Only
+     *      matches when exactly one row matches — ambiguous matches return null.
+     */
+    private function resolveLineItemMapping(int $wooProductId, int $wooVariationId, string $sku): array
+    {
+        $product = null;
+        $variant = null;
+
+        if ($wooVariationId > 0) {
+            $candidate = ProductVariant::where('woocommerce_variation_id', $wooVariationId)
+                ->whereNull('deleted_at')
+                ->first();
+            if ($candidate) {
+                $candidateProduct = Product::where('id', $candidate->product_id)
+                    ->whereNull('deleted_at')
+                    ->first();
+                // Sanity check: the variant's parent must agree with the line
+                // item's woo product_id. If they disagree the mapping is stale
+                // (e.g. a Woo product was deleted and its ID was reused).
+                if ($candidateProduct
+                    && ($wooProductId <= 0
+                        || (int) $candidateProduct->woocommerce_id === $wooProductId)) {
+                    $variant = $candidate;
+                    $product = $candidateProduct;
+                }
+            }
+        }
+
+        if (!$product && $wooProductId > 0) {
+            $product = Product::where('woocommerce_id', $wooProductId)
+                ->whereNull('deleted_at')
+                ->first();
+        }
+
+        if (!$product && $sku !== '') {
+            // Try variant SKU first — Woo stores variation SKUs on the variation,
+            // and resolving at the variant level lets us decrement the right
+            // stock row instead of the parent.
+            $variantHits = ProductVariant::where('product_variants.code', $sku)
+                ->whereNull('product_variants.deleted_at')
+                ->whereExists(function ($q) {
+                    $q->select(DB::raw(1))
+                        ->from('products')
+                        ->whereColumn('products.id', 'product_variants.product_id')
+                        ->whereNull('products.deleted_at');
+                })
+                ->limit(2)
+                ->get();
+
+            if ($variantHits->count() === 1) {
+                $variant = $variantHits->first();
+                $product = Product::where('id', $variant->product_id)
+                    ->whereNull('deleted_at')
+                    ->first();
+            } elseif ($variantHits->count() === 0) {
+                // No variant match — try parent product code, but only if the
+                // match is unambiguous.
+                $productHits = Product::where('code', $sku)
+                    ->whereNull('deleted_at')
+                    ->limit(2)
+                    ->get();
+                if ($productHits->count() === 1) {
+                    $product = $productHits->first();
+                }
+            }
+        }
+
+        return ['product' => $product, 'variant' => $variant];
     }
 
     // ---------------------------------------------------------------------

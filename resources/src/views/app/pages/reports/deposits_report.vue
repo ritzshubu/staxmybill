@@ -1,5 +1,5 @@
 <template>
-    <div class="main-content reports-page deposits-report">
+    <div class="main-content">
       <breadcumb :page="$t('Deposits_Report')" :folder="$t('Reports')"/>
   
       <div v-if="isLoading" class="loading_page spinner spinner-primary mr-3"></div>
@@ -13,7 +13,7 @@
            @update="Submit_filter_dateRange"
           :locale-data="locale" > 
 
-          <template v-slot:input="picker">
+          <template v-slot:input="picker" style="min-width: 350px;">
               {{ fmt(picker.startDate) }} - {{ fmt(picker.endDate) }}
           </template>        
         </date-range-picker>
@@ -26,7 +26,7 @@
           <b-card class="shadow-sm border-0 h-100 deposit-summary-card deposit-card-total">
             <div class="d-flex align-items-center">
               <div class="summary-icon rounded-circle mr-3">
-                <i class="i-Dollar"></i>
+                <lucide-icon name="dollar-sign" />
               </div>
               <div>
                 <div class="text-muted small text-uppercase">{{ $t('Total_Deposits') }}</div>
@@ -39,7 +39,7 @@
           <b-card class="shadow-sm border-0 h-100 deposit-summary-card deposit-card-categories">
             <div class="d-flex align-items-center">
               <div class="summary-icon rounded-circle mr-3">
-                <i class="i-Bar-Chart"></i>
+                <lucide-icon name="bar-chart" />
               </div>
               <div>
                 <div class="text-muted small text-uppercase">{{ $t('Deposit_Category') }}</div>
@@ -52,7 +52,7 @@
           <b-card class="shadow-sm border-0 h-100 deposit-summary-card deposit-card-top">
             <div class="d-flex align-items-center">
               <div class="summary-icon rounded-circle mr-3">
-                <i class="i-Money-2"></i>
+                <lucide-icon name="banknote" />
               </div>
               <div>
                 <div class="text-muted small text-uppercase">{{ $t('Top_Category') || 'Top Category' }}</div>
@@ -123,10 +123,10 @@
   
          <div slot="table-actions" class="mt-2 mb-3">
             <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-              <i class="i-Printer"></i> {{ $t("print") }}
+              <lucide-icon name="printer" /> {{ $t("print") }}
             </b-button>
             <b-button @click="deposits_report_pdf()" size="sm" variant="outline-success ripple m-1">
-              <i class="i-File-Copy"></i> PDF
+              <lucide-icon name="copy" /> PDF
             </b-button>
              <vue-excel-xlsx
                 class="btn btn-sm btn-outline-danger ripple m-1"
@@ -136,7 +136,7 @@
                 :file-type="'xlsx'"
                 :sheet-name="'deposits_report'"
                 >
-                <i class="i-File-Excel"></i> EXCEL
+                <lucide-icon name="file-spreadsheet" /> EXCEL
             </vue-excel-xlsx>
           </div>
         </vue-good-table>
@@ -158,7 +158,8 @@ import moment from 'moment'
 import { mapGetters } from "vuex";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
   
   export default {
@@ -215,6 +216,10 @@ import {
   
     computed: {
       ...mapGetters(["currentUser"]),
+      // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+      priceDecimals() {
+        return getPriceDecimals({ store: this.$store });
+      },
       columns() {
         return [
           {
@@ -326,7 +331,7 @@ import {
         
         let footer = [{
           category_name: self.$t("Total"),
-          total_deposits: `${totalGrandTotal.toFixed(2)}`,
+          total_deposits: `${totalGrandTotal.toFixed(this.priceDecimals)}`,
           
         }];
 
@@ -420,7 +425,7 @@ import {
       // to the existing formatNumber helper to preserve current behavior.
       formatPriceDisplay(number, dec) {
         try {
-          const decimals = Number.isInteger(dec) ? dec : 0;
+          const decimals = this.priceDecimals;
           const key = this.price_format_key || getPriceFormatSetting({ store: this.$store });
           if (key) {
             this.price_format_key = key;
@@ -444,11 +449,11 @@ import {
       const reports = Array.isArray(this.rows[0]?.children) ? this.rows[0].children : [];
       
       // Build table header with all columns
-      let tableHTML = '<table class="report-html-export-table">';
+      let tableHTML = '<table style="width: 100%; border-collapse: collapse; font-size: 10px;">';
       tableHTML += '<thead><tr>';
       
       this.columns.forEach(col => {
-        tableHTML += `<th class="report-html-export-th">${col.label}</th>`;
+        tableHTML += `<th style="border: 1px solid #ddd; padding: 6px 8px; background-color: #f5f5f5; font-weight: bold; text-align: left;">${col.label}</th>`;
       });
       tableHTML += '</tr></thead><tbody>';
       
@@ -467,7 +472,7 @@ import {
             cellValue = report[col.field] || '';
           }
           
-          tableHTML += `<td class="report-html-export-td">${cellValue}</td>`;
+          tableHTML += `<td style="border: 1px solid #ddd; padding: 6px 8px; text-align: left;">${cellValue}</td>`;
         });
         tableHTML += '</tr>';
       });
@@ -606,3 +611,19 @@ import {
     }
   };
   </script>
+
+  <style scoped>
+  .deposit-summary-card .summary-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    color: #fff;
+  }
+  .deposit-card-total .summary-icon { background: linear-gradient(135deg, #0ea5e9 0%, #06b6d4 100%); }
+  .deposit-card-categories .summary-icon { background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); }
+  .deposit-card-top .summary-icon { background: linear-gradient(135deg, #10b981 0%, #14b8a6 100%); }
+  .chart-wrapper { min-height: 280px; }
+  </style>

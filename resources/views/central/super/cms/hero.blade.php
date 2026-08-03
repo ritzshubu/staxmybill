@@ -57,33 +57,77 @@
                 </div>
             </div>
 
-            <div class="form-row mb-4">
-                <div class="form-group">
-                    <label class="form-label">{{ __('super.hero.hero_image') }}</label>
-                    <input type="file" name="hero_image" class="form-control" accept="image/*">
-                    @if($hero->hero_image)
-                        <p class="form-hint mt-1">
-                            {{ __('super.common.current') }}: <a href="{{ asset($hero->hero_image) }}" target="_blank">{{ __('super.common.view_image') }}</a>
-                        </p>
-                        <label class="form-switch-label mt-1">
-                            <input type="checkbox" name="remove_hero_image" value="1" class="form-check-input">
-                            <span class="text-danger">{{ __('super.common.remove_image') }}</span>
-                        </label>
-                    @endif
-                </div>
-                <div class="form-group">
-                    <label class="form-label">{{ __('super.hero.bg_image') }}</label>
-                    <input type="file" name="background_image" class="form-control" accept="image/*">
-                    @if($hero->background_image)
-                        <p class="form-hint mt-1">
-                            {{ __('super.common.current') }}: <a href="{{ asset($hero->background_image) }}" target="_blank">{{ __('super.common.view_image') }}</a>
-                        </p>
-                        <label class="form-switch-label mt-1">
-                            <input type="checkbox" name="remove_background_image" value="1" class="form-check-input">
-                            <span class="text-danger">{{ __('super.common.remove_image') }}</span>
-                        </label>
-                    @endif
-                </div>
+            {{-- Hero & background images, per language --}}
+            <div class="form-group mb-2">
+                <label class="form-label">{{ __('super.hero.images_per_language') }}</label>
+                <p class="form-hint mb-2">{{ __('super.hero.images_per_language_hint') }}</p>
+            </div>
+
+            {{-- Language tabs --}}
+            <ul class="nav nav-tabs mb-3" role="tablist">
+                @foreach($languages as $lang)
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link {{ $loop->first ? 'active' : '' }}" type="button"
+                                data-bs-toggle="tab" data-bs-target="#heroimg-{{ $lang->locale }}" role="tab">
+                            @if($lang->flag)
+                                <img src="{{ asset('flags/' . $lang->flag) }}" alt="" class="flag-icon-sm me-1">
+                            @endif
+                            {{ $lang->name }} ({{ strtoupper($lang->locale) }})
+                            @if($lang->locale === $baseLocale)
+                                <span class="badge bg-secondary ms-1">{{ __('super.hero.default_lang') }}</span>
+                            @endif
+                        </button>
+                    </li>
+                @endforeach
+            </ul>
+
+            <div class="tab-content mb-4">
+                @foreach($languages as $lang)
+                    @php
+                        $loc = $lang->locale;
+                        $isBase = $loc === $baseLocale;
+                        $ownHero = $hero->ownTranslation('hero_image', $loc);
+                        $ownBg   = $hero->ownTranslation('background_image', $loc);
+                        $fallbackHero = ! $ownHero ? $hero->trans('hero_image', $loc) : null;
+                        $fallbackBg   = ! $ownBg ? $hero->trans('background_image', $loc) : null;
+                    @endphp
+                    <div class="tab-pane fade {{ $loop->first ? 'show active' : '' }}" id="heroimg-{{ $loc }}" role="tabpanel">
+                        <div class="form-row">
+                            {{-- Hero image --}}
+                            <div class="form-group">
+                                <label class="form-label">{{ __('super.hero.hero_image') }}</label>
+                                <input type="file" name="hero_image[{{ $loc }}]" class="form-control" accept="image/*">
+                                @if($ownHero)
+                                    <p class="form-hint mt-1">
+                                        {{ __('super.common.current') }}: <a href="{{ asset($ownHero) }}" target="_blank">{{ __('super.common.view_image') }}</a>
+                                    </p>
+                                    <label class="form-switch-label mt-1">
+                                        <input type="checkbox" name="remove_hero_image[{{ $loc }}]" value="1" class="form-check-input">
+                                        <span class="text-danger">{{ __('super.common.remove_image') }}</span>
+                                    </label>
+                                @elseif($fallbackHero && ! $isBase)
+                                    <p class="form-hint mt-1 text-muted"><i class="bi bi-info-circle me-1"></i>{{ __('super.hero.uses_default_image') }}</p>
+                                @endif
+                            </div>
+                            {{-- Background image --}}
+                            <div class="form-group">
+                                <label class="form-label">{{ __('super.hero.bg_image') }}</label>
+                                <input type="file" name="background_image[{{ $loc }}]" class="form-control" accept="image/*">
+                                @if($ownBg)
+                                    <p class="form-hint mt-1">
+                                        {{ __('super.common.current') }}: <a href="{{ asset($ownBg) }}" target="_blank">{{ __('super.common.view_image') }}</a>
+                                    </p>
+                                    <label class="form-switch-label mt-1">
+                                        <input type="checkbox" name="remove_background_image[{{ $loc }}]" value="1" class="form-check-input">
+                                        <span class="text-danger">{{ __('super.common.remove_image') }}</span>
+                                    </label>
+                                @elseif($fallbackBg && ! $isBase)
+                                    <p class="form-hint mt-1 text-muted"><i class="bi bi-info-circle me-1"></i>{{ __('super.hero.uses_default_image') }}</p>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
             </div>
 
             <div class="form-group mb-4">

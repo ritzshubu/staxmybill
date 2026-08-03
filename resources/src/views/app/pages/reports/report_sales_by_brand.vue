@@ -12,7 +12,7 @@
            @update="Submit_filter_dateRange"
           :locale-data="locale" > 
 
-          <template v-slot:input="picker">
+          <template v-slot:input="picker" style="min-width: 350px;">
               {{ fmt(picker.startDate) }} - {{ fmt(picker.endDate) }}
           </template>        
         </date-range-picker>
@@ -47,10 +47,10 @@
   
          <div slot="table-actions" class="mt-2 mb-3">
           <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-            <i class="i-Printer"></i> {{ $t("print") }}
+            <lucide-icon name="printer" /> {{ $t("print") }}
           </b-button>
             <b-button @click="report_pdf()" size="sm" variant="outline-success ripple m-1">
-              <i class="i-File-Copy"></i> PDF
+              <lucide-icon name="copy" /> PDF
             </b-button>
              <vue-excel-xlsx
                 class="btn btn-sm btn-outline-danger ripple m-1"
@@ -60,7 +60,7 @@
                 :file-type="'xlsx'"
                 :sheet-name="'sales_by_brand_report'"
                 >
-                <i class="i-File-Excel"></i> EXCEL
+                <lucide-icon name="file-spreadsheet" /> EXCEL
             </vue-excel-xlsx>
           </div>
         </vue-good-table>
@@ -74,6 +74,7 @@
   import jsPDF from "jspdf";
   import autoTable from "jspdf-autotable";
   import { mapGetters } from "vuex";
+  import { getPriceDecimals } from "../../../../utils/priceFormat";
 
   import DateRangePicker from 'vue2-daterange-picker'
   //you need to import the CSS manually
@@ -135,6 +136,10 @@
   
     computed: {
       ...mapGetters(["currentUser"]),
+      // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+      priceDecimals() {
+        return getPriceDecimals({ store: this.$store });
+      },
       columns() {
         return [
           {
@@ -167,7 +172,7 @@
       for (let i = 0; i < rowObj.children.length; i++) {
         sum += rowObj.children[i].total_sales;
       }
-      return sum.toFixed(2) + ' ' + this.currency;
+      return sum.toFixed(this.priceDecimals) + ' ' + this.currency;
     },
 
     //------ Print Table Only
@@ -207,7 +212,7 @@
           let cellContent = row[col.field];
           if (col.field === 'total_sales') {
             // Format with currency
-            cellContent = `${parseFloat(row.total_sales || 0).toFixed(2)} ${this.currency || ''}`;
+            cellContent = `${parseFloat(row.total_sales || 0).toFixed(this.priceDecimals)} ${this.currency || ''}`;
           }
           tableHtml += `<td class="text-left">${cellContent || ''}</td>`;
         });
@@ -219,7 +224,7 @@
       const totalSales = reportsData.reduce((sum, report) => sum + parseFloat(report.total_sales || 0), 0);
       tableHtml += `<tfoot><tr>`;
       tableHtml += `<td class="text-left font-weight-bold">${this.$t('Total')}</td>`;
-      tableHtml += `<td class="text-left font-weight-bold">${totalSales.toFixed(2)} ${this.currency || ''}</td>`;
+      tableHtml += `<td class="text-left font-weight-bold">${totalSales.toFixed(this.priceDecimals)} ${this.currency || ''}</td>`;
       tableHtml += `</tr></tfoot>`;
 
       tableHtml += `</table>`;
@@ -294,7 +299,7 @@
         
         let footer = [{
           brand_name: self.$t("Total"),
-          total_sales: `${totalGrandTotal.toFixed(2)}`,
+          total_sales: `${totalGrandTotal.toFixed(this.priceDecimals)}`,
           
         }];
 

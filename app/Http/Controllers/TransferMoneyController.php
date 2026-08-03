@@ -20,7 +20,7 @@ class TransferMoneyController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
 
         // Check If User Has Permission View  All Records
         $transfers = TransferMoney::with('from_account', 'to_account')->where('deleted_at', '=', null)

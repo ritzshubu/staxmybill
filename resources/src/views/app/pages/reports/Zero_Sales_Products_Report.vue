@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page">
+  <div class="main-content">
     <breadcumb :page="$t('Zero_Sales_Products_Report')" :folder="$t('Reports')" />
 
     <div v-if="isLoading" class="loading_page spinner spinner-primary mr-3"></div>
@@ -21,10 +21,10 @@
 
         <div class="ml-auto mb-2">
           <b-button size="sm" variant="outline-secondary" class="btn-pill mr-2" @click="printTableOnly()">
-            <i class="i-Printer mr-1"></i>{{$t('print')}}
+            <lucide-icon class="mr-1" name="printer" />{{$t('print')}}
           </b-button>
           <b-button size="sm" variant="danger" class="btn-pill" @click="exportPdf">
-            <i class="i-File-PDF mr-1"></i> Export PDF
+            <lucide-icon class="mr-1" name="file-text" /> Export PDF
           </b-button>
         </div>
       </div>
@@ -79,7 +79,8 @@ import NProgress from "nprogress";
 import { mapGetters } from "vuex";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 // axios assumed globally available
 
@@ -119,6 +120,10 @@ export default {
 
   computed: {
     ...mapGetters(["currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     columns() {
       return [
         { label: this.$t("Code"),   field: "code",   tdClass: "text-left", thClass: "text-left", sortable: true },
@@ -169,7 +174,8 @@ export default {
       this.Get_Zero_Sales_Products(1);
     },
 
-    formatPriceDisplay(number, decimals = 2) {
+    formatPriceDisplay(number, dec) {
+      const decimals = this.priceDecimals;
       return formatPriceDisplayHelper(
         number,
         decimals,
@@ -310,7 +316,7 @@ export default {
         const body = items.map(r => ([
           r.code || '',
           r.name || '',
-          (typeof r.price === 'number') ? r.price.toFixed(2) : (r.price ?? ''),
+          (typeof r.price === 'number') ? r.price.toFixed(this.priceDecimals) : (r.price ?? ''),
           r.last_sale_at ?? '—',
           r.last_sale_at ? (r.days_since_last_sale ?? '') : neverTx,
         ]));
@@ -486,3 +492,7 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+.btn-pill { border-radius: 999px; }
+</style>

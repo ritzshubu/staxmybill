@@ -8,7 +8,6 @@ use App\Models\Client;
 use App\Models\EmailMessage;
 use App\Models\Product;
 use App\Models\Setting;
-use App\Services\GoogleCalendarService;
 use App\utils\helpers;
 use ArPHP\I18N\Arabic;
 use Illuminate\Http\Request;
@@ -36,7 +35,7 @@ class BookingController extends BaseController
         $offSet = ($pageStart * $perPage) - $perPage;
 
         $order = $request->SortField ?: 'id';
-        $dir = strtolower($request->SortType ?: 'desc');
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         if (! in_array($dir, ['asc', 'desc'], true)) {
             $dir = 'desc';
         }
@@ -177,8 +176,6 @@ class BookingController extends BaseController
 
         $booking = Booking::create($validated);
 
-        $this->syncBookingToGoogleCalendar($booking, null, $validated['status']);
-
         return response()->json(['success' => true, 'id' => $booking->id], 201);
     }
 
@@ -285,10 +282,7 @@ class BookingController extends BaseController
             'notes' => 'nullable|string',
         ])->validate();
 
-        $previousStatus = $booking->status;
         $booking->update($validated);
-
-        $this->syncBookingToGoogleCalendar($booking, $previousStatus, $validated['status']);
 
         return response()->json(['success' => true]);
     }
@@ -323,35 +317,10 @@ class BookingController extends BaseController
             'status' => 'required|string|in:pending,confirmed,cancelled,completed',
         ]);
 
-        $previousStatus = $booking->status;
         $booking->status = $validated['status'];
         $booking->save();
 
-        $this->syncBookingToGoogleCalendar($booking, $previousStatus, $validated['status']);
-
         return response()->json(['success' => true]);
-    }
-
-    /**
-     * Sync booking to Google Calendar when status is confirmed; remove event when no longer confirmed.
-     */
-    protected function syncBookingToGoogleCalendar(Booking $booking, ?string $previousStatus, string $newStatus): void
-    {
-        $calendar = new GoogleCalendarService;
-
-        if ($newStatus === 'confirmed') {
-            if (! empty($booking->google_calendar_event_id)) {
-                $calendar->updateEvent($booking);
-            } else {
-                $eventId = $calendar->createEvent($booking);
-                if ($eventId) {
-                    $booking->update(['google_calendar_event_id' => $eventId]);
-                }
-            }
-        } elseif ($previousStatus === 'confirmed' && ! empty($booking->google_calendar_event_id)) {
-            $calendar->deleteEvent($booking->google_calendar_event_id);
-            $booking->update(['google_calendar_event_id' => null]);
-        }
     }
 
     /**

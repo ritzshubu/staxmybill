@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page analytics-report p-2 p-md-4">
+  <div class="main-content p-2 p-md-4">
     <breadcumb :page="$t('Analytics_Report')" :folder="$t('Reports')" />
 
     <!-- Toolbar -->
@@ -22,7 +22,7 @@
           >
             <template v-slot:input="pickerSlot">
               <b-button variant="light" class="btn-pill" :class="{ 'w-100': isMobile }">
-                <i class="i-Calendar-4 mr-1"></i>
+                <lucide-icon class="mr-1" name="calendar-days" />
                 <span class="d-none d-sm-inline">
                   {{ fmtDate(pickerSlot.startDate) }} — {{ fmtDate(pickerSlot.endDate) }}
                 </span>
@@ -64,10 +64,10 @@
 
         <div class="ml-auto mb-2">
           <b-button variant="primary" class="btn-pill mr-2" @click="fetchReport">
-            <i class="i-Reload mr-1"></i> {{$t('Refresh')}}
+            <lucide-icon class="mr-1" name="refresh-cw" /> {{$t('Refresh')}}
           </b-button>
           <b-button variant="outline-secondary" class="btn-pill mr-2" @click="printReport">
-            <i class="i-Printer mr-1"></i>{{$t('print')}}
+            <lucide-icon class="mr-1" name="printer" />{{$t('print')}}
           </b-button>
         </div>
       </div>
@@ -88,7 +88,7 @@
         <b-col md="12" class="mb-3">
           <b-alert show variant="light" class="shadow-soft border-0">
             <div class="d-flex align-items-center">
-              <div class="mr-2"><i class="i-Clock text-primary"></i></div>
+              <div class="mr-2"><lucide-icon class="text-primary" name="clock" /></div>
               <div>
                 <strong>{{ fmtDate(dateRange.startDate) }}</strong> — <strong>{{ fmtDate(dateRange.endDate) }}</strong>
                 <span v-if="warehouseLabel" class="ml-2 badge badge-light">{{ warehouseLabel }}</span>
@@ -200,7 +200,7 @@
                 <div class="profit-value">{{ money(netProfit) }}</div>
               </div>
               <div class="profit-formula">
-                Formula: Gross Profit + (Total sell shipping charge + Total Purchase discount) - (Total Stock Adjustment + Total Expense + Total purchase shipping charge + Total transfer shipping charge + Total Sell discount + Total customer reward)
+                Formula: Gross Profit - (Total Expense + Total transfer shipping charge)
               </div>
             </div>
           </b-card>
@@ -293,19 +293,23 @@ export default {
     grossProfit() {
       return this.totalSellPrice - this.totalPurchasePrice;
     },
-    // Net Profit = Gross Profit + (Total sell shipping charge + Total Purchase discount) - (expenses and deductions)
+    // Net Profit = Gross Profit - operating costs that aren't already reflected
+    // in the inventory/sales figures that make up Gross Profit.
+    //
+    // Gross Profit already accounts for:
+    //   - sell/purchase shipping (included in GrandTotal of each sale/purchase)
+    //   - sell/purchase discounts (already netted in total_sales_excl_tax / total_purchase_excl_tax)
+    //   - customer reward points (subtracted in total_sales_excl_tax)
+    //   - stock adjustments (the written-off/added units are reflected in closing stock)
+    //
+    // What remains to deduct are pure operating costs:
+    //   - total_expense: general operating expenses
+    //   - total_transfer_shipping_charge: inter-warehouse shipping (not part of sale/purchase GrandTotals)
     netProfit() {
-      const additions =
-        Number(this.data.total_sell_shipping_charge || 0) +
-        Number(this.data.total_purchase_discount || 0);
       const deductions =
-        Number(this.data.total_stock_adjustment || 0) +
         Number(this.data.total_expense || 0) +
-        Number(this.data.total_purchase_shipping_charge || 0) +
-        Number(this.data.total_transfer_shipping_charge || 0) +
-        Number(this.data.total_sell_discount || 0) +
-        Number(this.data.total_customer_reward || 0);
-      return this.grossProfit + additions - deductions;
+        Number(this.data.total_transfer_shipping_charge || 0);
+      return this.grossProfit - deductions;
     }
   },
   methods: {
@@ -425,9 +429,17 @@ export default {
           this.isLoading = false;
           NProgress.done();
         })
-        .catch(() => {
+        .catch((error) => {
           this.isLoading = false;
           NProgress.done();
+          const msg = (error && error.response && error.response.data && error.response.data.message)
+            || (this.$t ? this.$t('Error') : null)
+            || 'Failed to load analytics report';
+          if (this.$swal && typeof this.$swal.fire === 'function') {
+            this.$swal.fire({ icon: 'error', title: msg, timer: 3000, showConfirmButton: false });
+          } else if (window && typeof window.alert === 'function') {
+            window.alert(msg);
+          }
         });
     },
     printReport() {
@@ -457,11 +469,12 @@ export default {
 
       // Build HTML for the report
       let reportHtml = `<div class="analytics-report">`;
-
-      reportHtml += `<div class="card mb-3 analytics-print-card">
+      
+      // Left Card
+      reportHtml += `<div class="card mb-3" style="page-break-inside: avoid;">
         <div class="card-body">
           <h6 class="mb-3">Opening/Purchase</h6>
-          <table class="analytics-print-table">`;
+          <table style="width: 100%;">`;
       const leftFields = [
         { label: "Opening Stock (By purchase price)", value: this.money(this.data.opening_stock_purchase_price) },
         { label: "Opening Stock (By sale price)", value: this.money(this.data.opening_stock_sale_price) },
@@ -475,17 +488,18 @@ export default {
         { label: "Total Sell Return", value: this.money(this.data.total_sell_return) }
       ];
       leftFields.forEach((field) => {
-        reportHtml += `<tr class="analytics-print-row">
-          <td class="analytics-print-cell">${field.label}</td>
-          <td class="analytics-print-cell--right">${field.value}</td>
+        reportHtml += `<tr style="border-bottom: 1px solid #e0e0e0;">
+          <td style="padding: 8px; text-align: left;">${field.label}</td>
+          <td style="padding: 8px; text-align: right;">${field.value}</td>
         </tr>`;
       });
       reportHtml += `</table></div></div>`;
 
-      reportHtml += `<div class="card mb-3 analytics-print-card">
+      // Right Card
+      reportHtml += `<div class="card mb-3" style="page-break-inside: avoid;">
         <div class="card-body">
           <h6 class="mb-3">Closing/Sales</h6>
-          <table class="analytics-print-table">`;
+          <table style="width: 100%;">`;
       const rightFields = [
         { label: "Closing stock (By purchase price)", value: this.money(this.data.closing_stock_purchase_price) },
         { label: "Closing stock (By sale price)", value: this.money(this.data.closing_stock_sale_price) },
@@ -495,28 +509,29 @@ export default {
         { label: "Total Purchase discount", value: this.money(this.data.total_purchase_discount) }
       ];
       rightFields.forEach((field) => {
-        reportHtml += `<tr class="analytics-print-row">
-          <td class="analytics-print-cell">${field.label}</td>
-          <td class="analytics-print-cell--right">${field.value}</td>
+        reportHtml += `<tr style="border-bottom: 1px solid #e0e0e0;">
+          <td style="padding: 8px; text-align: left;">${field.label}</td>
+          <td style="padding: 8px; text-align: right;">${field.value}</td>
         </tr>`;
       });
       reportHtml += `</table></div></div>`;
 
-      reportHtml += `<div class="card mt-3 analytics-print-card">
+      // Profit Section
+      reportHtml += `<div class="card mt-3" style="page-break-inside: avoid;">
         <div class="card-body">
-          <div class="analytics-print-stack">
-            <div class="analytics-print-flex-between">
+          <div style="margin-bottom: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
               <strong>Gross Profit:</strong>
               <strong>${this.money(this.grossProfit)}</strong>
             </div>
-            <div class="analytics-print-hint">Formula: (Total sell price - Total purchase price)</div>
+            <div style="font-size: 11px; color: #666;">Formula: (Total sell price - Total purchase price)</div>
           </div>
           <div>
-            <div class="analytics-print-flex-between">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
               <strong>Net Profit:</strong>
               <strong>${this.money(this.netProfit)}</strong>
             </div>
-            <div class="analytics-print-hint">Formula: Gross Profit + (Total sell shipping charge + Total Purchase discount) - (Total Stock Adjustment + Total Expense + Total purchase shipping charge + Total transfer shipping charge + Total Sell discount + Total customer reward)</div>
+            <div style="font-size: 11px; color: #666;">Formula: Gross Profit - (Total Expense + Total transfer shipping charge)</div>
           </div>
         </div>
       </div>`;
@@ -590,3 +605,148 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.rounded-xl {
+  border-radius: 1rem;
+}
+.shadow-soft {
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+.toolbar-card {
+  background: #fff;
+}
+.btn-pill {
+  border-radius: 999px;
+}
+
+.analytics-card {
+  min-height: 450px;
+}
+.card-title {
+  font-weight: 600;
+  font-size: 1rem;
+  color: #333;
+  border-bottom: 1px solid #e0e0e0;
+  padding-bottom: 12px;
+}
+
+.analytics-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.analytics-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.analytics-row:last-child {
+  border-bottom: none;
+}
+
+.analytics-row .label {
+  flex: 1;
+  text-align: left;
+  color: #555;
+  font-size: 0.9rem;
+}
+
+.analytics-row .value {
+  flex: 0 0 auto;
+  text-align: right;
+  font-weight: 500;
+  color: #333;
+  font-size: 0.9rem;
+  margin-left: 16px;
+}
+
+.profit-card {
+  background: #fafbfc;
+}
+
+.profit-section {
+  padding: 8px 0;
+}
+
+.profit-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.profit-label {
+  font-weight: 600;
+  font-size: 1rem;
+  color: #333;
+}
+
+.profit-value {
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: #333;
+}
+
+.profit-formula {
+  font-size: 0.75rem;
+  color: #666;
+  font-style: italic;
+  margin-top: 4px;
+}
+
+/* Mobile responsive */
+@media (max-width: 767.98px) {
+  .analytics-card {
+    min-height: auto;
+  }
+
+  .analytics-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .analytics-row .value {
+    margin-left: 0;
+    margin-top: 4px;
+    text-align: left;
+  }
+}
+
+.w-280 {
+  width: 280px;
+}
+
+/* Date range picker responsiveness */
+@media (max-width: 575.98px) {
+  .daterangepicker {
+    left: 8px !important;
+    right: 8px !important;
+    width: auto !important;
+    max-width: calc(100vw - 16px) !important;
+  }
+  .daterangepicker .drp-calendar,
+  .daterangepicker .ranges {
+    float: none !important;
+    width: 100% !important;
+  }
+
+  .quick-ranges {
+    display: flex !important;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .quick-ranges .btn {
+    flex: 1 1 calc(50% - 6px);
+    margin-bottom: 6px;
+  }
+}
+
+/* Keep the picker above navbars/modals/offcanvas */
+.daterangepicker {
+  z-index: 2055 !important;
+}
+</style>

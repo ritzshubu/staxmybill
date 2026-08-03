@@ -2,7 +2,6 @@
 
 namespace App\Jobs;
 
-use App\Jobs\Concerns\TenantAwareJob;
 use App\Models\Product;
 use App\Models\product_warehouse;
 use App\Models\WooCommerceLog;
@@ -18,23 +17,20 @@ use Illuminate\Support\Facades\Http;
 
 class WooCommerceStockSyncJob implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels, TenantAwareJob;
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     private string $progressKey;
 
     public int $timeout = 1200;
     public int $tries = 1;
 
-    public function __construct(string $progressKey, ?string $tenantId = null)
+    public function __construct(string $progressKey)
     {
         $this->progressKey = $progressKey;
-        $this->tenantId = $tenantId;
     }
 
     public function handle(): void
     {
-        $this->ensureTenantContext();
-
         $cache = Cache::store('file');
         $finalize = true;
 
@@ -194,9 +190,9 @@ class WooCommerceStockSyncJob implements ShouldQueue
                                     try {
                                         $imgName = (string) ($product->image ?? '');
                                         if ($imgName !== '' && strtolower($imgName) !== 'no-image.png') {
-                                            $public = upload_public_path('products/'.$imgName);
+                                            $public = upload_public_path('products').'/'.$imgName;
                                             if (is_file($public)) {
-                                                $payloadVar['image'] = ['src' => asset(upload_path('products').'/'.$imgName)];
+                                                $payloadVar['image'] = ['src' => global_asset(upload_path('products').'/'.$imgName)];
                                             }
                                         }
                                     } catch (\Throwable $e) {
@@ -240,9 +236,9 @@ class WooCommerceStockSyncJob implements ShouldQueue
                                 try {
                                     $imgName = (string) ($product->image ?? '');
                                     if ($imgName !== '' && strtolower($imgName) !== 'no-image.png') {
-                                        $public = upload_public_path('products/'.$imgName);
+                                        $public = upload_public_path('products').'/'.$imgName;
                                         if (is_file($public)) {
-                                            $payload['images'] = [['src' => asset(upload_path('products').'/'.$imgName)]];
+                                            $payload['images'] = [['src' => global_asset(upload_path('products').'/'.$imgName)]];
                                         }
                                     }
                                 } catch (\Throwable $e) {
@@ -267,9 +263,9 @@ class WooCommerceStockSyncJob implements ShouldQueue
                                 try {
                                     $imgName = (string) ($product->image ?? '');
                                     if ($imgName !== '' && strtolower($imgName) !== 'no-image.png') {
-                                        $public = upload_public_path('products/'.$imgName);
+                                        $public = upload_public_path('products').'/'.$imgName;
                                         if (is_file($public)) {
-                                            $payload['images'] = [['src' => asset(upload_path('products').'/'.$imgName)]];
+                                            $payload['images'] = [['src' => global_asset(upload_path('products').'/'.$imgName)]];
                                         }
                                     }
                                 } catch (\Throwable $e) {
@@ -331,7 +327,8 @@ class WooCommerceStockSyncJob implements ShouldQueue
             unset($state['processed_this_run'], $state['max_this_run']);
             $cache->put($this->progressKey, $state, 3600);
 
-            $queue = (string) ($state['queue'] ?? ('woocommerce-stock-'.$this->progressKey));
+            // Fixed queue name so a static worker / Supervisor can process the next batch.
+            $queue = 'woocommerce-stock';
             self::dispatch($this->progressKey)->onConnection('database')->onQueue($queue);
             return;
         }
@@ -446,7 +443,7 @@ class WooCommerceStockSyncJob implements ShouldQueue
             if ($imgName === '' || strtolower($imgName) === 'no-image.png') {
                 return null;
             }
-            $abs = upload_public_path('products/'.$imgName);
+            $abs = upload_public_path('products').'/'.$imgName;
             if (! is_file($abs)) {
                 return null;
             }

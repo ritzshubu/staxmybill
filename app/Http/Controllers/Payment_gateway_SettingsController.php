@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PaymentSetting;
 use App\Models\Setting;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Artisan;
 
 class Payment_gateway_SettingsController extends Controller
 {
@@ -13,9 +13,8 @@ class Payment_gateway_SettingsController extends Controller
     public function Get_payment_gateway(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'payment_gateway', Setting::class);
-        Artisan::call('config:clear');
 
-        $item['stripe_key'] = env('STRIPE_KEY');
+        $item['stripe_key'] = PaymentSetting::current()->stripe_key;
         $item['stripe_secret'] = '';
         $item['deleted'] = false;
 
@@ -25,9 +24,8 @@ class Payment_gateway_SettingsController extends Controller
     public function get_payment_gateway_ws(Request $request)
     {
         $this->authorizeForUser($request->user('api'), 'view', Setting::class);
-        Artisan::call('config:clear');
 
-        $item['stripe_key'] = env('STRIPE_KEY');
+        $item['stripe_key'] = PaymentSetting::current()->stripe_key;
         $item['stripe_secret'] = '';
         $item['deleted'] = false;
 
@@ -40,57 +38,21 @@ class Payment_gateway_SettingsController extends Controller
     {
         $this->authorizeForUser($request->user('api'), 'payment_gateway', Setting::class);
 
-        if ($request['deleted'] == 'true') {
-            $this->setEnvironmentValue([
-                'STRIPE_KEY' => '',
-                'STRIPE_SECRET' => '',
-            ]);
+        $payment_settings = PaymentSetting::current();
 
+        if ($request['deleted'] == 'true') {
+            $payment_settings->update([
+                'stripe_key' => null,
+                'stripe_secret' => null,
+            ]);
         } else {
-            $this->setEnvironmentValue([
-                'STRIPE_KEY' => $request['stripe_key'] !== null ? '"'.$request['stripe_key'].'"' : '',
-                'STRIPE_SECRET' => $request['stripe_secret'] !== null ? '"'.$request['stripe_secret'].'"' : '"'.env('STRIPE_SECRET').'"',
+            $payment_settings->update([
+                'stripe_key' => $request['stripe_key'] !== null ? $request['stripe_key'] : null,
+                'stripe_secret' => $request['stripe_secret'] !== null ? $request['stripe_secret'] : $payment_settings->stripe_secret,
             ]);
         }
-
-        Artisan::call('config:clear');
 
         return response()->json(['success' => true]);
 
-    }
-
-    // -------------- Set Environment Value ---------------\\
-
-    public function setEnvironmentValue(array $values)
-    {
-        $envFile = app()->environmentFilePath();
-        $str = file_get_contents($envFile);
-        $str .= "\r\n";
-        if (count($values) > 0) {
-            foreach ($values as $envKey => $envValue) {
-
-                $keyPosition = strpos($str, "$envKey=");
-                $endOfLinePosition = strpos($str, "\n", $keyPosition);
-                $oldLine = substr($str, $keyPosition, $endOfLinePosition - $keyPosition);
-
-                if (is_bool($keyPosition) && $keyPosition === false) {
-                    // variable doesnot exist
-                    $str .= "$envKey=$envValue";
-                    $str .= "\r\n";
-                } else {
-                    // variable exist
-                    $str = str_replace($oldLine, "$envKey=$envValue", $str);
-                }
-            }
-        }
-
-        $str = substr($str, 0, -1);
-        if (! file_put_contents($envFile, $str)) {
-            return false;
-        }
-
-        app()->loadEnvironmentFrom($envFile);
-
-        return true;
     }
 }

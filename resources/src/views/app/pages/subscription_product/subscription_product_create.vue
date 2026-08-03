@@ -77,7 +77,7 @@
                     <b-form-group  :label="$t('total_cycles') + ' ' + '*'">
                       <template #label>
                         Total Cycles *  
-                      <i v-b-tooltip.hover.bottom title="How long the subscription lasts (e.g., 12 months, 52 weeks, 3 years)" class="text-info font-weight-bold i-Speach-BubbleAsking"></i>
+                      <lucide-icon class="text-info font-weight-bold" name="help-circle" v-b-tooltip.hover.bottom title="How long the subscription lasts (e.g., 12 months, 52 weeks, 3 years)" />
                      </template>
                       <b-input-group>
                         <b-form-input
@@ -107,7 +107,7 @@
                     <b-form-group  :label="$t('Billing_Cycle') + ' ' + '*'">
                       <template #label>
                         Billing Cycle *  
-                      <i v-b-tooltip.hover.bottom title="How often the user pays (e.g., monthly, weekly, yearly)" class="text-info font-weight-bold i-Speach-BubbleAsking"></i>
+                      <lucide-icon class="text-info font-weight-bold" name="help-circle" v-b-tooltip.hover.bottom title="How often the user pays (e.g., monthly, weekly, yearly)" />
                      </template>
                       <b-form-select v-model="form.billing_cycle" :state="!errors.length">
                         <option value="monthly">Monthly</option>
@@ -175,7 +175,7 @@
       
                 <b-col md="12">
                   <b-form-group>
-                    <b-button variant="primary" type="submit"  :disabled="SubmitProcessing"><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+                    <b-button variant="primary" type="submit"  :disabled="SubmitProcessing"><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
                       <div v-once class="typo__p" v-if="SubmitProcessing">
                         <div class="spinner sm spinner-primary mt-3"></div>
                       </div>

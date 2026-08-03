@@ -4,7 +4,7 @@
 
     <div v-if="isLoading" class="loading_page spinner spinner-primary mr-3"></div>
 
-    <b-card v-else class="store-orders-wrapper">
+    <b-card v-else class="wrapper">
       <!-- Errors -->
       <b-alert
         variant="danger"
@@ -27,11 +27,14 @@
 
       <!-- Filters -->
       <div class="row mb-3">
-        <div class="col-md-3">
+        <div class="col-md-2">
           <b-form-input v-model="search" :placeholder="$t('Search')" @keyup.enter="reload" />
         </div>
-        <div class="col-md-3">
+        <div class="col-md-2">
           <b-form-select v-model="status" :options="statusOptions" @change="reload" />
+        </div>
+        <div class="col-md-2">
+          <b-form-select v-model="preorderFilter" :options="preorderOptions" @change="reload" />
         </div>
         <div class="col-md-3">
           <b-form-datepicker v-model="dateFrom" :placeholder="$t('From')" @input="reload"/>
@@ -56,7 +59,7 @@
       >
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button size="sm" class="btn-rounded" variant="btn btn-outline-secondary" @click="clearFilters">
-            <i class="i-Reload"></i> {{ $t('Clear') }}
+            <lucide-icon name="refresh-cw" /> {{ $t('Clear') }}
           </b-button>
         </div>
 
@@ -64,6 +67,23 @@
           <!-- Status -->
           <span v-if="props.column.field === 'status'">
             <b-badge :variant="badgeVariant(props.row.status)">{{ props.row.status }}</b-badge>
+            <b-badge v-if="props.row.has_preorder_items" variant="warning" class="ml-1">
+              {{ $t('PreOrder') }}
+            </b-badge>
+          </span>
+
+          <!-- Payment Method -->
+          <span v-else-if="props.column.field === 'payment_method'">
+            <b-badge :variant="paymentMethodVariant(props.row.payment_method)">
+              {{ paymentMethodLabel(props.row.payment_method) }}
+            </b-badge>
+          </span>
+
+          <!-- Payment Status -->
+          <span v-else-if="props.column.field === 'payment_status'">
+            <b-badge :variant="props.row.payment_status === 'paid' ? 'success' : 'warning'">
+              {{ props.row.payment_status || 'pending' }}
+            </b-badge>
           </span>
 
           <!-- Money -->
@@ -100,7 +120,7 @@
                 v-b-tooltip.hover
                 :title="$t('Details')"
               >
-                <i class="i-Eye"></i>
+                <lucide-icon name="eye" />
               </router-link>
             </div>
           </span>
@@ -132,6 +152,7 @@ export default {
 
       search: '',
       status: '',
+      preorderFilter: '',
       dateFrom: null,
       dateTo: null,
       actionBusyId: null,
@@ -143,13 +164,21 @@ export default {
         { value: 'cancelled', text: this.$t('cancelled') },
       ],
 
+      preorderOptions: [
+        { value: '',    text: this.$t('All') + ' ' + this.$t('Orders') },
+        { value: 'yes', text: this.$t('HasPreorderItems') },
+        { value: 'no',  text: this.$t('No') + ' ' + this.$t('PreOrder') },
+      ],
+
       columns: [
-        { label: this.$t('Order'),    field: 'code',          sortable: true },
-        { label: this.$t('Customer'), field: 'customer_name', sortable: true },
-        { label: this.$t('Status'),   field: 'status',        sortable: true },
-        { label: this.$t('Total'),    field: 'total',         sortable: true, type: 'number' },
-        { label: this.$t('Date'),     field: 'created_at',    sortable: true },
-        { label: this.$t('Actions'),  field: 'actions' }
+        { label: this.$t('Order'),          field: 'code',           sortable: true },
+        { label: this.$t('Customer'),       field: 'customer_name',  sortable: true },
+        { label: this.$t('Status'),         field: 'status',         sortable: true },
+        { label: this.$t('PaymentMethod'),  field: 'payment_method', sortable: false },
+        { label: this.$t('PaymentStatus'),  field: 'payment_status', sortable: false },
+        { label: this.$t('Total'),          field: 'total',          sortable: true, type: 'number' },
+        { label: this.$t('Date'),           field: 'created_at',     sortable: true },
+        { label: this.$t('Actions'),        field: 'actions' }
       ],
 
       serverParams: {
@@ -187,6 +216,12 @@ export default {
     badgeVariant (s) {
       var map = { pending: 'warning', confirmed: 'success', cancelled: 'danger' }
       return map[s] || 'secondary'
+    },
+    paymentMethodLabel (m) {
+      return { credit_card: this.$t('CreditCard'), mobile_money: this.$t('MobileMoney'), cod: this.$t('CashOnDelivery') }[m] || m || 'N/A'
+    },
+    paymentMethodVariant (m) {
+      return { credit_card: 'primary', mobile_money: 'info', cod: 'secondary' }[m] || 'secondary'
     },
     toDateStr (d) {
       if (!d) return ''
@@ -330,6 +365,7 @@ export default {
           dir      : s ? s.type  : 'desc',
           q        : this.search || '',
           status   : this.status || '',
+          preorder : this.preorderFilter || '',
           from     : this.toDateStr(this.dateFrom),
           to       : this.toDateStr(this.dateTo)
         }
@@ -352,7 +388,7 @@ export default {
     onPageChange (p) { this.serverParams.page = p && p.currentPage ? p.currentPage : 1; this.fetch() },
     onPerPageChange (p) { this.serverParams.perPage = p && p.currentPerPage ? p.currentPerPage : 10; this.fetch() },
     onSortChange (params) { this.serverParams.sort = (params && params[0]) ? [params[0]] : []; this.fetch() },
-    clearFilters () { this.search=''; this.status=''; this.dateFrom=null; this.dateTo=null; this.clearErrors(); this.reload() },
+    clearFilters () { this.search=''; this.status=''; this.preorderFilter=''; this.dateFrom=null; this.dateTo=null; this.clearErrors(); this.reload() },
 
     // ------- actions (no native alert) -------
     async confirmOrder (row) {
@@ -437,3 +473,7 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.wrapper { overflow: visible; }
+</style>

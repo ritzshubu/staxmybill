@@ -141,6 +141,12 @@ document.addEventListener('DOMContentLoaded', function () {
     var modalInstance      = null;
 
     if (btnResolveWithNote && modalEl && window.bootstrap) {
+        // Hoist the modal to <body> so it escapes any ancestor stacking
+        // context (e.g. .main-body / .main-content) that would otherwise keep
+        // it beneath Bootstrap's body-level .modal-backdrop.
+        if (modalEl.parentNode !== document.body) {
+            document.body.appendChild(modalEl);
+        }
         modalInstance = new bootstrap.Modal(modalEl);
         btnResolveWithNote.addEventListener('click', function () {
             if (noteEl) noteEl.value = '';
@@ -160,6 +166,22 @@ document.addEventListener('DOMContentLoaded', function () {
                     setTimeout(function () { window.location.reload(); }, 600);
                 } else {
                     toast((resp.data && resp.data.message) || 'Request failed.', 'error');
+                }
+            });
+        });
+    }
+
+    // ── Row action dropdowns: escape overflow clipping ──
+    // The logs table lives inside .table-responsive (overflow-x: auto) and
+    // .table-wrap (overflow: hidden), which clip the default Popper-absolute
+    // dropdown menu. Re-init with strategy: 'fixed' so the menu renders outside.
+    if (window.bootstrap && window.bootstrap.Dropdown) {
+        document.querySelectorAll('.logs-table [data-bs-toggle="dropdown"]').forEach(function (toggle) {
+            var existing = bootstrap.Dropdown.getInstance(toggle);
+            if (existing) existing.dispose();
+            new bootstrap.Dropdown(toggle, {
+                popperConfig: function (defaultConfig) {
+                    return Object.assign({}, defaultConfig, { strategy: 'fixed' });
                 }
             });
         });

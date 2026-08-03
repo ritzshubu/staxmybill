@@ -7,7 +7,7 @@
         <div>
           <h5 class="mb-1">Login Device Management</h5>
           <p class="text-muted mb-0">
-            Active login sessions for your user (per device / browser).
+            Active login sessions across all users (per device / browser).
           </p>
         </div>
         <div class="d-flex">
@@ -43,6 +43,10 @@
         show-empty
         empty-text="No active sessions found."
       >
+        <template #cell(user_name)="row">
+          <span>{{ row.item.user_name || '-' }}</span>
+        </template>
+
         <template #cell(device)="row">
           <div class="d-flex align-items-center">
             <span>{{ row.item.device }}</span>
@@ -98,6 +102,7 @@ export default {
     },
     securitySessionFields() {
       return [
+        { key: "user_name", label: "User", tdClass: "text-left", thClass: "text-left" },
         { key: "device", label: "Device / Browser", tdClass: "text-left", thClass: "text-left" },
         { key: "ip_address", label: "IP Address", tdClass: "text-left", thClass: "text-left" },
         { key: "login_at", label: "Login date & time", tdClass: "text-left", thClass: "text-left" },

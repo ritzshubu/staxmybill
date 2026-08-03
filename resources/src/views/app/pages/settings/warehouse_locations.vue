@@ -21,13 +21,14 @@
             class="btn-rounded"
             variant="btn btn-primary btn-icon m-1"
           >
-            <i class="i-Add"></i>
+            <lucide-icon name="plus" />
             {{$t('Add')}}
           </b-button>
         </b-col>
       </b-row>
 
       <vue-good-table
+        :key="tableKey"
         mode="remote"
         :columns="columns"
         :totalRows="totalRows"
@@ -37,7 +38,7 @@
         @on-sort-change="onSortChange"
         @on-search="onSearch"
         :search-options="{ enabled: true, placeholder: $t('Search_this_table') }"
-        :pagination-options="{ enabled: true, mode: 'records', nextLabel: 'next', prevLabel: 'prev' }"
+        :pagination-options="{ enabled: true, mode: 'records', nextLabel: 'next', prevLabel: 'prev', perPage: serverParams.perPage, setCurrentPage: serverParams.page }"
         styleClass="table-hover tableOne vgt-table"
       >
         <template slot="table-row" slot-scope="props">
@@ -52,10 +53,10 @@
 
           <span v-else-if="props.column.field === 'actions'">
             <a @click="Edit_Location(props.row)" title="Edit" v-b-tooltip.hover>
-              <i class="i-Edit text-25 text-success"></i>
+              <lucide-icon class="text-25 text-success" name="pencil" />
             </a>
             <a title="Delete" v-b-tooltip.hover @click="Remove_Location(props.row.id)">
-              <i class="i-Close-Window text-25 text-danger"></i>
+              <lucide-icon class="text-25 text-danger" name="x" />
             </a>
           </span>
         </template>
@@ -107,7 +108,7 @@
 
             <b-col md="12" class="mt-3">
               <b-button variant="primary" type="submit" :disabled="SubmitProcessing">
-                <i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}
+                <lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}
               </b-button>
               <div v-once class="typo__p" v-if="SubmitProcessing">
                 <div class="spinner sm spinner-primary mt-3"></div>
@@ -131,6 +132,7 @@ export default {
     return {
       isLoading: true,
       SubmitProcessing: false,
+      tableKey: 0,
       serverParams: {
         sort: { field: "id", type: "desc" },
         page: 1,
@@ -162,7 +164,7 @@ export default {
         { label: this.$t("Rack_Location_Code"), field: "code", tdClass: "text-left", thClass: "text-left" },
         { label: this.$t("Location_Name"), field: "name", tdClass: "text-left", thClass: "text-left" },
         { label: this.$t("Status"), field: "is_active", tdClass: "text-left", thClass: "text-left" },
-        { label: this.$t("Action"), field: "actions", html: true, sortable: false, tdClass: "text-right", thClass: "text-right" }
+        { label: this.$t("Action"), field: "actions", html: true, sortable: false, tdClass: "text-left", thClass: "text-left" }
       ];
     },
 
@@ -179,6 +181,10 @@ export default {
   methods: {
     getValidationState({ dirty, validated, valid = null }) {
       return dirty || validated ? valid : null;
+    },
+
+    makeToast(variant, msg, title) {
+      this.$root.$bvToast.toast(msg, { title, variant, solid: true });
     },
 
     onWarehouseFilterChange() {
@@ -244,6 +250,9 @@ export default {
         NProgress.start();
         NProgress.set(0.1);
 
+        const wasNew = !this.editmode;
+        const newWarehouseId = this.location.warehouse_id;
+
         const payload = {
           warehouse_id: this.location.warehouse_id,
           code: this.location.code,
@@ -260,8 +269,21 @@ export default {
             NProgress.done();
             this.SubmitProcessing = false;
             this.$bvModal.hide("New_Warehouse_Location");
-            this.makeToast("success", this.$t("Successfully_Created"), this.$t("Success"));
-            this.getLocations();
+            this.makeToast(
+              "success",
+              wasNew ? this.$t("Successfully_Created") : this.$t("Successfully_Updated"),
+              this.$t("Success")
+            );
+            if (wasNew) {
+              // Jump to page 1 (new row sorts to top via id desc) and clear any
+              // warehouse filter that would hide it, so the user sees their new
+              // row immediately after saving.
+              this.serverParams.page = 1;
+              if (this.filters.warehouse_id && Number(this.filters.warehouse_id) !== Number(newWarehouseId)) {
+                this.filters.warehouse_id = "";
+              }
+            }
+            this.refreshTable();
           })
           .catch(() => {
             NProgress.done();
@@ -291,7 +313,7 @@ export default {
           .then(() => {
             NProgress.done();
             this.makeToast("success", this.$t("Deleted_in_successfully"), this.$t("Success"));
-            this.getLocations();
+            this.refreshTable();
           })
           .catch(() => {
             NProgress.done();
@@ -302,8 +324,11 @@ export default {
 
     // ------------------- Load list -------------------\\
     getLocations() {
-      this.isLoading = true;
-      axios
+      // Only show the full-page spinner on the very first load. Subsequent
+      // refreshes keep the card mounted; we remount only the table itself
+      // via tableKey so vue-good-table picks up the new rows reliably.
+      const initial = this.isLoading;
+      return axios
         .get("warehouse_locations", {
           params: {
             page: this.serverParams.page,
@@ -311,20 +336,28 @@ export default {
             SortField: this.serverParams.sort.field,
             SortType: this.serverParams.sort.type,
             search: this.search,
-            warehouse_id: this.filters.warehouse_id || ""
+            warehouse_id: this.filters.warehouse_id || "",
+            _t: Date.now()
           }
         })
         .then(response => {
           this.locations = response.data.locations || [];
           this.totalRows = response.data.totalRows || 0;
           this.warehouses = response.data.warehouses || [];
-          this.isLoading = false;
+          if (initial) this.isLoading = false;
         })
         .catch(() => {
-          setTimeout(() => {
-            this.isLoading = false;
-          }, 400);
+          if (initial) {
+            setTimeout(() => { this.isLoading = false; }, 400);
+          }
         });
+    },
+
+    /** Re-fetch and force vue-good-table to remount so new/changed rows appear. */
+    refreshTable() {
+      return this.getLocations().finally(() => {
+        this.tableKey += 1;
+      });
     }
   },
 

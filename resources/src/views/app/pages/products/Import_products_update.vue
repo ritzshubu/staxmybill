@@ -1,18 +1,18 @@
 <template>
   <div class="main-content import-products-update">
     <!-- Hero -->
-    <div class="import-hero shadow-sm mb-4">
-      <div class="import-hero-bg"></div>
-      <div class="import-hero-body d-flex align-items-center justify-content-between flex-wrap">
+    <div class="hero shadow-sm mb-4">
+      <div class="hero-bg"></div>
+      <div class="hero-body d-flex align-items-center justify-content-between flex-wrap">
         <div class="d-flex align-items-center">
-          <div class="import-hero-icon mr-3"><i class="i-Edit"></i></div>
+          <div class="hero-icon mr-3"><lucide-icon name="pencil" /></div>
           <div>
             <h3 class="mb-1">Import Products (Update Only)</h3>
             <div class="text-muted small">Update cost and retail price for existing products via CSV import.</div>
           </div>
         </div>
         <router-link :to="{ name: 'index_products' }" class="btn btn-outline-secondary btn-sm mt-3 mt-sm-0">
-          <i class="i-Left"></i> Back to list
+          <lucide-icon name="chevron-left" /> Back to list
         </router-link>
       </div>
     </div>
@@ -22,7 +22,7 @@
         <!-- Upload column -->
         <b-col md="12" class="mb-4">
           <div
-            class="import-dropzone"
+            class="dropzone"
             :class="{ 'is-dragover': isDragOver, 'has-file': file }"
             @dragover.prevent="onDragOver"
             @dragleave.prevent="onDragLeave"
@@ -31,17 +31,17 @@
           >
             <input ref="file" type="file" class="d-none" @change="onFileSelected" :accept="accept" />
             <div class="dz-inner text-center">
-              <div class="import-dz-icon mb-2"><i class="i-Download-Window"></i></div>
+              <div class="dz-icon mb-2"><lucide-icon name="download" /></div>
               <h5 class="mb-2">Click or drop your CSV/Excel file here</h5>
               <div class="text-muted small">
                 Allowed formats: CSV, XLSX, XLS · Max size: 20MB
               </div>
 
               <!-- Selected file pill -->
-              <div v-if="file" class="import-file-pill mt-3 d-inline-flex align-items-center">
-                <div class="import-file-dot mr-2"></div>
+              <div v-if="file" class="file-pill mt-3 d-inline-flex align-items-center">
+                <div class="file-dot mr-2"></div>
                 <div class="file-meta mr-3">
-                  <div class="import-file-name">{{ fileName }}</div>
+                  <div class="file-name">{{ fileName }}</div>
                   <div class="file-size text-muted small">{{ prettySize }}</div>
                 </div>
                 <b-button size="sm" variant="outline-danger" @click.stop="clearFile">
@@ -54,7 +54,7 @@
           <!-- Example format -->
           <b-card class="mt-3">
             <div class="d-flex align-items-center mb-2">
-              <i class="i-Information mr-2 text-primary"></i>
+              <lucide-icon class="mr-2 text-primary" name="info" />
               <h6 class="mb-0">File Format</h6>
             </div>
 
@@ -64,7 +64,7 @@
               <span class="badge badge-success-soft">retail_price</span>. Products are matched by code.
             </p>
             <div class="table-responsive">
-              <table class="table table-sm table-bordered import-example-table">
+              <table class="table table-sm table-bordered example-table">
                 <thead class="thead-light">
                   <tr>
                     <th class="req">code</th>
@@ -91,7 +91,7 @@
                 </tbody>
               </table>
             </div>
-            <ul class="import-mini-notes mt-2">
+            <ul class="mini-notes mt-2">
               <li><strong>code</strong> — Must match an existing product code exactly.</li>
               <li><strong>cost</strong> — Product cost (numeric value).</li>
               <li><strong>retail_price</strong> — Product retail/selling price (numeric value).</li>
@@ -102,7 +102,7 @@
           <!-- MULTI-ERROR PANEL -->
           <b-alert v-if="errorMessages.length" show variant="danger" class="mt-3">
             <div class="d-flex align-items-start">
-              <i class="i-Close-Window mr-2 mt-1"></i>
+              <lucide-icon class="mr-2 mt-1" name="x" />
               <div>
                 <div class="font-weight-bold mb-1">Import failed. Fix the issues below:</div>
                 <ul class="mb-0 pl-3">
@@ -115,7 +115,7 @@
           <!-- Success message -->
           <b-alert v-if="successMessage" show variant="success" class="mt-3">
             <div class="d-flex align-items-start">
-              <i class="i-Check mr-2 mt-1"></i>
+              <lucide-icon class="mr-2 mt-1" name="check" />
               <div>
                 <div class="font-weight-bold mb-1">{{ successMessage }}</div>
                 <div v-if="importResults" class="small">
@@ -134,7 +134,7 @@
           <!-- Optional warnings list -->
           <b-alert v-if="warningMessages.length" show variant="warning" class="mt-3">
             <div class="d-flex align-items-start">
-              <i class="i-Information mr-2 mt-1"></i>
+              <lucide-icon class="mr-2 mt-1" name="info" />
               <div>
                 <div class="font-weight-bold mb-1">Warnings</div>
                 <ul class="mb-0 pl-3">
@@ -162,14 +162,14 @@
               :disabled="!canSubmit || uploading"
               @click="submit"
             >
-              <span v-if="!uploading"><i class="i-Upload mr-1"></i>Update Products</span>
+              <span v-if="!uploading"><lucide-icon class="mr-1" name="upload" />Update Products</span>
               <span v-else class="d-inline-flex align-items-center">
                 <span class="spinner sm spinner-white mr-2"></span>Processing…
               </span>
             </b-button>
 
             <a :href="exampleHref" class="btn btn-outline-info btn-sm mr-2 mb-2" target="_blank" rel="noopener">
-              <i class="i-File-Excel mr-1"></i>Download example
+              <lucide-icon class="mr-1" name="file-spreadsheet" />Download example
             </a>
 
             <b-button
@@ -179,7 +179,7 @@
               :disabled="!file || uploading"
               @click="clearFile"
             >
-              <i class="i-Power-2 mr-1"></i>Reset
+              <lucide-icon class="mr-1" name="power" />Reset
             </b-button>
           </div>
         </b-col>
@@ -188,7 +188,7 @@
         <b-col md="12" class="mb-4">
           <b-card class="mb-3">
             <h6 class="mb-2">Important Notes</h6>
-            <ul class="import-mini-notes">
+            <ul class="mini-notes">
               <li>This import will <strong>only update</strong> cost and retail_price fields.</li>
               <li>Products are matched by their <strong>code</strong> field.</li>
               <li>If a code doesn't exist, that row will be skipped.</li>
@@ -199,7 +199,7 @@
 
           <b-alert show variant="light" class="border">
             <div class="d-flex">
-              <div class="import-tip-badge mr-2"><i class="i-Information"></i></div>
+              <div class="tip-badge mr-2"><lucide-icon name="info" /></div>
               <div>
                 <strong>Heads up</strong>
                 <div class="small text-muted">Large files may take longer to process. Make sure your product codes match exactly.</div>
@@ -455,3 +455,129 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+/* Hero */
+.hero{position:relative;border-radius:12px;overflow:hidden}
+.hero-bg{position:absolute;inset:0;background:linear-gradient(135deg,#e6f0ff 0%,#f7fbff 60%,#ffffff 100%);opacity:.9}
+.hero-body{position:relative;padding:1.1rem 1.1rem}
+.hero-icon{width:44px;height:44px;border-radius:12px;background:#2667ff10;color:#2667ff;display:inline-grid;place-items:center;font-size:20px}
+
+/* Dropzone */
+.dropzone{border:2px dashed #cfd8e3;border-radius:14px;padding:28px 18px;cursor:pointer;transition:all .15s ease;background:#fbfdff}
+.dropzone:hover{border-color:#9cb4ff;background:#f7fbff;box-shadow:0 1px 6px rgba(38,103,255,.08)}
+.dropzone.is-dragover{border-color:#2667ff;background:#f1f6ff}
+.dropzone.has-file{border-color:#cfd8e3}
+.dz-icon{font-size:28px;color:#2667ff}
+
+/* File pill */
+.file-pill{border:1px solid #e6ebf2;border-radius:999px;padding:8px 12px;background:#fff}
+.file-dot{width:10px;height:10px;background:#2667ff;border-radius:999px}
+.file-name{font-weight:600}
+
+/* Example badges */
+.badge-success-soft{background:#eaf7ef;color:#0a7a2d;border:1px solid #cdebd7;font-weight:600}
+
+/* Example table */
+.example-table th.req{background:#eaf7ef;border-color:#cdebd7}
+.example-table thead th{font-weight:600}
+
+/* Notes */
+.mini-notes{padding-left:18px;margin:0}
+.mini-notes li{margin-bottom:6px}
+
+/* Tip badge */
+.tip-badge{width:28px;height:28px;border-radius:8px;background:#f1f5ff;color:#2667ff;display:inline-grid;place-items:center;font-size:14px}
+</style>
+
+<!-- Non-scoped dark-mode overrides. The scoped block above gets a
+     [data-v-xxxx] attribute on every selector and beats the global
+     dark-theme rules in _dark.scss. Re-declare this page's surfaces
+     (without `scoped`) so .dark-theme on <body> can reach them. -->
+<style>
+.dark-theme .import-products-update .hero-bg {
+  background: linear-gradient(135deg, #1a1a1a 0%, #232323 60%, #292929 100%);
+  opacity: 1;
+}
+.dark-theme .import-products-update .hero-icon {
+  background: rgba(38, 103, 255, 0.18);
+  color: #93c5fd;
+}
+
+/* Dropzone */
+.dark-theme .import-products-update .dropzone {
+  background: #1f1f1f;
+  border-color: #2f2f2f;
+  color: #d8d8d8;
+}
+.dark-theme .import-products-update .dropzone:hover {
+  background: rgba(38, 103, 255, 0.08);
+  border-color: #93c5fd;
+  box-shadow: 0 1px 6px rgba(38, 103, 255, 0.18);
+}
+.dark-theme .import-products-update .dropzone.is-dragover {
+  background: rgba(38, 103, 255, 0.14);
+  border-color: #93c5fd;
+}
+.dark-theme .import-products-update .dropzone.has-file {
+  border-color: #2f2f2f;
+}
+.dark-theme .import-products-update .dz-icon {
+  color: #93c5fd;
+}
+
+/* File pill */
+.dark-theme .import-products-update .file-pill {
+  background: #292929;
+  border-color: #2f2f2f;
+  color: #d8d8d8;
+}
+.dark-theme .import-products-update .file-name {
+  color: #d8d8d8;
+}
+
+/* Example table — keep the green "required" cells (saturated text on
+   pastel reads on both modes), only patch the surrounding chrome. */
+.dark-theme .import-products-update .example-table {
+  color: #d8d8d8;
+}
+.dark-theme .import-products-update .example-table thead.thead-light th {
+  background: #292929;
+  color: #d8d8d8;
+  border-color: #2a2a2a;
+}
+.dark-theme .import-products-update .example-table th,
+.dark-theme .import-products-update .example-table td {
+  border-color: #2a2a2a;
+}
+.dark-theme .import-products-update .example-table th.req {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+.dark-theme .import-products-update .badge-success-soft {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+/* "Heads up" alert (b-alert variant="light" with .border) — default
+   light variant fills white-on-light, unreadable on dark. */
+.dark-theme .import-products-update .alert-light {
+  background: #232323 !important;
+  border-color: #2f2f2f !important;
+  color: #d8d8d8 !important;
+}
+.dark-theme .import-products-update .tip-badge {
+  background: rgba(38, 103, 255, 0.18);
+  color: #93c5fd;
+}
+
+/* Bulleted notes / strong tags so the "code", "cost", etc. terms stay
+   readable on the dark surface. */
+.dark-theme .import-products-update .mini-notes,
+.dark-theme .import-products-update .mini-notes li,
+.dark-theme .import-products-update .mini-notes strong {
+  color: #d8d8d8;
+}
+</style>

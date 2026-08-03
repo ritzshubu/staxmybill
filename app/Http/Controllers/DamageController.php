@@ -12,6 +12,7 @@ use App\Models\Role;
 use App\Models\Setting;
 use App\Models\UserWarehouse;
 use App\Models\Warehouse;
+use App\Services\BatchService;
 use App\utils\helpers;
 use ArPHP\I18N\Arabic;
 use Carbon\Carbon;
@@ -42,7 +43,7 @@ class DamageController extends BaseController
         $pageStart = \Request::get('page', 1);
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $helpers = new helpers;
         $columns = [0 => 'Ref', 1 => 'warehouse_id', 2 => 'date'];
         $param = [0 => 'like', 1 => '=', 2 => '='];
@@ -129,13 +130,14 @@ class DamageController extends BaseController
             $order->save();
 
             $data = $request['details'];
+            $persistedDetails = [];
             foreach ($data as $key => $value) {
-                $orderDetails[] = [
+                $persistedDetails[$key] = DamageDetail::create([
                     'damage_id' => $order->id,
                     'quantity' => $value['quantity'],
                     'product_id' => $value['product_id'],
                     'product_variant_id' => $value['product_variant_id'] ?? null,
-                ];
+                ]);
 
                 // Always subtract for damage
                 if (! empty($value['product_variant_id'])) {
@@ -205,7 +207,17 @@ class DamageController extends BaseController
                     }
                 }
             }
-            DamageDetail::insert($orderDetails);
+
+            // Pharmacy: debit user-picked batches alongside the warehouse-stock change
+            // we just made above so the per-batch ledger stays consistent.
+            $batchService = app(BatchService::class);
+            if ($batchService->isSupported()) {
+                $batchService->applyForDamageWithAutoFallback(
+                    $order,
+                    array_values($data),
+                    $persistedDetails
+                );
+            }
         }, 10);
 
         return response()->json(['success' => true]);
@@ -242,6 +254,13 @@ class DamageController extends BaseController
             $new_ids = [];
             foreach ($new_details as $new_detail) {
                 $new_ids[] = $new_detail['id'];
+            }
+
+            // Pharmacy: reverse old batch debits before warehouse-stock reversal so
+            // the per-batch ledger mirrors the warehouse change.
+            $batchService = app(BatchService::class);
+            if ($batchService->isSupported()) {
+                $batchService->reverseForDamageDetails($old_details);
             }
 
             $old_ids = [];
@@ -309,6 +328,7 @@ class DamageController extends BaseController
                 }
             }
 
+            $newPersistedDetails = [];
             foreach ($new_details as $key => $product_detail) {
                 // Apply new subtraction
                 if (! empty($product_detail['product_variant_id'])) {
@@ -382,10 +402,31 @@ class DamageController extends BaseController
                 $orderDetails['product_variant_id'] = $product_detail['product_variant_id'] ?? null;
 
                 if (! in_array($product_detail['id'], $old_ids)) {
-                    DamageDetail::Create($orderDetails);
+                    $persistedDetail = DamageDetail::Create($orderDetails);
                 } else {
                     DamageDetail::where('id', $product_detail['id'])->update($orderDetails);
+                    $persistedDetail = DamageDetail::find($product_detail['id']);
                 }
+                $newPersistedDetails[$key] = $persistedDetail;
+            }
+
+            // Pharmacy: re-apply per-batch debits now that DamageDetail rows exist.
+            // Lockstep alignment so any skipped rows don't misalign indices.
+            if ($batchService->isSupported()) {
+                $alignedInput = [];
+                $alignedPersisted = [];
+                foreach ($new_details as $key => $product_detail) {
+                    if (isset($newPersistedDetails[$key])) {
+                        $alignedInput[] = $product_detail;
+                        $alignedPersisted[] = $newPersistedDetails[$key];
+                    }
+                }
+                $current_damage->warehouse_id = (int) $request['warehouse_id'];
+                $batchService->applyForDamageWithAutoFallback(
+                    $current_damage,
+                    $alignedInput,
+                    $alignedPersisted
+                );
             }
 
             $current_damage->update([
@@ -414,6 +455,13 @@ class DamageController extends BaseController
 
             if (! $view_records) {
                 $this->authorizeForUser($request->user('api'), 'check_record', $current_damage);
+            }
+
+            // Pharmacy: reverse batch debits before warehouse-stock reversal so the
+            // per-batch ledger mirrors the warehouse change.
+            $batchService = app(BatchService::class);
+            if ($batchService->isSupported()) {
+                $batchService->reverseForDamageDetails($old_details);
             }
 
             foreach ($old_details as $key => $value) {
@@ -530,6 +578,8 @@ class DamageController extends BaseController
         $damage['notes'] = $Damage_data->notes;
         $damage['date'] = $Damage_data->date;
 
+        $batchesByDetail = app(BatchService::class)->batchesForDamageDetails($Damage_data['details']);
+
         $detail_id = 0;
         foreach ($Damage_data['details'] as $detail) {
             if ($detail->product_variant_id) {
@@ -574,6 +624,10 @@ class DamageController extends BaseController
                 $data['del'] = $item_product ? 0 : 1;
                 $data['product_type'] = $detail['product']['type'] ?? 'is_single';
             }
+
+            $data['is_batch_tracked'] = (bool) ($detail['product']['is_batch_tracked'] ?? false);
+            $data['batches'] = $batchesByDetail[(int) $detail->id] ?? [];
+
             $details[] = $data;
         }
 
@@ -614,6 +668,8 @@ class DamageController extends BaseController
         $DamageArr['note'] = $Damage_data->notes;
         $DamageArr['warehouse'] = $Damage_data['warehouse']->name;
 
+        $batchesByDetail = app(BatchService::class)->batchesForDamageDetails($Damage_data['details']);
+
         foreach ($Damage_data['details'] as $detail) {
             if ($detail->product_variant_id) {
                 $productsVariants = ProductVariant::where('product_id', $detail->product_id)
@@ -632,6 +688,10 @@ class DamageController extends BaseController
                 $data['type'] = 'sub';
                 $data['unit'] = $detail['product']['unit']->ShortName;
             }
+
+            $data['is_batch_tracked'] = (bool) ($detail['product']['is_batch_tracked'] ?? false);
+            $data['batches'] = $batchesByDetail[(int) $detail->id] ?? [];
+
             $details[] = $data;
         }
 
@@ -705,6 +765,28 @@ class DamageController extends BaseController
         }
 
         return response()->json(['success' => true]);
+    }
+
+    // ------ batches_for_damage ---------------\\
+    //
+    // Returns FEFO-ordered active batches at the source warehouse for batch-tracked
+    // products. Mirrors batches_for_sale but authorized via the Damage policy.
+    public function batches_for_damage(Request $request, $product_id, $warehouse_id, $variant_id = null)
+    {
+        $this->authorizeForUser($request->user('api'), 'create', Damage::class);
+
+        $productId = (int) $product_id;
+        $warehouseId = (int) $warehouse_id;
+        $variantId = ($variant_id !== null && $variant_id !== '' && $variant_id !== 'null' && (int) $variant_id > 0)
+            ? (int) $variant_id
+            : null;
+
+        $batchService = app(BatchService::class);
+
+        return response()->json([
+            'supported' => $batchService->isSupported(),
+            'batches' => $batchService->availableBatchesForSale($productId, $variantId, $warehouseId),
+        ]);
     }
 
     // ------------ Reference Number of Damage  -----------\\

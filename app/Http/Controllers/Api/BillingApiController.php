@@ -80,6 +80,8 @@ class BillingApiController extends Controller
                 'subscription'    => null,
                 'has_active'      => false,
                 'pending_upgrade' => null,
+                'currency_code'   => GeneralSetting::currencyCode(),
+                'currency_symbol' => GeneralSetting::currencySymbol(),
             ]);
         }
 
@@ -128,6 +130,8 @@ class BillingApiController extends Controller
             ] : null,
             'has_active'      => $subscription->isActive() || $subscription->isOnTrial(),
             'pending_upgrade' => $pendingUpgrade,
+            'currency_code'   => GeneralSetting::currencyCode(),
+            'currency_symbol' => GeneralSetting::currencySymbol(),
         ]);
     }
 
@@ -188,6 +192,8 @@ class BillingApiController extends Controller
                 'plan_id'   => $pendingSub->plan_id,
                 'plan_name' => $pendingSub->plan?->name,
             ] : null,
+            'currency_code'       => GeneralSetting::currencyCode(),
+            'currency_symbol'     => GeneralSetting::currencySymbol(),
         ]);
     }
 
@@ -282,10 +288,14 @@ class BillingApiController extends Controller
         $amount = $plan->getPriceForCycle($cycle);
 
         // Block if there is already a pending upgrade.
+        // Only a genuinely active subscription counts — a row still marked
+        // "active" whose ends_at has already passed is effectively expired and
+        // must be treated as a renewal, not an upgrade, to avoid duplicate rows.
         $activeSub = TenantSubscription::where('tenant_id', $tenant->id)
             ->whereIn('status', [TenantSubscription::STATUS_ACTIVE, TenantSubscription::STATUS_TRIAL])
             ->latest()
-            ->first();
+            ->get()
+            ->first(fn (TenantSubscription $sub) => $sub->isActive());
         $existingPending = TenantSubscription::where('tenant_id', $tenant->id)
             ->where('status', TenantSubscription::STATUS_PENDING)
             ->latest()
@@ -373,10 +383,14 @@ class BillingApiController extends Controller
         $systemCurrency = GeneralSetting::currencyCode();
 
         // Block if there is already a pending upgrade with an active subscription.
+        // Only a genuinely active subscription counts — a row still marked
+        // "active" whose ends_at has already passed is effectively expired and
+        // must be treated as a renewal, not an upgrade, to avoid duplicate rows.
         $activeSub = TenantSubscription::where('tenant_id', $tenant->id)
             ->whereIn('status', [TenantSubscription::STATUS_ACTIVE, TenantSubscription::STATUS_TRIAL])
             ->latest()
-            ->first();
+            ->get()
+            ->first(fn (TenantSubscription $sub) => $sub->isActive());
         $existingPending = TenantSubscription::where('tenant_id', $tenant->id)
             ->where('status', TenantSubscription::STATUS_PENDING)
             ->latest()
@@ -538,10 +552,12 @@ class BillingApiController extends Controller
         });
 
         return response()->json([
-            'payments'     => $items,
-            'current_page' => $payments->currentPage(),
-            'last_page'    => $payments->lastPage(),
-            'total'        => $payments->total(),
+            'payments'        => $items,
+            'current_page'    => $payments->currentPage(),
+            'last_page'       => $payments->lastPage(),
+            'total'           => $payments->total(),
+            'currency_code'   => GeneralSetting::currencyCode(),
+            'currency_symbol' => GeneralSetting::currencySymbol(),
         ]);
     }
 
@@ -608,6 +624,8 @@ class BillingApiController extends Controller
                 'starts_at' => $payment->subscription->starts_at?->toIso8601String(),
                 'ends_at'   => $payment->subscription->ends_at?->toIso8601String(),
             ] : null,
+            'currency_code'   => GeneralSetting::currencyCode(),
+            'currency_symbol' => GeneralSetting::currencySymbol(),
         ]);
     }
 
@@ -768,10 +786,12 @@ class BillingApiController extends Controller
         });
 
         return response()->json([
-            'invoices'     => $items,
-            'current_page' => $payments->currentPage(),
-            'last_page'    => $payments->lastPage(),
-            'total'        => $payments->total(),
+            'invoices'        => $items,
+            'current_page'    => $payments->currentPage(),
+            'last_page'       => $payments->lastPage(),
+            'total'           => $payments->total(),
+            'currency_code'   => GeneralSetting::currencyCode(),
+            'currency_symbol' => GeneralSetting::currencySymbol(),
         ]);
     }
 
@@ -895,7 +915,7 @@ class BillingApiController extends Controller
 
             EmailNotificationService::paymentSuccess($tenant, [
                 '{{amount}}' => GeneralSetting::currencySymbol() . number_format((float) $payment->amount, 2),
-            ]);
+            ], $subscription);
 
             return response()->json(['captured' => true]);
 

@@ -2,7 +2,7 @@
   <div>
     <b-alert variant="info" show class="info-alert-modern mb-4">
       <div class="d-flex align-items-start">
-        <i class="i-Information mr-3 mt-1"></i>
+        <lucide-icon class="mr-3 mt-1" name="info" />
         <div>
           Orders are synced from WooCommerce to Stocky (Woo → Stocky).
         </div>
@@ -18,7 +18,7 @@
           @click="syncOrders"
         >
           <template v-if="!syncing">
-            <i class="i-Arrow-Down mr-2"></i>
+            <lucide-icon class="mr-2" name="chevron-down" />
             Sync WooCommerce Orders to Stocky
           </template>
           <template v-else>
@@ -41,7 +41,7 @@
     </b-alert>
 
     <div class="d-flex align-items-center mb-3">
-      <i class="i-Shopping-Bag mr-2"></i>
+      <lucide-icon class="mr-2" name="shopping-bag" />
       <strong>WooCommerce Orders</strong>
       <span v-if="loadingWooTab" class="mini-spinner ml-2"></span>
     </div>
@@ -51,7 +51,7 @@
       <div class="stats-dashboard mb-4">
         <div class="stat-card total-customers">
           <div class="stat-icon-wrapper">
-            <i class="i-Receipt-4 stat-icon"></i>
+            <lucide-icon class="stat-icon" name="receipt-text" />
           </div>
           <div class="stat-content">
             <div class="stat-value">{{ wooTotalRows }}</div>
@@ -62,7 +62,7 @@
 
         <div class="stat-card synced-customers">
           <div class="stat-icon-wrapper">
-            <i class="i-Check-2 stat-icon"></i>
+            <lucide-icon class="stat-icon" name="check-check" />
           </div>
           <div class="stat-content">
             <div class="stat-value">{{ importedStats.total_imported != null ? importedStats.total_imported : '—' }}</div>
@@ -73,7 +73,7 @@
 
         <div class="stat-card unsynced-customers">
           <div class="stat-icon-wrapper">
-            <i class="i-Pause stat-icon"></i>
+            <lucide-icon class="stat-icon" name="pause" />
           </div>
           <div class="stat-content">
             <div class="stat-value">{{ notImportedCount }}</div>
@@ -108,10 +108,10 @@
           <template slot="table-row" slot-scope="props">
             <span v-if="props.column.field === 'sync_status'">
               <b-badge v-if="props.row.sync_status === 'synced'" variant="success">
-                <i class="i-Check-2 mr-1"></i> Synced
+                <lucide-icon class="mr-1" name="check-check" /> Synced
               </b-badge>
               <b-badge v-else variant="warning">
-                <i class="i-Pause mr-1"></i> Not Synced
+                <lucide-icon class="mr-1" name="pause" /> Not Synced
               </b-badge>
             </span>
             <span v-else-if="props.column.field === 'actions'">
@@ -122,7 +122,7 @@
                 :disabled="syncingOrderId === props.row.id || props.row.sync_status === 'synced'"
               >
                 <template v-if="syncingOrderId !== props.row.id">
-                  <i class="i-Arrow-Down mr-1"></i> Sync
+                  <lucide-icon class="mr-1" name="chevron-down" /> Sync
                 </template>
                 <template v-else>
                   <span class="mini-spinner mr-2"></span> Syncing...
@@ -282,3 +282,89 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.info-alert-modern {
+  border-radius: 12px;
+  border-left: 4px solid #17a2b8;
+  background: linear-gradient(135deg, #e0f7fa 0%, #ffffff 100%);
+  padding: 1.25rem;
+}
+
+.action-card {
+  border-radius: 12px;
+  border: none;
+  padding: 1.5rem;
+  background: #f8f9fa;
+}
+
+.stats-dashboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.stat-card {
+  position: relative;
+  background: white;
+  border-radius: 16px;
+  padding: 1.75rem;
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+}
+
+.stat-decoration {
+  position: absolute;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  opacity: 0.08;
+  top: -30px;
+  right: -30px;
+}
+
+.stat-icon-wrapper {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+}
+
+.stat-icon {
+  font-size: 28px;
+  color: white;
+}
+
+.stat-content { flex: 1; z-index: 1; }
+
+.stat-value {
+  font-size: 2.25rem;
+  font-weight: 800;
+  line-height: 1;
+  margin-bottom: 0.5rem;
+}
+
+.stat-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.stat-card.total-customers .stat-icon-wrapper { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+.stat-card.total-customers .stat-decoration { background: #667eea; }
+.stat-card.synced-customers .stat-icon-wrapper { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
+.stat-card.synced-customers .stat-decoration { background: #10b981; }
+.stat-card.unsynced-customers .stat-icon-wrapper { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
+.stat-card.unsynced-customers .stat-decoration { background: #f59e0b; }
+</style>

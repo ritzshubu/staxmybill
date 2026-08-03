@@ -31,7 +31,7 @@
       >
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button @click="Shipments_pdf()" size="sm" variant="outline-success ripple m-1">
-            <i class="i-File-Copy"></i> PDF
+            <lucide-icon name="copy" /> PDF
           </b-button>
            <vue-excel-xlsx
               class="btn btn-sm btn-outline-danger ripple m-1"
@@ -41,7 +41,7 @@
               :file-type="'xlsx'"
               :sheet-name="'shipments'"
               >
-              <i class="i-File-Excel"></i> EXCEL
+              <lucide-icon name="file-spreadsheet" /> EXCEL
           </vue-excel-xlsx>
         </div>
 
@@ -54,7 +54,7 @@
               class="cursor-pointer"
               v-b-tooltip.hover
             >
-              <i class="i-Edit text-25 text-success"></i>
+              <lucide-icon class="text-25 text-success" name="pencil" />
             </a>
             <a
               title="Delete"
@@ -63,7 +63,7 @@
               v-if="currentUserPermissions && currentUserPermissions.includes('shipment')"
               @click="Remove_Shipment(props.row.id)"
             >
-              <i class="i-Close-Window text-25 text-danger"></i>
+              <lucide-icon class="text-25 text-danger" name="x" />
             </a>
           </span>
 
@@ -160,7 +160,7 @@
                 variant="primary"
                 type="submit"
                 :disabled="SubmitProcessing"
-              ><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+              ><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
               <div v-once class="typo__p" v-if="SubmitProcessing">
                 <div class="spinner sm spinner-primary mt-3"></div>
               </div>
@@ -250,8 +250,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];

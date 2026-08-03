@@ -128,12 +128,11 @@ return [
     | Stripe Key
     |--------------------------------------------------------------------------
     |
-    |
+    | Removed: Stripe credentials are per-tenant (payment_settings table) for
+    | POS/storefront and per-gateway (central payment_gateway_settings table)
+    | for platform billing. No .env fallback.
     |
      */
-
-    'STRIPE_KEY' => env('STRIPE_KEY'),
-    'STRIPE_SECRET' => env('STRIPE_SECRET'),
 
     /*
     |--------------------------------------------------------------------------

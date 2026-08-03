@@ -32,6 +32,7 @@
     <link href="{{ asset('assets_super/css/jetbrains-mono.css') }}" rel="stylesheet">
     <link href="{{ asset('assets_super/css/bootstrap-icons.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets_super/css/landing-five.css') }}" rel="stylesheet">
+    @include('central.partials.landing-font')
 </head>
 <body class="l5-body">
     <header class="l5-header" id="l5Header">
@@ -47,7 +48,9 @@
                         {{ strtoupper(substr($appName, 0, 1)) }}
                     @endif
                 </span>
-                <span>{{ $appName }}</span>
+                @if($generalSettings->show_site_name ?? true)
+                    <span>{{ $appName }}</span>
+                @endif
             </a>
 
             <nav class="l5-nav-desktop" aria-label="{{ __('landing.quick_links') }}">
@@ -60,10 +63,10 @@
                 @if(!empty($pricing['is_active']))
                     <a href="#pricing">{{ __('landing.pricing') }}</a>
                 @endif
-                @if(!empty($testimonials))
+                @if(!empty($testimonials) && $testimonials->isNotEmpty())
                     <a href="#voices">{{ __('landing.testimonials') }}</a>
                 @endif
-                @if(!empty($faqs))
+                @if(!empty($faqs) && $faqs->isNotEmpty())
                     <a href="#faq">{{ __('landing.faq') }}</a>
                 @endif
             </nav>
@@ -121,10 +124,10 @@
                 @if(!empty($pricing['is_active']))
                     <a href="#pricing">{{ __('landing.pricing') }}</a>
                 @endif
-                @if(!empty($testimonials))
+                @if(!empty($testimonials) && $testimonials->isNotEmpty())
                     <a href="#voices">{{ __('landing.testimonials') }}</a>
                 @endif
-                @if(!empty($faqs))
+                @if(!empty($faqs) && $faqs->isNotEmpty())
                     <a href="#faq">{{ __('landing.faq') }}</a>
                 @endif
             </nav>
@@ -333,7 +336,7 @@
         </section>
         @endif
 
-        @if(!empty($testimonials))
+        @if(!empty($testimonials) && $testimonials->isNotEmpty())
         <section class="l5-section l5-voices" id="voices" aria-labelledby="l5-voices-title">
             <div class="l5-wrap">
                 <header class="l5-voices__head l5-reveal">
@@ -451,7 +454,7 @@
         </section>
         @endif
 
-        @if(!empty($faqs))
+        @if(!empty($faqs) && $faqs->isNotEmpty())
         <section class="l5-section l5-faq" id="faq" aria-labelledby="l5-faq-title">
             <div class="l5-wrap">
                 <header class="l5-section__head--center l5-reveal">
@@ -503,7 +506,9 @@
         <div class="l5-wrap">
             <div class="l5-footer__grid">
                 <div>
-                    <a class="l5-footer__brand" href="{{ route('central.welcome') }}">{{ $appName }}</a>
+                    @if($generalSettings->show_site_name ?? true)
+                        <a class="l5-footer__brand" href="{{ route('central.welcome') }}">{{ $appName }}</a>
+                    @endif
                     @if($footer && $footer->footer_about)
                         <p class="l5-footer__about">{{ $footer->footer_about }}</p>
                     @endif
@@ -539,10 +544,10 @@
                             @if(!empty($pricing['is_active']))
                                 <li><a href="#pricing">{{ __('landing.pricing') }}</a></li>
                             @endif
-                            @if(!empty($testimonials))
+                            @if(!empty($testimonials) && $testimonials->isNotEmpty())
                                 <li><a href="#voices">{{ __('landing.testimonials') }}</a></li>
                             @endif
-                            @if(!empty($faqs))
+                            @if(!empty($faqs) && $faqs->isNotEmpty())
                                 <li><a href="#faq">{{ __('landing.faq') }}</a></li>
                             @endif
                             <li><a href="{{ route('central.register') }}">{{ __('landing.sign_up') }}</a></li>
@@ -550,6 +555,7 @@
                                 <li><a href="{{ route('central.login') }}">{{ __('landing.admin_login') }}</a></li>
                             @endif
                             <li><a href="{{ route('central.privacy-policy') }}">{{ __('landing.privacy_policy') }}</a></li>
+                            <li><a href="{{ route('central.terms-conditions') }}">{{ __('landing.terms_and_conditions') }}</a></li>
                             <li><a href="#" id="cookiePreferencesLink">{{ __('landing.cookie_preferences_link') }}</a></li>
                         </ul>
                     </nav>

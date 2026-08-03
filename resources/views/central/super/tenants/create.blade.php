@@ -114,6 +114,22 @@
                                 @enderror
                             </div>
                         </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label class="form-label">{{ __('central.OwnerPhone') }}</label>
+                                <input
+                                    type="tel"
+                                    name="owner_phone"
+                                    class="form-control @error('owner_phone') is-invalid @enderror"
+                                    value="{{ old('owner_phone') }}"
+                                    placeholder="+1 555 123 4567"
+                                >
+                                <small class="text-muted">{{ __('central.OwnerPhoneHint') }}</small>
+                                @error('owner_phone')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+                        </div>
                     </div>
 
                     @if($languages->count() > 1)

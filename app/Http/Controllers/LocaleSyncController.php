@@ -7,11 +7,15 @@ use Illuminate\Http\Request;
 /**
  * Syncs the Vue i18n selected language to a cookie so that Blade PDFs
  * use the same locale. Uses cookie (not session) to avoid adding session
- * to the API group, which would break Passport/auth. Rule: Arabic (ar) -> ar, else -> en.
+ * to the API group, which would break Passport/auth. Any supported locale
+ * is preserved; unsupported values fall back to English.
  */
 class LocaleSyncController extends Controller
 {
     public const COOKIE_NAME = 'app_locale';
+
+    /** Supported locales (mirrors the active central languages / SetPdfLocale list). */
+    protected const SUPPORTED = ['en', 'fr', 'ar', 'es', 'hi', 'bn', 'tr', 'de', 'pt', 'ur'];
 
     public function sync(Request $request)
     {
@@ -23,7 +27,7 @@ class LocaleSyncController extends Controller
         }
 
         $locale = strtolower(substr($locale, 0, 5));
-        $appLocale = $locale === 'ar' ? 'ar' : 'en';
+        $appLocale = in_array($locale, self::SUPPORTED, true) ? $locale : 'en';
 
         $cookie = cookie(
             self::COOKIE_NAME,

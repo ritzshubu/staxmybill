@@ -7,23 +7,23 @@
     <b-card v-else class="wrapper">
 
       <!-- Table header actions -->
-      <div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
-        <div class="d-flex align-items-center gap-2">
-          <b-input-group>
+      <div class="messages-toolbar d-flex flex-wrap align-items-center justify-content-between mb-3">
+        <div class="d-flex flex-wrap align-items-center messages-toolbar__left">
+          <b-input-group size="sm" class="messages-search">
             <b-form-input
               v-model.trim="searchQuery"
               :placeholder="$t('Search_by_name_email_subject') + '…'"
               @input="debouncedSearch"
             />
             <b-input-group-append>
-              <b-button variant="outline-secondary" :disabled="searching" @click="fetch">
-                <span v-if="searching" class="spinner-border spinner-border-sm mr-1"></span>
-                <i v-else class="i-Search-People"></i>
+              <b-button variant="primary" :disabled="searching" @click="fetch">
+                <span v-if="searching" class="spinner-border spinner-border-sm"></span>
+                <lucide-icon name="search" v-else />
               </b-button>
             </b-input-group-append>
           </b-input-group>
 
-          <b-form-checkbox v-model="onlyUnread" class="ml-3" @change="fetch">
+          <b-form-checkbox v-model="onlyUnread" class="messages-unread" switch @change="fetch">
             {{ $t('Unread_only') }}
           </b-form-checkbox>
         </div>
@@ -58,7 +58,7 @@
               :title="$t('View')"
               @click="showMessage(props.row.id)"
             >
-              <i class="i-Eye text-20 text-primary"></i>
+              <lucide-icon class="text-20 text-primary" name="eye" />
             </a>
             <a
               v-b-tooltip.hover
@@ -66,7 +66,7 @@
               class="ml-2"
               @click="remove(props.row.id)"
             >
-              <i class="i-Close-Window text-20 text-danger"></i>
+              <lucide-icon class="text-20 text-danger" name="x" />
             </a>
           </span>
 
@@ -274,3 +274,86 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.msg-body {
+  white-space: pre-line; /* keep user newlines */
+}
+
+/* ===== Toolbar (search + unread filter) ===== */
+.messages-toolbar__left > * + * {
+  margin-left: 12px;
+}
+
+.messages-search {
+  width: 320px;
+  max-width: 100%;
+}
+
+.messages-search .form-control {
+  height: 36px;
+  border: 1px solid #d1d5db;
+  border-right: 0;
+  border-top-left-radius: 8px;
+  border-bottom-left-radius: 8px;
+  font-size: 13px;
+  box-shadow: none;
+}
+
+.messages-search .form-control:focus {
+  border-color: #4f46e5;
+  box-shadow: none;
+}
+
+.messages-search .btn {
+  height: 36px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
+  background: #4f46e5;
+  border-color: #4f46e5;
+  color: #fff;
+  box-shadow: none;
+}
+
+.messages-search .btn:hover:not(:disabled) {
+  background: #4338ca;
+  border-color: #4338ca;
+}
+
+.messages-search .btn:focus {
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.18);
+}
+
+/* Unread filter — switch-style checkbox, vertically centered with input */
+.messages-unread {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 0;
+  padding-left: 0;
+  font-size: 13px;
+  color: #1f2937;
+  user-select: none;
+}
+
+.messages-unread.custom-switch {
+  padding-left: 2.25rem;
+}
+
+.messages-unread .custom-control-label {
+  cursor: pointer;
+  line-height: 36px; /* match search input height */
+}
+
+.messages-unread .custom-control-input:checked ~ .custom-control-label::before {
+  background-color: #4f46e5;
+  border-color: #4f46e5;
+}
+
+.messages-unread .custom-control-input:focus ~ .custom-control-label::before {
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.18);
+}
+</style>

@@ -12,13 +12,14 @@ class Contract extends Model
     protected $dates = ['deleted_at', 'signed_at'];
 
     protected $fillable = [
-        'contract_number', 'client_id', 'project_id', 'subject', 'value', 'type',
+        'contract_number', 'party_type', 'client_id', 'employee_id', 'project_id', 'subject', 'value', 'type',
         'start_date', 'end_date', 'description', 'hide_from_customer', 'status',
         'signer_name', 'signed_at', 'signed_ip',
     ];
 
     protected $casts = [
         'client_id' => 'integer',
+        'employee_id' => 'integer',
         'project_id' => 'integer',
         'value' => 'decimal:2',
         'hide_from_customer' => 'boolean',
@@ -28,6 +29,11 @@ class Contract extends Model
     public function client()
     {
         return $this->belongsTo(Client::class, 'client_id', 'id');
+    }
+
+    public function employee()
+    {
+        return $this->belongsTo(Employee::class, 'employee_id', 'id');
     }
 
     public function project()

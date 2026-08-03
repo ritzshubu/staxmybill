@@ -51,7 +51,7 @@ class CheckoutController extends Controller
             ->firstOrFail();
 
         $rules = [
-            'gateway' => ['required', 'string', 'in:stripe,paypal,paystack,flutterwave,offline'],
+            'gateway' => ['required', 'string', 'in:stripe,paypal,paystack,flutterwave,mollie,offline'],
         ];
 
         $gatewayKey = $request->input('gateway');

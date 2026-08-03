@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page warranty-report">
+  <div class="main-content">
     <breadcumb :page="$t('Warranty_Guarantee_Report')" :folder="$t('Reports')"/>
 
     <div v-if="isLoading" class="loading_page spinner spinner-primary mr-3"></div>
@@ -21,7 +21,7 @@
           >
             <template v-slot:input="picker">
               <b-button variant="light" class="btn-pill">
-                <i class="i-Calendar-4 mr-1"></i>
+                <lucide-icon class="mr-1" name="calendar-days" />
                 {{ fmt(picker.startDate) }} - {{ fmt(picker.endDate) }}
               </b-button>
             </template>
@@ -63,7 +63,7 @@
         </div>
         <div class="col-12 col-sm-6 col-md-4 col-lg-3 mb-2">
           <b-button variant="primary" size="sm" @click="getData(1)">
-            <i class="i-Filter-2 mr-1"></i> {{ $t('Filter') }}
+            <lucide-icon class="mr-1" name="filter" /> {{ $t('Filter') }}
           </b-button>
           <b-button variant="outline-secondary" size="sm" class="ml-1" @click="resetFilters">
             {{ $t('Reset') }}
@@ -87,10 +87,10 @@
       >
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-            <i class="i-Printer"></i> {{ $t('print') }}
+            <lucide-icon name="printer" /> {{ $t('print') }}
           </b-button>
           <b-button @click="exportPDF()" size="sm" variant="outline-primary ripple m-1">
-            <i class="i-File-PDF"></i> PDF
+            <lucide-icon name="file-text" /> PDF
           </b-button>
           <vue-excel-xlsx
             class="btn btn-sm btn-outline-success ripple m-1"
@@ -100,7 +100,7 @@
             :file-type="'xlsx'"
             :sheet-name="'Warranty Guarantee'"
           >
-            <i class="i-File-Excel"></i> Excel
+            <lucide-icon name="file-spreadsheet" /> Excel
           </vue-excel-xlsx>
         </div>
         <template slot="table-row" slot-scope="props">
@@ -380,9 +380,9 @@ export default {
     printTableOnly() {
       const title = `${this.$t('Reports')} / ${this.$t('Warranty_Guarantee_Report')}`
       const list = Array.isArray(this.rows) ? this.rows : []
-      let tableHTML = '<table class="report-html-export-table"><thead><tr>'
+      let tableHTML = '<table style="width:100%;border-collapse:collapse;font-size:10px;"><thead><tr>'
       this.columns.forEach(col => {
-        tableHTML += `<th class="report-html-export-th">${col.label}</th>`
+        tableHTML += `<th style="border:1px solid #ddd;padding:6px 8px;background:#f5f5f5;font-weight:bold;">${col.label}</th>`
       })
       tableHTML += '</tr></thead><tbody>'
       list.forEach(row => {
@@ -416,3 +416,10 @@ export default {
 }
 </script>
 
+<style scoped>
+.table-responsive {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  min-width: 0;
+}
+</style>

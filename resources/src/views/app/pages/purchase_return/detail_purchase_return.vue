@@ -12,14 +12,14 @@
             class="btn btn-success btn-icon ripple btn-sm"
             :to="'/app/purchase_return/edit/'+$route.params.id+'/'+purchase_return.purchase_id"
           >
-            <i class="i-Edit"></i>
+            <lucide-icon name="pencil" />
             <span>{{$t('EditReturn')}}</span>
           </router-link>
           <button @click="Return_PDF()" class="btn btn-primary btn-icon ripple btn-sm">
-            <i class="i-File-TXT"></i> PDF
+            <lucide-icon name="file-text" /> PDF
           </button>
           <button @click="print()" class="btn btn-warning btn-icon ripple btn-sm">
-            <i class="i-Billing"></i>
+            <lucide-icon name="receipt" />
             {{$t('print')}}
           </button>
           <button
@@ -27,7 +27,7 @@
             @click="Delete_Return()"
             class="btn btn-danger btn-icon ripple btn-sm"
           >
-            <i class="i-Close-Window"></i>
+            <lucide-icon name="x" />
             {{$t('Del')}}
           </button>
         </b-col>
@@ -100,17 +100,71 @@
                     </tr>
                   </thead>
                   <tbody>
-                    <tr v-for="detail in details">
-                      <td><span>{{detail.code}} ({{detail.name}})</span>
-                        <p v-show="detail.is_imei && detail.imei_number !==null ">{{$t('IMEI_SN')}} : {{detail.imei_number}}</p>
-                      </td>
-                      <td>{{ formatPriceWithSymbol(currentUser.currency, detail.Net_cost, 3) }}</td>
-                      <td>{{formatNumber(detail.quantity,2)}} {{detail.unit_purchase}}</td>
-                      <td>{{ formatPriceWithSymbol(currentUser.currency, detail.cost, 2) }}</td>
-                      <td>{{ formatPriceWithSymbol(currentUser.currency, detail.DiscountNet, 2) }}</td>
-                      <td>{{ formatPriceWithSymbol(currentUser.currency, detail.taxe, 2) }}</td>
-                      <td>{{ formatPriceWithSymbol(currentUser.currency, detail.total, 2) }}</td>
-                    </tr>
+                    <template v-for="(detail, dIdx) in details">
+                      <tr :key="'r-' + dIdx">
+                        <td><span>{{detail.code}} ({{detail.name}})</span>
+                          <p v-show="detail.is_imei && detail.imei_number !==null ">{{$t('IMEI_SN')}} : {{detail.imei_number}}</p>
+                          <span v-if="detail.is_batch_tracked" class="badge ml-1" style="background:#eef2ff; color:#4f46e5; font-weight:600; letter-spacing:0.3px;">
+                            <lucide-icon name="package" style="margin-right:3px;" />{{ $t('Batches') || 'Batches' }}
+                          </span>
+                        </td>
+                        <td>{{ formatPriceWithSymbol(currentUser.currency, detail.Net_cost, 3) }}</td>
+                        <td>{{formatNumber(detail.quantity,2)}} {{detail.unit_purchase}}</td>
+                        <td>{{ formatPriceWithSymbol(currentUser.currency, detail.cost, 2) }}</td>
+                        <td>{{ formatPriceWithSymbol(currentUser.currency, detail.DiscountNet, 2) }}</td>
+                        <td>{{ formatPriceWithSymbol(currentUser.currency, detail.taxe, 2) }}</td>
+                        <td>{{ formatPriceWithSymbol(currentUser.currency, detail.total, 2) }}</td>
+                      </tr>
+                      <tr v-if="detail.is_batch_tracked && (detail.batches || []).length" :key="'b-' + dIdx" style="background:#ffffff;">
+                        <td colspan="7" style="padding:0; border-top:0;">
+                          <div style="margin:6px 4px 12px 4px; border:1px solid #e0e7ff; border-radius:8px; overflow:hidden; background:#f8faff;">
+                            <div style="display:flex; align-items:center; justify-content:space-between; padding:6px 12px; background:#4f46e5; color:#fff;">
+                              <div style="display:flex; align-items:center; gap:8px;">
+                                <lucide-icon name="package" />
+                                <span style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.3px;">{{ $t('Batches') || 'Batches' }}</span>
+                              </div>
+                              <span style="font-size:11px; font-weight:600; background:rgba(255,255,255,0.22); padding:1px 8px; border-radius:10px;">
+                                {{ detail.batches.length }} {{ $t('items') || 'items' }}
+                              </span>
+                            </div>
+                            <table style="width:100%; border-collapse:collapse; font-size:12px;">
+                              <thead>
+                                <tr style="background:#eef2ff;">
+                                  <th style="padding:6px 10px; text-align:left; color:#3730a3; font-weight:700; text-transform:uppercase; font-size:10px; letter-spacing:0.3px;">{{ $t('Batch_No') || 'Batch No' }}</th>
+                                  <th style="padding:6px 10px; text-align:left; color:#3730a3; font-weight:700; text-transform:uppercase; font-size:10px; letter-spacing:0.3px;">{{ $t('Mfg_Date') || 'Mfg Date' }}</th>
+                                  <th style="padding:6px 10px; text-align:left; color:#3730a3; font-weight:700; text-transform:uppercase; font-size:10px; letter-spacing:0.3px;">{{ $t('Expiry_Date') || 'Expiry Date' }}</th>
+                                  <th style="padding:6px 10px; text-align:right; color:#3730a3; font-weight:700; text-transform:uppercase; font-size:10px; letter-spacing:0.3px;">{{ $t('Quantity') }}</th>
+                                  <th style="padding:6px 10px; text-align:right; color:#3730a3; font-weight:700; text-transform:uppercase; font-size:10px; letter-spacing:0.3px;">{{ $t('Cost') }}</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                <tr v-for="(b, bIdx) in detail.batches" :key="'pb-' + dIdx + '-' + bIdx" :style="{ background: bIdx % 2 === 1 ? '#f8faff' : '#ffffff', borderTop: '1px solid #e0e7ff' }">
+                                  <td style="padding:6px 10px; font-weight:600; color:#1f2937;">
+                                    <span v-if="b.batch_no">{{ b.batch_no }}</span>
+                                    <span v-else style="color:#9ca3af; font-style:italic;">—</span>
+                                  </td>
+                                  <td style="padding:6px 10px; color:#374151;">
+                                    <span v-if="b.mfg_date">{{ b.mfg_date }}</span>
+                                    <span v-else style="color:#9ca3af;">—</span>
+                                  </td>
+                                  <td style="padding:6px 10px;">
+                                    <span v-if="b.expiry_date" :style="expiry_pill_style(b.expiry_date)">{{ b.expiry_date }}</span>
+                                    <span v-else style="color:#9ca3af;">—</span>
+                                  </td>
+                                  <td style="padding:6px 10px; text-align:right; color:#1f2937; font-weight:600;">
+                                    {{ formatNumber(b.qty, 2) }} {{ detail.unit_purchase }}
+                                  </td>
+                                  <td style="padding:6px 10px; text-align:right; color:#4f46e5; font-weight:600;">
+                                    <span v-if="b.unit_cost != null">{{ currentUser.currency }} {{ formatNumber(b.unit_cost, 2) }}</span>
+                                    <span v-else style="color:#9ca3af;">—</span>
+                                  </td>
+                                </tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        </td>
+                      </tr>
+                    </template>
                   </tbody>
                 </table>
               </div>
@@ -193,11 +247,18 @@ import { mapActions, mapGetters } from "vuex";
 import NProgress from "nprogress";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
-  computed: mapGetters(["currentUserPermissions", "currentUser"]),
+  computed: {
+    ...mapGetters(["currentUserPermissions", "currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
+  },
   metaInfo: {
     title: "Detail Return Purchase"
   },
@@ -271,12 +332,32 @@ export default {
       return `${value[0]}.${formated}`;
     },
 
+    expiry_pill_style(dateStr) {
+      const base = {
+        display: "inline-block",
+        padding: "2px 8px",
+        borderRadius: "10px",
+        fontSize: "11px",
+        fontWeight: "600",
+      };
+      if (!dateStr) return Object.assign({}, base, { background: "#f3f4f6", color: "#6b7280" });
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const exp = new Date(dateStr);
+      if (isNaN(exp.getTime())) return Object.assign({}, base, { background: "#f3f4f6", color: "#6b7280" });
+      exp.setHours(0, 0, 0, 0);
+      const diffDays = Math.round((exp - today) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) return Object.assign({}, base, { background: "#fee2e2", color: "#991b1b" });
+      if (diffDays <= 30) return Object.assign({}, base, { background: "#fef3c7", color: "#92400e" });
+      return Object.assign({}, base, { background: "#dcfce7", color: "#166534" });
+    },
+
     // Price formatting for display only (does NOT affect calculations or stored values)
     // Uses the global/system price_format setting when available; otherwise falls back
     // to the existing formatNumber helper to preserve current behavior.
     formatPriceDisplay(number, dec) {
       try {
-        const decimals = Number.isInteger(dec) ? dec : 0;
+        // Money formatter: always honour the configured price precision (2 or 3).
+        const decimals = this.priceDecimals;
         const key = this.price_format_key || getPriceFormatSetting({ store: this.$store });
         if (key) {
           this.price_format_key = key;

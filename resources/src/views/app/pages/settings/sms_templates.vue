@@ -50,7 +50,7 @@
                     <hr>
                     <div class="form-group col-md-12">
                       <label for="sms_body_sale">{{$t('sms_body')}} </label>
-                      <textarea type="text" v-model="sms_body_sale" class="form-control sms-body-textarea"
+                      <textarea type="text" v-model="sms_body_sale" class="form-control" style=" height: 200px!important;"
                         name="sms_body_sale" id="sms_body_sale" :placeholder="$t('sms_body')"></textarea>
                     </div>
 
@@ -60,7 +60,7 @@
                     <div class="col-md-6">
                       <button type="submit" :disabled="Submit_Processing" class="btn btn-primary">
                         <span v-if="Submit_Processing" class="spinner-border spinner-border-sm" role="status"
-                          aria-hidden="true"></span> <i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}
+                          aria-hidden="true"></span> <lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}
                       </button>
                     </div>
                   </div>
@@ -82,7 +82,8 @@
                     <hr>
                     <div class="form-group col-md-12">
                       <label for="sms_body_quotation">{{$t('sms_body')}} </label>
-                      <textarea type="text" v-model="sms_body_quotation" class="form-control sms-body-textarea" name="sms_body_quotation" id="sms_body_quotation"
+                      <textarea type="text" v-model="sms_body_quotation" class="form-control"
+                        style=" height: 200px!important;" name="sms_body_quotation" id="sms_body_quotation"
                         :placeholder="$t('sms_body')"></textarea>
                     </div>
 
@@ -92,7 +93,7 @@
                     <div class="col-md-6">
                       <button type="submit" :disabled="Submit_Processing" class="btn btn-primary">
                         <span v-if="Submit_Processing" class="spinner-border spinner-border-sm" role="status"
-                          aria-hidden="true"></span> <i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}
+                          aria-hidden="true"></span> <lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}
                       </button>
                     </div>
                   </div>
@@ -114,7 +115,8 @@
                     <hr>
                     <div class="form-group col-md-12">
                       <label for="sms_body_payment_received">{{$t('sms_body')}} </label>
-                      <textarea type="text" v-model="sms_body_payment_received" class="form-control sms-body-textarea" name="sms_body_payment_received" id="sms_body_payment_received"
+                      <textarea type="text" v-model="sms_body_payment_received" class="form-control"
+                        style=" height: 200px!important;" name="sms_body_payment_received" id="sms_body_payment_received"
                         :placeholder="$t('sms_body')"></textarea>
                     </div>
 
@@ -124,7 +126,7 @@
                     <div class="col-md-6">
                       <button type="submit" :disabled="Submit_Processing" class="btn btn-primary">
                         <span v-if="Submit_Processing" class="spinner-border spinner-border-sm" role="status"
-                          aria-hidden="true"></span> <i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}
+                          aria-hidden="true"></span> <lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}
                       </button>
                     </div>
                   </div>
@@ -145,7 +147,8 @@
                   <hr>
                   <div class="form-group col-md-12">
                     <label for="sms_body_subscription_reminder">{{$t('sms_body')}}</label>
-                    <textarea type="text" v-model="sms_body_subscription_reminder" class="form-control sms-body-textarea" name="sms_body_subscription_reminder" id="sms_body_subscription_reminder"
+                    <textarea type="text" v-model="sms_body_subscription_reminder" class="form-control"
+                      style="height: 200px!important;" name="sms_body_subscription_reminder" id="sms_body_subscription_reminder"
                       :placeholder="$t('sms_body')"></textarea>
                   </div>
                 </div>
@@ -154,7 +157,7 @@
                     <button type="submit" :disabled="Submit_Processing" class="btn btn-primary">
                       <span v-if="Submit_Processing" class="spinner-border spinner-border-sm" role="status"
                         aria-hidden="true"></span>
-                      <i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}
+                      <lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}
                     </button>
                   </div>
                 </div>
@@ -174,7 +177,8 @@
                   <hr>
                   <div class="form-group col-md-12">
                     <label for="sms_body_asset_validation_due">{{$t('sms_body')}}</label>
-                    <textarea type="text" v-model="sms_body_asset_validation_due" class="form-control sms-body-textarea" name="sms_body_asset_validation_due" id="sms_body_asset_validation_due"
+                    <textarea type="text" v-model="sms_body_asset_validation_due" class="form-control"
+                      style="height: 200px!important;" name="sms_body_asset_validation_due" id="sms_body_asset_validation_due"
                       :placeholder="$t('sms_body')"></textarea>
                   </div>
                 </div>
@@ -183,7 +187,7 @@
                     <button type="submit" :disabled="Submit_Processing" class="btn btn-primary">
                       <span v-if="Submit_Processing" class="spinner-border spinner-border-sm" role="status"
                         aria-hidden="true"></span>
-                      <i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}
+                      <lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}
                     </button>
                   </div>
                 </div>
@@ -227,7 +231,8 @@
                   <hr>
                   <div class="form-group col-md-12">
                     <label for="sms_body_purchase">{{$t('sms_body')}} </label>
-                    <textarea type="text" v-model="sms_body_purchase" class="form-control sms-body-textarea" name="sms_body_purchase" id="sms_body_purchase"
+                    <textarea type="text" v-model="sms_body_purchase" class="form-control"
+                      style=" height: 200px!important;" name="sms_body_purchase" id="sms_body_purchase"
                       :placeholder="$t('sms_body')"></textarea>
                   </div>
 
@@ -237,7 +242,7 @@
                   <div class="col-md-6">
                     <button type="submit" :disabled="Submit_Processing" class="btn btn-primary">
                       <span v-if="Submit_Processing" class="spinner-border spinner-border-sm" role="status"
-                        aria-hidden="true"></span> <i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}
+                        aria-hidden="true"></span> <lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}
                     </button>
                   </div>
                 </div>
@@ -259,7 +264,8 @@
                   <hr>
                   <div class="form-group col-md-12">
                     <label for="sms_body_payment_sent">{{$t('sms_body')}}</label>
-                    <textarea type="text" v-model="sms_body_payment_sent" class="form-control sms-body-textarea" name="sms_body_payment_sent" id="sms_body_payment_sent"
+                    <textarea type="text" v-model="sms_body_payment_sent" class="form-control"
+                      style=" height: 200px!important;" name="sms_body_payment_sent" id="sms_body_payment_sent"
                       :placeholder="$t('sms_body')"></textarea>
                   </div>
 
@@ -269,7 +275,7 @@
                   <div class="col-md-6">
                     <button type="submit" :disabled="Submit_Processing" class="btn btn-primary">
                       <span v-if="Submit_Processing" class="spinner-border spinner-border-sm" role="status"
-                        aria-hidden="true"></span> <i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}
+                        aria-hidden="true"></span> <lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}
                     </button>
                   </div>
                 </div>

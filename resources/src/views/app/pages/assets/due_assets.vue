@@ -16,7 +16,7 @@
           </div>
           <div class="col-md-6 text-md-right mt-3 mt-md-0">
             <router-link to="/app/assets/list" class="btn btn-outline-primary btn-sm">
-              <i class="i-Files mr-1"></i>{{ $t('Assets_List') }}
+              <lucide-icon class="mr-1" name="files" />{{ $t('Assets_List') }}
             </router-link>
           </div>
         </div>
@@ -26,7 +26,7 @@
       <b-row class="due-assets-stats mb-4">
         <b-col md="4" sm="6" class="mb-3">
           <div class="due-stat-card due-stat-total">
-            <div class="due-stat-icon"><i class="i-Clock"></i></div>
+            <div class="due-stat-icon"><lucide-icon name="clock" /></div>
             <div class="due-stat-body">
               <span class="due-stat-value">{{ assets.length }}</span>
               <span class="due-stat-label">{{ $t('Total_Due') || 'Total due' }}</span>
@@ -35,7 +35,7 @@
         </b-col>
         <b-col md="4" sm="6" class="mb-3">
           <div class="due-stat-card due-stat-overdue">
-            <div class="due-stat-icon"><i class="i-Close-Window"></i></div>
+            <div class="due-stat-icon"><lucide-icon name="x" /></div>
             <div class="due-stat-body">
               <span class="due-stat-value">{{ overdueCount }}</span>
               <span class="due-stat-label">{{ $t('Overdue') || 'Overdue' }}</span>
@@ -44,7 +44,7 @@
         </b-col>
         <b-col md="4" sm="6" class="mb-3">
           <div class="due-stat-card due-stat-soon">
-            <div class="due-stat-icon"><i class="i-Calendar-4"></i></div>
+            <div class="due-stat-icon"><lucide-icon name="calendar-days" /></div>
             <div class="due-stat-body">
               <span class="due-stat-value">{{ dueSoonCount }}</span>
               <span class="due-stat-label">{{ $t('Due_soon') || 'Due soon' }}</span>
@@ -56,7 +56,7 @@
       <!-- Cron / Schedule configuration -->
       <div class="card due-cron-card mb-4 shadow-sm">
         <div class="card-header due-cron-header">
-          <i class="i-Clock due-cron-header-icon"></i>
+          <lucide-icon class="due-cron-header-icon" name="clock" />
           <div>
             <h5 class="mb-0">{{ $t('Cron_Schedule_Config') || 'Cron / Schedule configuration' }}</h5>
             <small class="text-white-50">{{ $t('Automatic_notifications_setup') || 'Set up automatic notifications' }}</small>
@@ -77,7 +77,7 @@
               >
               <div class="input-group-append">
                 <b-button variant="primary" size="sm" @click="copyCronLine" class="due-cron-copy-btn">
-                  <i class="i-Files mr-1"></i>{{ $t('Copy') || 'Copy' }}
+                  <lucide-icon class="mr-1" name="files" />{{ $t('Copy') || 'Copy' }}
                 </b-button>
               </div>
             </div>
@@ -93,7 +93,7 @@
             class="due-run-btn"
           >
             <span v-if="runCheckLoading" class="spinner-border spinner-border-sm mr-1" role="status"></span>
-            <i v-else class="i-Play-Music mr-1"></i>
+            <lucide-icon class="mr-1" name="music" v-else />
             {{ $t('Run_check_now') || 'Run check now' }}
           </b-button>
         </div>
@@ -103,13 +103,13 @@
       <div class="card due-table-card shadow-sm">
         <div class="card-header due-table-header">
           <h5 class="mb-0">
-            <i class="i-Files mr-2"></i>{{ $t('Due_Assets') }} ({{ assets.length }})
+            <lucide-icon class="mr-2" name="files" />{{ $t('Due_Assets') }} ({{ assets.length }})
           </h5>
         </div>
         <div class="card-body p-0">
           <!-- Empty state -->
           <div v-if="assets.length === 0" class="due-empty-state">
-            <div class="due-empty-icon"><i class="i-Check"></i></div>
+            <div class="due-empty-icon"><lucide-icon name="check" /></div>
             <h5 class="due-empty-title">{{ $t('All_caught_up') || 'All caught up' }}</h5>
             <p class="due-empty-text text-muted">
               {{ $t('No_assets_due_for_validation') || 'No assets due for validation within the next 5 working days.' }}
@@ -135,7 +135,7 @@
               </span>
               <span v-else-if="props.column.field == 'actions'">
                 <router-link :to="'/app/assets/edit/' + props.row.id" class="btn btn-sm btn-primary due-edit-btn">
-                  <i class="i-Pen-2"></i> {{ $t('Edit') }}
+                  <lucide-icon name="pen" /> {{ $t('Edit') }}
                 </router-link>
               </span>
               <span v-else>{{ props.formattedRow[props.column.field] }}</span>
@@ -269,3 +269,230 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.due-assets-page .page-wrapper {
+  max-width: 100%;
+}
+
+.due-assets-header {
+  padding: 0;
+}
+
+.due-assets-title {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #1a1a2e;
+}
+
+.due-assets-subtitle {
+  font-size: 0.9rem;
+}
+
+/* Stat cards */
+.due-assets-stats {
+  margin-left: -0.5rem;
+  margin-right: -0.5rem;
+}
+
+.due-stat-card {
+  display: flex;
+  align-items: center;
+  padding: 1.25rem;
+  border-radius: 12px;
+  border: 1px solid #e9ecef;
+  background: #fff;
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.due-stat-card:hover {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+.due-stat-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 1rem;
+  flex-shrink: 0;
+}
+
+.due-stat-icon i {
+  font-size: 1.5rem;
+  color: #fff;
+}
+
+.due-stat-total .due-stat-icon { background: linear-gradient(135deg, #5b6bf0 0%, #7c8aff 100%); }
+.due-stat-overdue .due-stat-icon { background: linear-gradient(135deg, #e74c3c 0%, #ff6b6b 100%); }
+.due-stat-soon .due-stat-icon { background: linear-gradient(135deg, #f39c12 0%, #f1c40f 100%); }
+
+.due-stat-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.due-stat-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #1a1a2e;
+  line-height: 1.2;
+}
+
+.due-stat-label {
+  font-size: 0.8rem;
+  color: #6c757d;
+  margin-top: 2px;
+}
+
+/* Cron card */
+.due-cron-card {
+  border-radius: 12px;
+  border: 1px solid #e9ecef;
+  overflow: hidden;
+}
+
+.due-cron-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: linear-gradient(135deg, #4a5568 0%, #2d3748 100%);
+  color: #fff;
+  padding: 1rem 1.25rem;
+  border: none;
+}
+
+.due-cron-header-icon {
+  font-size: 1.5rem;
+  opacity: 0.9;
+}
+
+.due-cron-header small {
+  font-size: 0.8rem;
+}
+
+.due-cron-card .card-body {
+  padding: 1.25rem;
+}
+
+.due-cron-desc {
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.due-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #495057;
+  margin-bottom: 0.35rem;
+}
+
+.due-cron-input-group .form-control {
+  font-size: 0.85rem;
+  border-radius: 8px 0 0 8px;
+}
+
+.due-cron-copy-btn {
+  border-radius: 0 8px 8px 0;
+}
+
+.due-run-btn {
+  border-radius: 8px;
+}
+
+/* Table card */
+.due-table-card {
+  border-radius: 12px;
+  border: 1px solid #e9ecef;
+  overflow: hidden;
+}
+
+.due-table-header {
+  background: #f8f9fa;
+  border-bottom: 1px solid #e9ecef;
+  padding: 1rem 1.25rem;
+  font-weight: 600;
+}
+
+.due-table-header h5 {
+  font-size: 1rem;
+  color: #1a1a2e;
+}
+
+/* Empty state */
+.due-empty-state {
+  text-align: center;
+  padding: 3rem 2rem;
+}
+
+.due-empty-icon {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 1rem;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.due-empty-icon i {
+  font-size: 2rem;
+  color: #155724;
+}
+
+.due-empty-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #1a1a2e;
+  margin-bottom: 0.5rem;
+}
+
+.due-empty-text {
+  font-size: 0.9rem;
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+/* Table badges & actions */
+.due-date-text {
+  display: block;
+  font-size: 0.8rem;
+  color: #6c757d;
+  margin-top: 2px;
+}
+
+.due-badge {
+  display: inline-block;
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.due-badge-overdue {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.due-badge-soon {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.due-edit-btn {
+  border-radius: 6px;
+}
+
+/* Table wrapper padding for vue-good-table */
+.due-table-card >>> .vgt-wrap {
+  padding: 0 1rem 1rem;
+}
+
+.due-table-card >>> .vgt-inner-wrap {
+  box-shadow: none;
+  border: none;
+}
+</style>

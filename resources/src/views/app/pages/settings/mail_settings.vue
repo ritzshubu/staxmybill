@@ -194,7 +194,7 @@
                   <b-col md="12">
                     <b-form-group class="d-flex align-items-center">
                       <b-button variant="primary" type="submit">
-                        <i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}
+                        <lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}
                       </b-button>
 
                       <b-button

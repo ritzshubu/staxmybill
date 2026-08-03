@@ -4,8 +4,12 @@ namespace App\Traits;
 
 use App\Models\AdjustmentDetail;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\PurchaseDetail;
 use App\Models\SaleDetail;
+use App\Models\ServiceJob;
+use App\Models\ServiceJobItem;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 
@@ -53,6 +57,11 @@ trait CalculatesCogsAndAverageCost
         // Preload product.cost once for safe fallbacks when there are no purchases/adjustments
         $productCosts = Product::whereIn('id', $productIds)
             ->pluck('cost', 'id');
+
+        // Variant products store their cost on the variant (products.cost is 0 for them)
+        $variantCosts = $variantIds->isEmpty()
+            ? collect()
+            : ProductVariant::whereIn('id', $variantIds)->pluck('cost', 'id');
 
         // Sales qty in period per key
         $salesQty = SaleDetail::join('sales as s', 's.id', '=', 'sale_details.sale_id')
@@ -120,9 +129,16 @@ trait CalculatesCogsAndAverageCost
             // ---- AVG ----
             $avg = (float) ($avgCost[$kstr] ?? 0);
 
-            // If there is no cost from purchases/adjustments, safely fall back to product.cost
-            if ($avg <= 0 && isset($productCosts[$k->product_id])) {
-                $fallbackCost = (float) $productCosts[$k->product_id];
+            // If there is no cost from purchases/adjustments, safely fall back to
+            // the variant cost (variant products keep cost on the variant), then product.cost
+            if ($avg <= 0) {
+                $fallbackCost = 0.0;
+                if ($k->product_variant_id && isset($variantCosts[$k->product_variant_id])) {
+                    $fallbackCost = (float) $variantCosts[$k->product_variant_id];
+                }
+                if ($fallbackCost <= 0 && isset($productCosts[$k->product_id])) {
+                    $fallbackCost = (float) $productCosts[$k->product_id];
+                }
                 if ($fallbackCost > 0) {
                     $avg = $fallbackCost;
                 }
@@ -188,6 +204,56 @@ trait CalculatesCogsAndAverageCost
     }
 
     /**
+     * Revenue and parts cost from service / repair jobs delivered in the period.
+     *
+     * Delivery is the point of realisation for a repair job: it is where the parts
+     * leave stock and where their cost is snapshotted onto the line, mirroring the way
+     * a sale is realised when it is marked completed.
+     *
+     * @return array{revenue: float, parts_cost: float, profit: float, count: int}
+     */
+    protected function serviceJobTotals(string $start, string $end, ?int $warehouseId, array $warehouseIds): array
+    {
+        $from = Carbon::parse($start)->startOfDay();
+        $to = Carbon::parse($end)->endOfDay();
+
+        // Jobs with no warehouse (labour-only, or created before warehouses were tracked
+        // on the job) belong to no single warehouse, so they only surface unfiltered.
+        $scopeWarehouse = function ($q, string $column) use ($warehouseId, $warehouseIds) {
+            return $warehouseId
+                ? $q->where($column, $warehouseId)
+                : $q->where(fn ($w) => $w->whereIn($column, $warehouseIds)->orWhereNull($column));
+        };
+
+        $jobs = ServiceJob::whereNull('deleted_at')
+            ->where('status', 'delivered')
+            ->whereBetween('delivered_at', [$from, $to]);
+        $scopeWarehouse($jobs, 'warehouse_id');
+
+        $revenue = (float) (clone $jobs)->sum('total_amount');
+        $count = (int) (clone $jobs)->count();
+
+        $parts = ServiceJobItem::join('service_jobs as sj', 'sj.id', '=', 'service_job_items.service_job_id')
+            ->whereNull('service_job_items.deleted_at')
+            ->whereNull('sj.deleted_at')
+            ->where('sj.status', 'delivered')
+            ->where('service_job_items.type', 'part')
+            ->whereBetween('sj.delivered_at', [$from, $to]);
+        $scopeWarehouse($parts, 'sj.warehouse_id');
+
+        $partsCost = (float) $parts->sum(
+            DB::raw('service_job_items.cost * service_job_items.quantity')
+        );
+
+        return [
+            'revenue' => $revenue,
+            'parts_cost' => $partsCost,
+            'profit' => $revenue - $partsCost,
+            'count' => $count,
+        ];
+    }
+
+    /**
      * Set-based average cost by (product,variant) at end date.
      * AVG = (Σ purchases qty*cost + Σ adjustments(±qty)*product.cost) / (Σ purchases qty + Σ adjustments qty)
      */
@@ -219,11 +285,12 @@ trait CalculatesCogsAndAverageCost
             ->whereIn('adjustment_details.product_id', $productIds)
             ->where('a.date', '<=', $end)
             ->leftJoin('products as pr', 'pr.id', '=', 'adjustment_details.product_id')
+            ->leftJoin('product_variants as pv', 'pv.id', '=', 'adjustment_details.product_variant_id')
             ->select(
                 'adjustment_details.product_id',
                 'adjustment_details.product_variant_id',
                 DB::raw("SUM(CASE WHEN adjustment_details.type='add' THEN adjustment_details.quantity ELSE -adjustment_details.quantity END) as qty"),
-                DB::raw("SUM(CASE WHEN adjustment_details.type='add' THEN adjustment_details.quantity ELSE -adjustment_details.quantity END) * COALESCE(pr.cost,0) as cost")
+                DB::raw("SUM(CASE WHEN adjustment_details.type='add' THEN adjustment_details.quantity ELSE -adjustment_details.quantity END) * COALESCE(NULLIF(pv.cost,0), pr.cost, 0) as cost")
             )
             ->groupBy('adjustment_details.product_id', 'adjustment_details.product_variant_id')
             ->get()

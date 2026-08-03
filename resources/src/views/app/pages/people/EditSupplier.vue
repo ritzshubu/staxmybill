@@ -83,6 +83,20 @@
                 </b-form-group>
             </b-col>
 
+            <!-- Credit Limit -->
+            <b-col md="6" sm="12">
+                <b-form-group :label="$t('Credit_Limit')">
+                  <b-form-input
+                    type="number"
+                    step="0.01"
+                    :label="$t('Credit_Limit')"
+                    v-model="provider.credit_limit"
+                    placeholder="0.00"
+                  ></b-form-input>
+                  <small class="text-muted">{{$t('Maximum_credit_amount_allowed_for_this_supplier_0_means_No_limit')}}</small>
+                </b-form-group>
+            </b-col>
+
             <!-- Provider Adress -->
             <b-col md="12" sm="12">
                 <b-form-group :label="$t('Adress')">
@@ -107,7 +121,7 @@
             </b-col>
 
             <b-col md="12" class="mt-3">
-                <b-button variant="primary" type="submit" :disabled="SubmitProcessing"><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+                <b-button variant="primary" type="submit" :disabled="SubmitProcessing"><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
                 <b-button variant="secondary" class="ml-2" @click="$router.push({ name: 'Suppliers' })">{{$t('Cancel')}}</b-button>
                   <div v-once class="typo__p" v-if="SubmitProcessing">
                     <div class="spinner sm spinner-primary mt-3"></div>
@@ -145,7 +159,8 @@ export default {
         tax_number: "",
         country: "",
         city: "",
-        adresse: ""
+        adresse: "",
+        credit_limit: 0
       },
     };
   },
@@ -177,7 +192,8 @@ export default {
           phone: this.provider.phone,
           country: this.provider.country,
           city: this.provider.city,
-          adresse: this.provider.adresse
+          adresse: this.provider.adresse,
+          credit_limit: parseFloat(this.provider.credit_limit) || 0
         })
         .then(response => {
           // Save custom field values if any
@@ -228,7 +244,8 @@ export default {
             tax_number: response.data.provider?.tax_number || "",
             country: response.data.provider?.country || "",
             city: response.data.provider?.city || "",
-            adresse: response.data.provider?.adresse || ""
+            adresse: response.data.provider?.adresse || "",
+            credit_limit: response.data.provider?.credit_limit || 0
           };
           // CustomFieldsForm component will handle loading values
           NProgress.done();

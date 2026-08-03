@@ -14,13 +14,20 @@ const mix = require('laravel-mix');
 
 const MomentLocalesPlugin = require('moment-locales-webpack-plugin');
 const { CleanWebpackPlugin } = require('clean-webpack-plugin');
+const tailwindcss = require('tailwindcss');
+const autoprefixer = require('autoprefixer');
 
 
 mix.js('resources/src/main.js', 'public')
     .js('resources/src/login.js', 'public')
     .js('resources/src/portal.js', 'public')
     .js('resources/src/customer-display.js', 'public')
-    .sass('resources/sass/customer-display-page.scss', 'public/css/customer-display.css')
+    // Storefront bundle (Alpine.js + Tailwind). Isolated from admin Vue app.
+    .js('resources/src/storefront.js', 'public')
+    .postCss('resources/css/storefront.css', 'public/css', [
+        tailwindcss('./tailwind.config.js'),
+        autoprefixer(),
+    ])
     .vue()
 
     mix.webpackConfig({

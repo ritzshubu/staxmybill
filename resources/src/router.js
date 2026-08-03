@@ -28,12 +28,82 @@ const baseRoutes = [
                     )
             },
             {
+                path: "/app/reports/sales-3d-dashboard",
+                name: "sales_3d_dashboard",
+                component: () =>
+                    import(
+                        /* webpackChunkName: "sales_3d_dashboard" */ "./views/app/dashboard/Sales3DDashboard"
+                    )
+            },
+            {
                 path: "/app/real-time-sales-counter",
                 name: "real_time_sales_counter",
                 component: () =>
                     import(
                         /* webpackChunkName: "real_time_sales_counter" */ "./views/app/pages/real_time_sales_counter"
                     )
+            },
+
+            // Kitchen Display
+            {
+                path: "/app/kitchen-display",
+                name: "KitchenDisplay",
+                component: () =>
+                    import(
+                        /* webpackChunkName: "KitchenDisplay" */ "./views/app/pages/kitchen/KitchenDisplay.vue"
+                    )
+            },
+
+            //WhatsApp
+            {
+                path: "/app/whatsapp",
+                component: () =>
+                    import(
+                        /* webpackChunkName: "whatsapp" */ "./views/app/pages/whatsapp"
+                    ),
+                redirect: "/app/whatsapp/settings",
+                children: [
+                    {
+                        path: "settings",
+                        name: "whatsapp_settings",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "whatsapp_settings" */ "./views/app/pages/whatsapp/Settings"
+                            )
+                    },
+                    {
+                        path: "templates",
+                        name: "whatsapp_templates",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "whatsapp_templates" */ "./views/app/pages/whatsapp/templates/index"
+                            )
+                    },
+                    {
+                        path: "templates/store",
+                        name: "store_whatsapp_template",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "store_whatsapp_template" */ "./views/app/pages/whatsapp/templates/Create"
+                            )
+                    },
+                    {
+                        path: "templates/edit/:id",
+                        name: "edit_whatsapp_template",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "edit_whatsapp_template" */ "./views/app/pages/whatsapp/templates/Edit"
+                            )
+                    },
+                    {
+                        path: "logs",
+                        name: "whatsapp_logs",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "whatsapp_logs" */ "./views/app/pages/whatsapp/Logs"
+                            )
+                    }
+                ]
             },
 
             //Products
@@ -155,6 +225,44 @@ const baseRoutes = [
                                 /* webpackChunkName: "units" */ "./views/app/pages/products/units"
                             )
                     },
+
+                    // batches (pharmacy-mode batch & expiry tracking)
+                    {
+                        name: "batches",
+                        path: "Batches",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "batches" */ "./views/app/pages/products/batches"
+                            )
+                    },
+                ]
+            },
+
+            // Serial / IMEI tracking
+            {
+                path: "/app/serial_numbers",
+                component: () =>
+                    import(
+                        /* webpackChunkName: "serial_numbers" */ "./views/app/pages/serial_numbers"
+                    ),
+                redirect: "/app/serial_numbers/list",
+                children: [
+                    {
+                        name: "index_serial_numbers",
+                        path: "list",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "serial_numbers_list" */ "./views/app/pages/serial_numbers/list"
+                            )
+                    },
+                    {
+                        name: "detail_serial_number",
+                        path: "detail/:id",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "serial_numbers_detail" */ "./views/app/pages/serial_numbers/detail"
+                            )
+                    }
                 ]
             },
 
@@ -192,6 +300,15 @@ const baseRoutes = [
                             import(
                                 /* webpackChunkName: "edit_adjustment" */
                                 "./views/app/pages/adjustment/Edit_Adjustment"
+                            )
+                    },
+                    {
+                        name: "detail_adjustment",
+                        path: "detail/:id",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "detail_adjustment" */
+                                "./views/app/pages/adjustment/Detail_Adjustment"
                             )
                     }
                 ]
@@ -653,6 +770,42 @@ const baseRoutes = [
                 ]
             },
 
+            //support tickets
+            {
+                path: "/app/support",
+                component: () =>
+                    import(
+                        /* webpackChunkName: "support" */ "./views/app/pages/support"
+                    ),
+                redirect: "/app/support/tickets",
+                children: [
+                    {
+                        name: "support_tickets_list",
+                        path: "tickets",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "support_tickets_list" */ "./views/app/pages/support/TicketsList"
+                            )
+                    },
+                    {
+                        name: "support_ticket_create",
+                        path: "tickets/create",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "support_ticket_create" */ "./views/app/pages/support/CreateTicket"
+                            )
+                    },
+                    {
+                        name: "support_ticket_detail",
+                        path: "tickets/:id",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "support_ticket_detail" */ "./views/app/pages/support/TicketDetail"
+                            )
+                    }
+                ]
+            },
+
             //deposits
             {
                 path: "/app/deposits",
@@ -894,6 +1047,40 @@ const baseRoutes = [
                             )
                     }
                 ]
+            },
+
+            // Promotions & Discounts
+            {
+                name: "promotions",
+                path: "/app/promotions",
+                component: () =>
+                    import(
+                        /* webpackChunkName: "promotions" */ "./views/app/pages/promotions"
+                    )
+            },
+            {
+                name: "promotion_create",
+                path: "/app/promotions/create",
+                component: () =>
+                    import(
+                        /* webpackChunkName: "promotion_form" */ "./views/app/pages/promotions/form"
+                    )
+            },
+            {
+                name: "promotion_edit",
+                path: "/app/promotions/edit/:id",
+                component: () =>
+                    import(
+                        /* webpackChunkName: "promotion_form" */ "./views/app/pages/promotions/form"
+                    )
+            },
+            {
+                name: "promotion_usages",
+                path: "/app/promotions/usages",
+                component: () =>
+                    import(
+                        /* webpackChunkName: "promotion_usages" */ "./views/app/pages/promotions/usages"
+                    )
             },
 
             //Sale
@@ -1259,6 +1446,225 @@ const baseRoutes = [
                 ]
             },
 
+            // Recruit
+            {
+                path: "/app/recruit",
+                component: () =>
+                    import(
+                        /* webpackChunkName: "recruit" */ "./views/app/pages/recruit"
+                    ),
+                redirect: "/app/recruit/dashboard",
+                children: [
+                    {
+                        name: "recruit_dashboard",
+                        path: "dashboard",
+                        component: () =>
+                            import(/* webpackChunkName: "recruit_dashboard" */ "./views/app/pages/recruit/dashboard")
+                    },
+                    {
+                        name: "recruit_jobs",
+                        path: "jobs",
+                        component: () =>
+                            import(/* webpackChunkName: "recruit_jobs" */ "./views/app/pages/recruit/jobs")
+                    },
+                    {
+                        name: "recruit_categories",
+                        path: "categories",
+                        component: () =>
+                            import(/* webpackChunkName: "recruit_categories" */ "./views/app/pages/recruit/categories")
+                    },
+                    {
+                        name: "recruit_candidates",
+                        path: "candidates",
+                        component: () =>
+                            import(/* webpackChunkName: "recruit_candidates" */ "./views/app/pages/recruit/candidates")
+                    },
+                    {
+                        name: "recruit_applications",
+                        path: "applications",
+                        component: () =>
+                            import(/* webpackChunkName: "recruit_applications" */ "./views/app/pages/recruit/applications")
+                    },
+                    {
+                        name: "recruit_interviews",
+                        path: "interviews",
+                        component: () =>
+                            import(/* webpackChunkName: "recruit_interviews" */ "./views/app/pages/recruit/interviews")
+                    },
+                    {
+                        name: "recruit_reports",
+                        path: "reports",
+                        component: () =>
+                            import(/* webpackChunkName: "recruit_reports" */ "./views/app/pages/recruit/reports")
+                    }
+                ]
+            },
+
+            // Meeting
+            {
+                path: "/app/meeting",
+                component: () =>
+                    import(
+                        /* webpackChunkName: "meeting" */ "./views/app/pages/meeting"
+                    ),
+                redirect: "/app/meeting/dashboard",
+                children: [
+                    {
+                        name: "meeting_dashboard",
+                        path: "dashboard",
+                        component: () =>
+                            import(/* webpackChunkName: "meeting_dashboard" */ "./views/app/pages/meeting/dashboard")
+                    },
+                    {
+                        name: "meeting_meetings",
+                        path: "meetings",
+                        component: () =>
+                            import(/* webpackChunkName: "meeting_meetings" */ "./views/app/pages/meeting/meetings")
+                    },
+                    {
+                        name: "meeting_details",
+                        path: "details/:id",
+                        component: () =>
+                            import(/* webpackChunkName: "meeting_details" */ "./views/app/pages/meeting/details")
+                    },
+                    {
+                        name: "meeting_calendar",
+                        path: "calendar",
+                        component: () =>
+                            import(/* webpackChunkName: "meeting_calendar" */ "./views/app/pages/meeting/calendar")
+                    },
+                    {
+                        name: "meeting_reports",
+                        path: "reports",
+                        component: () =>
+                            import(/* webpackChunkName: "meeting_reports" */ "./views/app/pages/meeting/reports")
+                    }
+                ]
+            },
+
+            // Marketing
+            {
+                path: "/app/marketing",
+                component: () =>
+                    import(
+                        /* webpackChunkName: "marketing" */ "./views/app/pages/marketing"
+                    ),
+                redirect: "/app/marketing/dashboard",
+                children: [
+                    {
+                        name: "marketing_dashboard",
+                        path: "dashboard",
+                        component: () =>
+                            import(/* webpackChunkName: "marketing_dashboard" */ "./views/app/pages/marketing/dashboard")
+                    },
+                    {
+                        name: "marketing_campaigns",
+                        path: "campaigns",
+                        component: () =>
+                            import(/* webpackChunkName: "marketing_campaigns" */ "./views/app/pages/marketing/campaigns")
+                    },
+                    {
+                        name: "marketing_create_campaign",
+                        path: "campaigns/create",
+                        component: () =>
+                            import(/* webpackChunkName: "marketing_create_campaign" */ "./views/app/pages/marketing/create_campaign")
+                    },
+                    {
+                        name: "marketing_edit_campaign",
+                        path: "campaigns/edit/:id",
+                        component: () =>
+                            import(/* webpackChunkName: "marketing_create_campaign" */ "./views/app/pages/marketing/create_campaign")
+                    },
+                    {
+                        name: "marketing_campaign_details",
+                        path: "campaigns/details/:id",
+                        component: () =>
+                            import(/* webpackChunkName: "marketing_campaign_details" */ "./views/app/pages/marketing/campaign_details")
+                    },
+                    {
+                        name: "marketing_segments",
+                        path: "segments",
+                        component: () =>
+                            import(/* webpackChunkName: "marketing_segments" */ "./views/app/pages/marketing/segments")
+                    },
+                    {
+                        name: "marketing_sms_templates",
+                        path: "templates/sms",
+                        meta: { templateType: "sms" },
+                        component: () =>
+                            import(/* webpackChunkName: "marketing_templates" */ "./views/app/pages/marketing/templates")
+                    },
+                    {
+                        name: "marketing_whatsapp_templates",
+                        path: "templates/whatsapp",
+                        meta: { templateType: "whatsapp" },
+                        component: () =>
+                            import(/* webpackChunkName: "marketing_templates" */ "./views/app/pages/marketing/templates")
+                    },
+                    {
+                        name: "marketing_email_templates",
+                        path: "templates/email",
+                        meta: { templateType: "email" },
+                        component: () =>
+                            import(/* webpackChunkName: "marketing_templates" */ "./views/app/pages/marketing/templates")
+                    },
+                    {
+                        name: "marketing_reports",
+                        path: "reports",
+                        component: () =>
+                            import(/* webpackChunkName: "marketing_reports" */ "./views/app/pages/marketing/reports")
+                    },
+                    {
+                        name: "marketing_settings",
+                        path: "settings",
+                        component: () =>
+                            import(/* webpackChunkName: "marketing_settings" */ "./views/app/pages/marketing/settings")
+                    }
+                ]
+            },
+
+            // Real Estate
+            {
+                path: "/app/realestate",
+                component: () =>
+                    import(
+                        /* webpackChunkName: "realestate" */ "./views/app/pages/realestate"
+                    ),
+                redirect: "/app/realestate/properties",
+                children: [
+                    {
+                        name: "realestate_properties",
+                        path: "properties",
+                        component: () =>
+                            import(/* webpackChunkName: "realestate_properties" */ "./views/app/pages/realestate/properties")
+                    },
+                    {
+                        name: "realestate_create_property",
+                        path: "properties/create",
+                        component: () =>
+                            import(/* webpackChunkName: "realestate_property_form" */ "./views/app/pages/realestate/property_form")
+                    },
+                    {
+                        name: "realestate_edit_property",
+                        path: "properties/edit/:id",
+                        component: () =>
+                            import(/* webpackChunkName: "realestate_property_form" */ "./views/app/pages/realestate/property_form")
+                    },
+                    {
+                        name: "realestate_categories",
+                        path: "categories",
+                        component: () =>
+                            import(/* webpackChunkName: "realestate_categories" */ "./views/app/pages/realestate/categories")
+                    },
+                    {
+                        name: "realestate_inquiries",
+                        path: "inquiries",
+                        component: () =>
+                            import(/* webpackChunkName: "realestate_inquiries" */ "./views/app/pages/realestate/inquiries")
+                    }
+                ]
+            },
+
             {
                 path: "/app/Store",
                 component: () =>
@@ -1354,11 +1760,31 @@ const baseRoutes = [
                         /* webpackChunkName: "StoreBannerEdit" */ "./views/app/pages/store/BannerForm.vue"
                         ),
                     props: true
+                    },
+
+                    // Invite Codes
+                    {
+                    name: "StoreInviteCodes",
+                    path: "InviteCodes",
+                    component: () =>
+                        import(
+                        /* webpackChunkName: "StoreInviteCodes" */ "./views/app/pages/store/InviteCodes.vue"
+                        )
+                    },
+
+                    // Pending Customers (admin approval)
+                    {
+                    name: "StorePendingCustomers",
+                    path: "PendingCustomers",
+                    component: () =>
+                        import(
+                        /* webpackChunkName: "StorePendingCustomers" */ "./views/app/pages/store/PendingCustomers.vue"
+                        )
                     }
                 ]
             },
 
-            // Knowledge Base (read-only for tenants — managed by super admin)
+            // Knowledge Base
             {
                 path: "/app/knowledge-base",
                 component: () =>
@@ -1381,6 +1807,56 @@ const baseRoutes = [
                         component: () =>
                             import(
                                 /* webpackChunkName: "KnowledgeBaseArticleView" */ "./views/app/pages/knowledge_base/KnowledgeBaseArticleView.vue"
+                            ),
+                        props: true
+                    },
+                    {
+                        name: "KnowledgeBaseGroups",
+                        path: "groups",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "KnowledgeBaseGroups" */ "./views/app/pages/knowledge_base/KnowledgeBaseGroups.vue"
+                            )
+                    },
+                    {
+                        name: "KnowledgeBaseGroupCreate",
+                        path: "groups/create",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "KnowledgeBaseGroupForm" */ "./views/app/pages/knowledge_base/KnowledgeBaseGroupForm.vue"
+                            )
+                    },
+                    {
+                        name: "KnowledgeBaseGroupEdit",
+                        path: "groups/:id",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "KnowledgeBaseGroupForm" */ "./views/app/pages/knowledge_base/KnowledgeBaseGroupForm.vue"
+                            ),
+                        props: true
+                    },
+                    {
+                        name: "KnowledgeBaseArticles",
+                        path: "articles",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "KnowledgeBaseArticles" */ "./views/app/pages/knowledge_base/KnowledgeBaseArticles.vue"
+                            )
+                    },
+                    {
+                        name: "KnowledgeBaseArticleCreate",
+                        path: "articles/create",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "KnowledgeBaseArticleForm" */ "./views/app/pages/knowledge_base/KnowledgeBaseArticleForm.vue"
+                            )
+                    },
+                    {
+                        name: "KnowledgeBaseArticleEdit",
+                        path: "articles/:id/edit",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "KnowledgeBaseArticleForm" */ "./views/app/pages/knowledge_base/KnowledgeBaseArticleForm.vue"
                             ),
                         props: true
                     }
@@ -1774,6 +2250,16 @@ const baseRoutes = [
                             )
                         },
 
+                         // update_settings
+                     {
+                        name: "update_settings",
+                        path: "update_settings",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "update_settings" */ "./views/app/pages/settings/update_settings"
+                            )
+                        },
+
                     // currencies
                     {
                         name: "currencies",
@@ -1834,6 +2320,16 @@ const baseRoutes = [
                             )
                     },
 
+                    // ZATCA E-Invoicing Phase 2 (Fatoora)
+                    {
+                        name: "zatca_settings",
+                        path: "zatca_settings",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "zatca_settings" */ "./views/app/pages/settings/zatca_settings"
+                            )
+                    },
+
                     // Login Device Management (Security Sessions)
                     {
                         name: "login_devices",
@@ -1852,8 +2348,47 @@ const baseRoutes = [
                             import(
                                 /* webpackChunkName: "custom_fields" */ "./views/app/pages/settings/custom_fields"
                             )
+                    },
+
+                    // Webhooks (outgoing + incoming logs)
+                    {
+                        path: "webhooks",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "webhooks" */ "./views/app/pages/settings/webhooks"
+                            ),
+                        redirect: "/app/settings/webhooks/list",
+                        children: [
+                            {
+                                name: "webhooks",
+                                path: "list",
+                                component: () =>
+                                    import(
+                                        /* webpackChunkName: "webhooks_list" */
+                                        "./views/app/pages/settings/webhooks/Webhooks"
+                                    )
+                            },
+                            {
+                                name: "webhook_delivery_logs",
+                                path: "delivery_logs",
+                                component: () =>
+                                    import(
+                                        /* webpackChunkName: "webhook_delivery_logs" */
+                                        "./views/app/pages/settings/webhooks/Delivery_Logs"
+                                    )
+                            },
+                            {
+                                name: "webhook_incoming_logs",
+                                path: "incoming_logs",
+                                component: () =>
+                                    import(
+                                        /* webpackChunkName: "webhook_incoming_logs" */
+                                        "./views/app/pages/settings/webhooks/Incoming_Logs"
+                                    )
+                            }
+                        ]
                     }
-                  
+
                 ]
             },
             // WooCommerce Settings (optional module)
@@ -1863,6 +2398,15 @@ const baseRoutes = [
                     /* webpackChunkName: "woocommerce" */ "./views/app/pages/settings/WooCommerceSettings.vue"
                 ),
                 name: "woocommerce_settings"
+            },
+
+            // Shopify Settings (optional module)
+            {
+                path: "/app/shopify",
+                component: () => import(
+                    /* webpackChunkName: "shopify" */ "./views/app/pages/settings/ShopifySettings.vue"
+                ),
+                name: "shopify_settings"
             },
 
             // Reports
@@ -1935,6 +2479,35 @@ const baseRoutes = [
                             import(
                                 /* webpackChunkName: "Dead_Stock_Report" */
                                 "./views/app/pages/reports/Dead_Stock_Report"
+                            )
+                    },
+
+                    {
+                        name: "expiry_report",
+                        path: "expiry_report",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "Expiry_Report" */
+                                "./views/app/pages/reports/Expiry_Report"
+                            )
+                    },
+
+                    {
+                        name: "batch_register_report",
+                        path: "batch_register_report",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "Batch_Register_Report" */
+                                "./views/app/pages/reports/Batch_Register_Report"
+                            )
+                    },
+                    {
+                        name: "batch_history_report",
+                        path: "batch_history_report/:id",
+                        component: () =>
+                            import(
+                                /* webpackChunkName: "Batch_History_Report" */
+                                "./views/app/pages/reports/Batch_History_Report"
                             )
                     },
 
@@ -2318,6 +2891,32 @@ const baseRoutes = [
                             )
                     },
 
+                    // Serial / IMEI reports
+                    {
+                        name: "serial_available_report",
+                        path: "serial_available_report",
+                        component: () =>
+                            import(/* webpackChunkName: "serial_available_report" */ "./views/app/pages/reports/Serial_Available_Report")
+                    },
+                    {
+                        name: "serial_sold_report",
+                        path: "serial_sold_report",
+                        component: () =>
+                            import(/* webpackChunkName: "serial_sold_report" */ "./views/app/pages/reports/Serial_Sold_Report")
+                    },
+                    {
+                        name: "serial_movement_report",
+                        path: "serial_movement_report",
+                        component: () =>
+                            import(/* webpackChunkName: "serial_movement_report" */ "./views/app/pages/reports/Serial_Movement_Report")
+                    },
+                    {
+                        name: "serial_inventory_report",
+                        path: "serial_inventory_report",
+                        component: () =>
+                            import(/* webpackChunkName: "serial_inventory_report" */ "./views/app/pages/reports/Serial_Inventory_Report")
+                    },
+
                     {
                         name: "users_report",
                         path: "users_report",
@@ -2494,7 +3093,8 @@ const baseRoutes = [
             import(/* webpackChunkName: "pos" */ "./views/app/pages/pos")
     },
 
-   
+
+
 
 
     {
@@ -2554,7 +3154,9 @@ export function setupRouterGuards(i18n) {
       try {
         const existingMessages = i18n.getLocaleMessage ? i18n.getLocaleMessage(savedLang) : null;
         if (!existingMessages || Object.keys(existingMessages || {}).length === 0) {
-          const response = await axios.get(`translations/${savedLang}`);
+          const response = await axios.get(`translations/${savedLang}`, {
+            meta: { skipErrorRedirect: true },
+          });
           if (i18n.setLocaleMessage) {
             i18n.setLocaleMessage(savedLang, response.data || {});
           }
@@ -2568,7 +3170,9 @@ export function setupRouterGuards(i18n) {
 
     // Sync Vue locale to Laravel session so Blade PDFs use same language (fire-and-forget)
     if (savedLang) {
-      axios.post('sync-locale', { locale: savedLang }).catch(() => {});
+      axios.post('sync-locale', { locale: savedLang }, {
+        meta: { skipErrorRedirect: true },
+      }).catch(() => {});
     }
 
     next();

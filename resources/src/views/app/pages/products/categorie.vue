@@ -28,7 +28,7 @@
 
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button class="btn-rounded" variant="btn btn-primary btn-icon m-1" @click="openCreate">
-            <i class="i-Add"></i> {{$t('Add')}}
+            <lucide-icon name="plus" /> {{$t('Add')}}
           </b-button>
         </div>
 
@@ -39,13 +39,20 @@
             <span v-else class="text-muted">—</span>
           </span>
 
+          <!-- Visible in online store -->
+          <span v-else-if="props.column.field === 'show_in_store'">
+            <b-badge :variant="props.row.show_in_store ? 'success' : 'secondary'">
+              {{ props.row.show_in_store ? $t('Yes') : $t('No') }}
+            </b-badge>
+          </span>
+
           <!-- Actions -->
           <span v-else-if="props.column.field === 'actions'">
             <a v-b-tooltip.hover :title="$t('Edit')" @click="openEdit(props.row)">
-              <i class="i-Edit text-25 text-success"></i>
+              <lucide-icon class="text-25 text-success" name="pencil" />
             </a>
             <a v-b-tooltip.hover :title="$t('Delete')" class="ml-2" @click="removeOne(props.row.id)">
-              <i class="i-Close-Window text-25 text-danger"></i>
+              <lucide-icon class="text-25 text-danger" name="x" />
             </a>
           </span>
 
@@ -95,17 +102,26 @@
               <b-form-group :label="$t('Icon')">
                 <div class="d-flex align-items-center">
                   <b-form-select v-model="category.icon" :options="iconOptions" class="mr-3" />
-                  <i v-if="category.icon" :class="category.icon" class="product-category-icon"></i>
+                  <i v-if="category.icon" :class="category.icon" style="font-size:22px;"></i>
                   <span v-else class="text-muted">No icon selected</span>
                 </div>
                 <small class="text-muted d-block mt-1">Pick an icon for this category</small>
               </b-form-group>
             </b-col>
 
+            <!-- Visible in online store -->
+            <b-col md="12">
+              <b-form-group>
+                <b-form-checkbox v-model="category.show_in_store" switch>
+                  {{ $t('Visible_in_online_store') }}
+                </b-form-checkbox>
+              </b-form-group>
+            </b-col>
+
             <!-- Submit -->
             <b-col md="12" class="mt-3">
               <b-button variant="primary" type="submit" :disabled="submitProcessing">
-                <i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}
+                <lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}
               </b-button>
               <div v-once class="typo__p" v-if="submitProcessing">
                 <div class="spinner sm spinner-primary mt-3"></div>
@@ -168,7 +184,7 @@ export default {
       categories: [],
       editmode: false,
 
-      category: { id: '', name: '', code: '', icon: '' },
+      category: { id: '', name: '', code: '', icon: '', show_in_store: true },
 
       // Bootstrap Icons options
       iconOptions: makeBiOptions(),
@@ -181,7 +197,8 @@ export default {
         { label: this.$t('Codecategorie'), field: 'code', tdClass: 'text-left', thClass: 'text-left' },
         { label: this.$t('Namecategorie'), field: 'name', tdClass: 'text-left', thClass: 'text-left' },
         { label: this.$t('Icon'), field: 'icon', sortable: false, tdClass: 'text-left', thClass: 'text-left' },
-        { label: this.$t('Action'), field: 'actions', sortable: false, tdClass: 'text-right', thClass: 'text-right' }
+        { label: this.$t('Visible_in_online_store'), field: 'show_in_store', sortable: false, tdClass: 'text-left', thClass: 'text-left' },
+        { label: this.$t('Action'), field: 'actions', sortable: false, tdClass: 'text-left', thClass: 'text-left' }
       ]
     }
   },
@@ -238,7 +255,8 @@ export default {
           id: data.id,
           name: data.name || '',
           code: data.code || '',
-          icon: data.icon || ''
+          icon: data.icon || '',
+          show_in_store: data.show_in_store === undefined ? true : !!data.show_in_store
         }
       } catch (e) {
         this.toast('danger', this.$t('InvalidData'), this.$t('Failed'))
@@ -277,14 +295,16 @@ export default {
           await axios.put(`${API}/${this.category.id}`, {
             name: this.category.name,
             code: this.category.code,
-            icon: this.category.icon || ''
+            icon: this.category.icon || '',
+            show_in_store: this.category.show_in_store ? 1 : 0
           })
           this.toast('success', this.$t('Successfully_Updated'), this.$t('Success'))
         } else {
           await axios.post(API, {
             name: this.category.name,
             code: this.category.code,
-            icon: this.category.icon || ''
+            icon: this.category.icon || '',
+            show_in_store: this.category.show_in_store ? 1 : 0
           })
           this.toast('success', this.$t('Successfully_Created'), this.$t('Success'))
         }
@@ -298,7 +318,7 @@ export default {
     },
 
     resetForm() {
-      this.category = { id: '', name: '', code: '', icon: '' }
+      this.category = { id: '', name: '', code: '', icon: '', show_in_store: true }
     },
 
     async removeOne(id) {

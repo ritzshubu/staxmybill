@@ -67,7 +67,7 @@
                             <div class="pi-amount-label">{{ __('super.subscriptions.plan') }}</div>
                             <div class="pi-amount-value">{{ $subscription->plan->name ?? '—' }}</div>
                             @if($subscription->amount)
-                                <div class="pi-amount-tax">{{ $subscription->currency ?? 'USD' }} ${{ number_format($subscription->amount, 2) }} / {{ $subscription->billing_cycle }}</div>
+                                <div class="pi-amount-tax">{{ $subscription->currency ?? $currencyCode }} {{ $currencySymbol }}{{ number_format($subscription->amount, 2) }} / {{ $subscription->billing_cycle }}</div>
                             @endif
                         </div>
                         <div class="text-end">

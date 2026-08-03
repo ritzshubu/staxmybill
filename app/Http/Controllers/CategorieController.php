@@ -73,12 +73,14 @@ class CategorieController extends BaseController
             'name' => 'required|string|max:190',
             'code' => 'required|string|max:190',
             'icon' => 'nullable|string|max:64',
+            'show_in_store' => 'nullable|boolean',
         ]);
 
         $category = Category::create([
             'code' => $validated['code'],
             'name' => $validated['name'],
             'icon' => $validated['icon'] ?? null,
+            'show_in_store' => $request->boolean('show_in_store', true),
         ]);
 
         return response()->json([
@@ -108,12 +110,14 @@ class CategorieController extends BaseController
             'name' => 'required|string|max:190',
             'code' => 'required|string|max:190',
             'icon' => 'nullable|string|max:64',
+            'show_in_store' => 'nullable|boolean',
         ]);
 
         Category::whereId($id)->update([
             'code' => $validated['code'],
             'name' => $validated['name'],
             'icon' => $validated['icon'] ?? null,
+            'show_in_store' => $request->boolean('show_in_store', true),
         ]);
 
         return response()->json(['success' => true]);

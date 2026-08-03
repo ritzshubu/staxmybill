@@ -21,6 +21,7 @@ use GuzzleHttp\Client as Client_guzzle;
 use GuzzleHttp\Client as Client_termi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Infobip\Api\SendSmsApi;
 use Infobip\Configuration;
@@ -44,7 +45,7 @@ class PaymentPurchasesController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $helpers = new helpers;
         $user = Auth::user();
         // New way: Check user's record_view field (user-level boolean)
@@ -505,83 +506,17 @@ class PaymentPurchasesController extends BaseController
         $message_text = str_replace('{payment_number}', $payment_number, $message_text);
         $message_text = str_replace('{total_amount}', $total_amount, $message_text);
 
-        // twilio
-        if ($default_sms_gateway->title == 'twilio') {
-            try {
-
-                $account_sid = env('TWILIO_SID');
-                $auth_token = env('TWILIO_TOKEN');
-                $twilio_number = env('TWILIO_FROM');
-
-                $client = new Client_Twilio($account_sid, $auth_token);
-                $client->messages->create($receiverNumber, [
-                    'from' => $twilio_number,
-                    'body' => $message_text]);
-
-            } catch (Exception $e) {
-                return response()->json(['message' => $e->getMessage()], 500);
-            }
+        if (! $default_sms_gateway) {
+            return response()->json(['status' => 'error', 'message' => 'SMS gateway is not configured'], 500);
         }
-        // termii
-        elseif ($default_sms_gateway->title == 'termii') {
 
-            $client = new Client_termi;
-            $url = 'https://api.ng.termii.com/api/sms/send';
+        // credentials are resolved from the tenant's own sms_settings table
+        try {
+            app(\App\Services\SmsOtpSender::class)->sendVia($default_sms_gateway->title, $receiverNumber, $message_text);
+        } catch (\Throwable $e) {
+            Log::error('SMS Error: '.$e->getMessage());
 
-            $payload = [
-                'to' => $receiverNumber,
-                'from' => env('TERMI_SENDER'),
-                'sms' => $message_text,
-                'type' => 'plain',
-                'channel' => 'generic',
-                'api_key' => env('TERMI_KEY'),
-            ];
-
-            try {
-                $response = $client->post($url, [
-                    'json' => $payload,
-                ]);
-
-                $result = json_decode($response->getBody(), true);
-
-                return response()->json($result);
-            } catch (\Exception $e) {
-                Log::error('Termii SMS Error: '.$e->getMessage());
-
-                return response()->json(['status' => 'error', 'message' => 'Failed to send SMS'], 500);
-            }
-
-        }
-        // ---- infobip
-        elseif ($default_sms_gateway->title == 'infobip') {
-
-            $BASE_URL = env('base_url');
-            $API_KEY = env('api_key');
-            $SENDER = env('sender_from');
-
-            $configuration = (new Configuration)
-                ->setHost($BASE_URL)
-                ->setApiKeyPrefix('Authorization', 'App')
-                ->setApiKey('Authorization', $API_KEY);
-
-            $client = new Client_guzzle;
-
-            $sendSmsApi = new SendSMSApi($client, $configuration);
-            $destination = (new SmsDestination)->setTo($receiverNumber);
-            $message = (new SmsTextualMessage)
-                ->setFrom($SENDER)
-                ->setText($message_text)
-                ->setDestinations([$destination]);
-
-            $request = (new SmsAdvancedTextualRequest)->setMessages([$message]);
-
-            try {
-                $smsResponse = $sendSmsApi->sendSmsMessage($request);
-                echo 'Response body: '.$smsResponse;
-            } catch (Throwable $apiException) {
-                echo 'HTTP Code: '.$apiException->getCode()."\n";
-            }
-
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
 
         return response()->json(['success' => true]);

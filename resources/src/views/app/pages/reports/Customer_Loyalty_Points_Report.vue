@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page loyalty-points-report p-2 p-md-4">
+  <div class="main-content p-2 p-md-4">
     <breadcumb :page="$t('Customer_Loyalty_Points_Report')" :folder="$t('Reports')" />
 
     <!-- Toolbar -->
@@ -17,7 +17,7 @@
           >
             <template v-slot:input="picker">
               <b-button variant="light" class="btn-pill date-btn" :class="{ 'w-100': isMobile }">
-                <i class="i-Calendar-4 mr-1"></i>
+                <lucide-icon class="mr-1" name="calendar-days" />
                 <span class="d-none d-sm-inline">{{ fmt(picker.startDate) }} — {{ fmt(picker.endDate) }}</span>
                 <span class="d-inline d-sm-none">{{ fmtShort(picker.startDate) }}–{{ fmtShort(picker.endDate) }}</span>
               </b-button>
@@ -38,7 +38,7 @@
 
         <div class="ml-auto mb-2 d-flex">
           <b-button variant="primary" class="btn-pill" @click="fetchReport">
-            <i class="i-Reload mr-1"></i> {{$t('Refresh')}}
+            <lucide-icon class="mr-1" name="refresh-cw" /> {{$t('Refresh')}}
           </b-button>
         </div>
       </div>
@@ -71,7 +71,7 @@
         >
           <div slot="table-actions" class="mt-2 mb-3">
             <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-              <i class="i-Printer"></i> {{ $t("print") }}
+              <lucide-icon name="printer" /> {{ $t("print") }}
             </b-button>
           </div>
           <template slot="table-actions-bottom">
@@ -173,11 +173,11 @@ export default {
       const rows = Array.isArray(this.rows) ? this.rows : [];
       
       // Build table header with all columns
-      let tableHTML = '<table class="report-html-export-table">';
+      let tableHTML = '<table style="width: 100%; border-collapse: collapse; font-size: 10px;">';
       tableHTML += '<thead><tr>';
       
       this.columns.forEach(col => {
-        tableHTML += `<th class="report-html-export-th">${col.label}</th>`;
+        tableHTML += `<th style="border: 1px solid #ddd; padding: 6px 8px; background-color: #f5f5f5; font-weight: bold; text-align: left;">${col.label}</th>`;
       });
       tableHTML += '</tr></thead><tbody>';
       
@@ -196,7 +196,7 @@ export default {
             cellValue = row[col.field] || '';
           }
           
-          tableHTML += `<td class="report-html-export-td">${cellValue}</td>`;
+          tableHTML += `<td style="border: 1px solid #ddd; padding: 6px 8px; text-align: left;">${cellValue}</td>`;
         });
         tableHTML += '</tr>';
       });
@@ -255,5 +255,18 @@ export default {
   destroyed(){ if (typeof window !== 'undefined') window.removeEventListener('resize', this.handleResize); }
 };
 </script>
+
+<style scoped>
+.date-btn{ min-width: 230px; }
+.quick-ranges{ display:flex; flex-wrap: wrap; gap: 6px; }
+.quick-ranges .btn{ min-width: 60px; }
+
+@media (max-width: 576px){
+  .date-btn{ width: 100%; min-width: 0; }
+  .quick-ranges{ width: 100%; }
+  .quick-ranges .btn{ flex: 1 1 calc(33.33% - 6px); min-width: 0; }
+  .d-flex.flex-wrap.align-items-end > .mr-3{ margin-right: 0 !important; }
+}
+</style>
 
 

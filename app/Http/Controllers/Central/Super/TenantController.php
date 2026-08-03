@@ -93,6 +93,7 @@ class TenantController extends Controller
                 },
             ],
             'admin_password' => ['required', 'string', 'min:8'],
+            'owner_phone'    => ['nullable', 'string', 'max:30', 'regex:/^[+0-9][0-9\s().-]{4,29}$/'],
             'plan_id'        => ['required', 'exists:plans,id'],
             'billing_cycle'  => ['required', 'in:monthly,yearly'],
             'locale'         => ['nullable', 'string', 'max:10'],
@@ -103,7 +104,7 @@ class TenantController extends Controller
         $requiresPayment = $plan && ! $plan->isFree() && ! $plan->hasTrial();
 
         if ($requiresPayment) {
-            $rules['gateway'] = ['required', 'string', 'in:stripe,paypal,paystack,flutterwave,offline'];
+            $rules['gateway'] = ['required', 'string', 'in:stripe,paypal,paystack,flutterwave,mollie,offline'];
             $rules['payment_proof'] = ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:2048'];
         }
 
@@ -121,6 +122,7 @@ class TenantController extends Controller
                 'admin_email'              => $validated['admin_email'],
                 'admin_password_hash'      => Hash::make($validated['admin_password']),
                 'admin_password_encrypted' => Crypt::encryptString($validated['admin_password']),
+                'owner_phone'              => $validated['owner_phone'] ?? null,
                 'status'                   => Tenant::STATUS_PENDING,
             ];
 
@@ -289,6 +291,7 @@ class TenantController extends Controller
         $validated = $request->validate([
             'status' => ['required', 'in:pending,provisioning,active,suspended,cancelled,failed,rejected'],
             'locale' => ['nullable', 'string', 'max:10'],
+            'owner_phone' => ['nullable', 'string', 'max:30', 'regex:/^[+0-9][0-9\s().-]{4,29}$/'],
         ]);
 
         $isProvisioned = in_array($tenant->status, [
@@ -312,6 +315,10 @@ class TenantController extends Controller
 
         if (array_key_exists('locale', $validated)) {
             $updateData['locale'] = $validated['locale'];
+        }
+
+        if (array_key_exists('owner_phone', $validated)) {
+            $updateData['owner_phone'] = $validated['owner_phone'];
         }
 
         $tenant->update($updateData);
@@ -919,14 +926,26 @@ class TenantController extends Controller
      */
     public function reprovision(Tenant $tenant): RedirectResponse
     {
-        if (! $tenant->hasDatabaseCredentials()) {
-            return back()->with('error', 'No database credentials configured for this tenant.');
+        // Use effective credentials so this works for BOTH admin-provided
+        // (shared-hosting) and auto-provisioned (VPS) tenants. hasDatabaseCredentials()
+        // is only true for the former, which would otherwise block re-provisioning
+        // a failed auto-provisioned tenant whose DB the job creates itself.
+        $creds = $tenant->getEffectiveDatabaseCredentials();
+        if (empty($creds['database'])) {
+            return back()->with('error', 'No database configured for this tenant.');
         }
 
         try {
-            $this->attemptDatabaseConnection($tenant->getDatabaseCredentials());
+            $this->attemptDatabaseConnection($creds);
         } catch (\Throwable $e) {
-            return back()->with('error', "Cannot connect to tenant database: {$e->getMessage()}");
+            // The database may not exist yet (e.g. provisioning failed before
+            // creation) — that's fine, the provisioning job creates it. Only
+            // surface an error if we cannot reach the database server at all.
+            try {
+                $this->attemptServerConnection($creds);
+            } catch (\Throwable $serverError) {
+                return back()->with('error', "Cannot connect to tenant database server: {$serverError->getMessage()}");
+            }
         }
 
         // Mark as provisioning now — the heavy work runs after the response is sent
@@ -945,11 +964,26 @@ class TenantController extends Controller
             try {
                 $job = new ProvisionTenantWorkspace($tenantId, true);
                 $job->handle();
+
+                // Mirror approve(): once the workspace is live, lift the
+                // subscription out of 'pending' so billing status reflects the
+                // active tenant. Without this a re-provisioned tenant whose
+                // first provision failed would keep showing "Pending" forever.
+                $tenant = Tenant::find($tenantId);
+                if ($tenant && $tenant->status === Tenant::STATUS_ACTIVE) {
+                    $subscription = TenantSubscription::where('tenant_id', $tenantId)->first();
+                    if ($subscription && $subscription->status === TenantSubscription::STATUS_PENDING) {
+                        $isTrial = $subscription->trial_ends_at !== null;
+                        $subscription->update([
+                            'status' => $isTrial ? TenantSubscription::STATUS_TRIAL : TenantSubscription::STATUS_ACTIVE,
+                        ]);
+                    }
+                }
             } catch (\Throwable $e) {
                 Log::error("Reprovision failed for tenant {$tenantId}: {$e->getMessage()}");
                 $tenant = Tenant::find($tenantId);
                 if ($tenant && $tenant->status !== Tenant::STATUS_ACTIVE) {
-                    $tenant->update(['status' => Tenant::STATUS_ACTIVE, 'provisioning_error' => $e->getMessage()]);
+                    $tenant->update(['status' => Tenant::STATUS_FAILED, 'provisioning_error' => $e->getMessage()]);
                 }
             }
         });
@@ -1027,6 +1061,23 @@ class TenantController extends Controller
             $destination = public_path('images/tenants/' . $tenant->id);
             if (File::isDirectory($source)) {
                 File::copyDirectory($source, $destination);
+
+                // Fall back to the shared /pwa_images icons when the template
+                // ships no PWA icons of its own, so the tenant folder always
+                // has a valid 192/512 pair.
+                if (! File::isDirectory($source . DIRECTORY_SEPARATOR . 'pwa')
+                    && File::isDirectory(public_path('pwa_images'))) {
+                    $destPwa = $destination . DIRECTORY_SEPARATOR . 'pwa';
+                    if (! File::isDirectory($destPwa)) {
+                        File::makeDirectory($destPwa, 0755, true);
+                    }
+                    foreach (['pwa-icon-192.png', 'pwa-icon-512.png'] as $icon) {
+                        $iconSrc = public_path('pwa_images') . DIRECTORY_SEPARATOR . $icon;
+                        if (is_file($iconSrc)) {
+                            @copy($iconSrc, $destPwa . DIRECTORY_SEPARATOR . $icon);
+                        }
+                    }
+                }
             }
 
             return back()->with('success', 'Database re-seeded and default images restored successfully.');

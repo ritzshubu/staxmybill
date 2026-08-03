@@ -16,14 +16,20 @@ class EnsureActiveSubscription
             return $next($request);
         }
 
-        $subscription = TenantSubscription::where('tenant_id', $tenant->id)
+        // A tenant can legitimately have more than one row with status
+        // active/trial (e.g. a stale row whose ends_at has passed but the
+        // expiry cron hasn't flipped it to "expired" yet, plus a freshly
+        // renewed/activated row). Grant access if ANY of them is genuinely
+        // active rather than gambling on an arbitrary first() row.
+        $hasActive = TenantSubscription::where('tenant_id', $tenant->id)
             ->whereIn('status', [
                 TenantSubscription::STATUS_ACTIVE,
                 TenantSubscription::STATUS_TRIAL,
             ])
-            ->first();
+            ->get()
+            ->contains(fn (TenantSubscription $subscription) => $subscription->isActive());
 
-        if (! $subscription || ! $subscription->isActive()) {
+        if (! $hasActive) {
             if ($request->expectsJson()) {
                 return response()->json([
                     'status'  => 'subscription_required',

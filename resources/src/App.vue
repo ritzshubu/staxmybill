@@ -2,18 +2,12 @@
   <div>
     <!-- Initial app loader: shown immediately after refresh until core data is ready -->
     <div v-if="!Loading" class="initial-loader-overlay">
-      <div class="global-sync-card">
-        <div class="global-sync-spinner"></div>
-        <h3 class="global-sync-title">
-          {{ $t ? ($t('pos.Loading_Application') || 'Loading application') : 'Loading application' }}
-        </h3>
-        <p class="global-sync-subtitle">
-          {{ $t ? ($t('pos.Loading_Application_help') || 'Please wait while the POS interface is being prepared.') : 'Please wait while the POS interface is being prepared.' }}
-        </p>
+      <div class="initial-loader-dots">
+        <span></span><span></span><span></span>
       </div>
     </div>
 
-    <router-view></router-view>
+    <router-view v-if="Loading" class="app-fade-in"></router-view>
 
     <!-- Global offline sync fullscreen loader -->
     <div v-if="globalSyncActive" class="global-sync-overlay">
@@ -28,7 +22,7 @@
       </div>
     </div>
 
-    <customizer v-if="show_language && !isPosPage"></customizer>
+    <customizer v-if="show_language && !isPosPage && getCustomizeButtonVisible"></customizer>
 
     <!-- Global limit-reached modal -->
     <div v-if="limitReachedVisible" class="limit-reached-overlay" @click.self="limitReachedVisible = false">
@@ -65,7 +59,7 @@ export default {
   },
   computed: {
     
-    ...mapGetters("config", ["getThemeMode"]),
+    ...mapGetters("config", ["getThemeMode", "getCustomizeButtonVisible"]),
     ...mapGetters(["isAuthenticated","show_language","currentUser"]),
     themeName() {
       return this.getThemeMode.dark ? "dark-theme" : " ";
@@ -75,17 +69,18 @@ export default {
     },
 
     isPosPage() {
-      return this.$route.path === '/app/pos';
+      const p = String(this.$route.path || '');
+      return p === '/app/pos' || p.startsWith('/app/pos_') || p.startsWith('/app/pos/');
     },
     titleTemplate() {
-      return `%s | ${this.currentUser?.page_title_suffix || "Ultimate Inventory With POS"}`;
+      return `%s | ${this.currentUser?.page_title_suffix || window.__pageTitleSuffix || "Ultimate Inventory With POS"}`;
     }
   },
 
   metaInfo() {
     return {
       // if no subcomponents specify a metaInfo.title, this title will be used
-      title: "Stocky",
+      title: window.__appName || "Stocky",
       titleTemplate: this.titleTemplate,
 
       bodyAttrs: {
@@ -113,8 +108,10 @@ export default {
     ...mapActions([
       "refreshUserPermissions",
     ]),
+    ...mapActions("config", ["initPrimaryColor"]),
     async initializeApp() {
       try {
+        this.initPrimaryColor();
         // Ensure initial permissions and user info are fetched
         await this.refreshUserPermissions(this.$i18n);
       } catch (e) {
@@ -186,7 +183,16 @@ export default {
 };
 </script>
 <style scoped>
-.initial-loader-overlay,
+.initial-loader-overlay {
+  position: fixed;
+  inset: 0;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
+
 .global-sync-overlay {
   position: fixed;
   inset: 0;
@@ -196,6 +202,39 @@ export default {
   justify-content: center;
   z-index: 9999;
   backdrop-filter: blur(4px);
+}
+
+.initial-loader-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.initial-loader-dots span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #8b5cf6;
+  display: inline-block;
+  animation: initial-loader-dots 1.2s ease-in-out infinite;
+}
+
+.initial-loader-dots span:nth-child(1) { animation-delay: 0s; }
+.initial-loader-dots span:nth-child(2) { animation-delay: 0.15s; }
+.initial-loader-dots span:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes initial-loader-dots {
+  0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+  40%           { transform: scale(1);   opacity: 1;   }
+}
+
+.app-fade-in {
+  animation: app-fade-in 0.5s ease-out both;
+}
+
+@keyframes app-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 
 .global-sync-card {

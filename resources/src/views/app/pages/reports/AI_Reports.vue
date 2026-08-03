@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page ai-reports p-2 p-md-4">
+  <div class="main-content p-2 p-md-4 ai-reports-page">
     <breadcumb page="AI Reports" :folder="$t('Reports')" />
 
     <!-- Header Section -->
@@ -7,11 +7,11 @@
       <b-card class="header-card shadow-soft border-0">
         <div class="d-flex align-items-center">
           <div class="header-icon-wrapper mr-3">
-            <i class="i-Light-Bulb header-icon"></i>
+            <lucide-icon class="header-icon" name="lightbulb" />
           </div>
           <div class="flex-grow-1">
             <h4 class="mb-1 font-weight-bold text-white">AI Reports</h4>
-            <p class="mb-0 text-white header-subtitle">Get instant insights with AI-powered report questions</p>
+            <p class="mb-0 text-white" style="opacity: 0.9;">Get instant insights with AI-powered report questions</p>
           </div>
         </div>
       </b-card>
@@ -21,7 +21,7 @@
     <b-card class="mb-4 shadow-soft border-0 question-card">
       <div class="card-header-custom mb-4">
         <h5 class="mb-0">
-          <i class="i-Question-Circle mr-2 text-primary"></i>
+          <lucide-icon class="mr-2 text-primary" name="help-circle" />
           Quick Report Questions
         </h5>
       </div>
@@ -59,7 +59,7 @@
 
         <!-- Run Button -->
         <b-col lg="4" md="12" sm="12" class="mb-3">
-          <label class="d-block font-weight-semibold mb-2">&nbsp;</label>
+          <label class="d-block font-weight-semibold" style="margin-bottom: 0.5rem;">&nbsp;</label>
           <b-button
             variant="primary"
             @click="runReport"
@@ -67,7 +67,7 @@
             block
             class="btn-run"
           >
-            <i class="i-Play mr-1" v-if="!isLoading"></i>
+            <lucide-icon class="mr-1" name="play" v-if="!isLoading" />
             <span v-if="isLoading" class="spinner-border spinner-border-sm mr-1"></span>
             <span v-if="!isLoading">Run</span>
             <span v-else>Running...</span>
@@ -88,15 +88,15 @@
           <p class="loading-subtitle mb-4">Analyzing data and preparing insights...</p>
           <div class="loading-steps">
             <div class="step-item" :class="{ active: loadingStep >= 1 }">
-              <i class="i-Data-Collection"></i>
+              <lucide-icon name="database" />
               <span>Collecting Data</span>
             </div>
             <div class="step-item" :class="{ active: loadingStep >= 2 }">
-              <i class="i-Analytics"></i>
+              <lucide-icon name="activity" />
               <span>Analyzing</span>
             </div>
             <div class="step-item" :class="{ active: loadingStep >= 3 }">
-              <i class="i-Light-Bulb"></i>
+              <lucide-icon name="lightbulb" />
               <span>Generating Insights</span>
             </div>
           </div>
@@ -111,7 +111,7 @@
           <b-card class="shadow-soft border-0 success-card">
             <div class="d-flex align-items-center">
               <div class="success-icon-wrapper mr-3">
-                <i class="i-Check"></i>
+                <lucide-icon name="check" />
               </div>
               <div class="flex-grow-1">
                 <h5 class="mb-1 font-weight-bold">Report Generated Successfully</h5>
@@ -128,13 +128,13 @@
         <b-card class="mb-4 shadow-soft border-0 filters-summary-card animated-card">
           <div class="filters-header mb-3">
             <h6 class="mb-0 font-weight-bold">
-              <i class="i-Filter-2 text-primary mr-2"></i>
+              <lucide-icon class="text-primary mr-2" name="filter" />
               Report Filters
             </h6>
           </div>
           <div class="filters-content">
             <div class="filter-badge mb-2 mr-2" v-for="(filter, index) in activeFilters" :key="index">
-              <i :class="filter.icon" class="mr-2"></i>
+              <lucide-icon class="mr-2" :name="filter.icon" />
               <strong>{{ filter.label }}:</strong>
               <span class="ml-1">{{ filter.value }}</span>
             </div>
@@ -149,14 +149,14 @@
             <div class="insights-header">
               <div class="d-flex align-items-center mb-3">
                 <div class="insights-icon-wrapper mr-3">
-                  <i class="i-Light-Bulb insights-icon"></i>
+                  <lucide-icon class="insights-icon" name="lightbulb" />
                 </div>
                 <div class="flex-grow-1">
                   <h5 class="mb-0 font-weight-bold">AI Insights</h5>
                   <small class="text-white-50">Automated analysis of your data</small>
                 </div>
                 <div class="insights-badge">
-                  <i class="i-Sparkles"></i>
+                  <lucide-icon name="sparkles" />
                 </div>
               </div>
             </div>
@@ -174,20 +174,20 @@
             <div class="d-flex align-items-center justify-content-between flex-wrap">
               <div class="report-title-section">
                 <h4 class="mb-1 font-weight-bold">
-                  <i class="i-Bar-Chart-2 text-primary mr-2"></i>
+                  <lucide-icon class="text-primary mr-2" name="bar-chart-2" />
                   {{ reportResult.question.title }}
                 </h4>
                 <p class="text-muted mb-0 small">{{ questionUi.subtitle }}</p>
               </div>
               <div class="report-actions">
                 <b-button variant="outline-primary" size="sm" class="mr-2" @click="exportToPDF('daily_sales')">
-                  <i class="i-File-PDF mr-1"></i> PDF
+                  <lucide-icon class="mr-1" name="file-text" /> PDF
                 </b-button>
                 <b-button variant="outline-success" size="sm" class="mr-2" @click="exportToExcel('daily_sales')">
-                  <i class="i-File-Excel mr-1"></i> Excel
+                  <lucide-icon class="mr-1" name="file-spreadsheet" /> Excel
                 </b-button>
                 <b-button variant="outline-secondary" size="sm" @click="printReport('daily_sales')">
-                  <i class="i-Printer mr-1"></i> Print
+                  <lucide-icon class="mr-1" name="printer" /> Print
                 </b-button>
               </div>
             </div>
@@ -197,7 +197,7 @@
           <b-card v-if="reportResult.insights" class="mb-4 shadow-soft border-0 ai-explanation-card">
             <div class="d-flex align-items-start">
               <div class="ai-icon-wrapper mr-3">
-                <i class="i-Brain"></i>
+                <lucide-icon name="brain" />
               </div>
               <div class="flex-grow-1">
                 <h6 class="mb-2 font-weight-bold">AI Analysis & Insights</h6>
@@ -218,7 +218,7 @@
           <b-card class="mb-4 shadow-soft border-0">
             <div class="card-header-custom mb-3">
               <h6 class="mb-0 font-weight-bold">
-                <i class="i-Dashboard mr-2 text-primary"></i>
+                <lucide-icon class="mr-2 text-primary" name="layout-dashboard" />
                 Key Performance Indicators
               </h6>
             </div>
@@ -240,7 +240,7 @@
           <b-card class="mb-4 shadow-soft border-0">
             <div class="card-header-custom mb-3">
               <h6 class="mb-0 font-weight-bold">
-                <i class="i-Line-Chart mr-2 text-primary"></i>
+                <lucide-icon class="mr-2 text-primary" name="trending-up" />
                 {{ questionUi.chartTitle }}
               </h6>
             </div>
@@ -262,20 +262,20 @@
             <div class="d-flex align-items-center justify-content-between flex-wrap">
               <div class="report-title-section">
                 <h4 class="mb-1 font-weight-bold">
-                  <i class="i-Bar-Chart-2 text-primary mr-2"></i>
+                  <lucide-icon class="text-primary mr-2" name="bar-chart-2" />
                   {{ reportResult.question.title }}
                 </h4>
                 <p class="text-muted mb-0 small">{{ questionUi.subtitle }}</p>
               </div>
               <div class="report-actions">
                 <b-button variant="outline-primary" size="sm" class="mr-2" @click="exportToPDF('products')">
-                  <i class="i-File-PDF mr-1"></i> PDF
+                  <lucide-icon class="mr-1" name="file-text" /> PDF
                 </b-button>
                 <b-button variant="outline-success" size="sm" class="mr-2" @click="exportToExcel('products')">
-                  <i class="i-File-Excel mr-1"></i> Excel
+                  <lucide-icon class="mr-1" name="file-spreadsheet" /> Excel
                 </b-button>
                 <b-button variant="outline-secondary" size="sm" @click="printReport('products')">
-                  <i class="i-Printer mr-1"></i> Print
+                  <lucide-icon class="mr-1" name="printer" /> Print
                 </b-button>
               </div>
             </div>
@@ -285,7 +285,7 @@
           <b-card v-if="reportResult.insights" class="mb-4 shadow-soft border-0 ai-explanation-card">
             <div class="d-flex align-items-start">
               <div class="ai-icon-wrapper mr-3">
-                <i class="i-Brain"></i>
+                <lucide-icon name="brain" />
               </div>
               <div class="flex-grow-1">
                 <h6 class="mb-2 font-weight-bold">AI Analysis & Insights</h6>
@@ -306,7 +306,7 @@
           <b-card class="mb-4 shadow-soft border-0 animated-card">
             <div class="card-header-custom mb-3">
               <h6 class="mb-0 font-weight-bold">
-                <i class="i-Bar-Chart mr-2 text-primary"></i>
+                <lucide-icon class="mr-2 text-primary" name="bar-chart" />
                 {{ questionUi.chartTitle }}
               </h6>
             </div>
@@ -327,13 +327,13 @@
               <div class="d-flex align-items-center justify-content-between">
                 <div>
                   <h6 class="mb-0 font-weight-bold">
-                    <i class="i-Data-Table mr-2 text-primary"></i>
+                    <lucide-icon class="mr-2 text-primary" name="table" />
                     {{ questionUi.tableTitle }}
                   </h6>
                   <p class="text-muted mb-0 mt-1 small">{{ questionUi.tableSubtitle }}</p>
                 </div>
                 <div class="table-badge">
-                  <i class="i-Data"></i>
+                  <lucide-icon name="database" />
                   <span>{{ reportResult.data ? reportResult.data.length : 0 }} Products</span>
                 </div>
               </div>
@@ -387,20 +387,20 @@
             <div class="d-flex align-items-center justify-content-between flex-wrap">
               <div class="report-title-section">
                 <h4 class="mb-1 font-weight-bold">
-                  <i class="i-Warning-3 text-warning mr-2"></i>
+                  <lucide-icon class="text-warning mr-2" name="alert-triangle" />
                   {{ reportResult.question.title }}
                 </h4>
                 <p class="text-muted mb-0 small">{{ questionUi.subtitle }}</p>
               </div>
               <div class="report-actions">
                 <b-button variant="outline-primary" size="sm" class="mr-2" @click="exportToPDF('late_payments')">
-                  <i class="i-File-PDF mr-1"></i> PDF
+                  <lucide-icon class="mr-1" name="file-text" /> PDF
                 </b-button>
                 <b-button variant="outline-success" size="sm" class="mr-2" @click="exportToExcel('late_payments')">
-                  <i class="i-File-Excel mr-1"></i> Excel
+                  <lucide-icon class="mr-1" name="file-spreadsheet" /> Excel
                 </b-button>
                 <b-button variant="outline-secondary" size="sm" @click="printReport('late_payments')">
-                  <i class="i-Printer mr-1"></i> Print
+                  <lucide-icon class="mr-1" name="printer" /> Print
                 </b-button>
               </div>
             </div>
@@ -410,7 +410,7 @@
           <b-card v-if="reportResult.insights" class="mb-4 shadow-soft border-0 ai-explanation-card">
             <div class="d-flex align-items-start">
               <div class="ai-icon-wrapper mr-3">
-                <i class="i-Brain"></i>
+                <lucide-icon name="brain" />
               </div>
               <div class="flex-grow-1">
                 <h6 class="mb-2 font-weight-bold">AI Analysis & Insights</h6>
@@ -433,7 +433,7 @@
               <b-card class="shadow-soft border-0 summary-card">
                 <div class="summary-content">
                   <div class="summary-icon text-danger">
-                    <i class="i-Money-Bag"></i>
+                    <lucide-icon name="wallet" />
                   </div>
                   <div class="summary-details">
                     <div class="summary-label">Total Outstanding</div>
@@ -446,7 +446,7 @@
               <b-card class="shadow-soft border-0 summary-card">
                 <div class="summary-content">
                   <div class="summary-icon text-warning">
-                    <i class="i-Users"></i>
+                    <lucide-icon name="users" />
                   </div>
                   <div class="summary-details">
                     <div class="summary-label">Affected Customers</div>
@@ -459,7 +459,7 @@
               <b-card class="shadow-soft border-0 summary-card">
                 <div class="summary-content">
                   <div class="summary-icon text-info">
-                    <i class="i-Calendar"></i>
+                    <lucide-icon name="calendar" />
                   </div>
                   <div class="summary-details">
                     <div class="summary-label">Avg. Days Overdue</div>
@@ -474,7 +474,7 @@
           <b-card class="mb-4 shadow-soft border-0 animated-card">
             <div class="card-header-custom mb-3">
               <h6 class="mb-0 font-weight-bold">
-                <i class="i-Pie-Chart mr-2 text-primary"></i>
+                <lucide-icon class="mr-2 text-primary" name="pie-chart" />
                 {{ questionUi.chartTitle }}
               </h6>
             </div>
@@ -494,13 +494,13 @@
               <div class="d-flex align-items-center justify-content-between">
                 <div>
                   <h6 class="mb-0 font-weight-bold">
-                    <i class="i-Data-Table mr-2 text-primary"></i>
+                    <lucide-icon class="mr-2 text-primary" name="table" />
                     Customer Payment Details
                   </h6>
                   <p class="text-muted mb-0 mt-1 small">Complete list of customers with overdue payments</p>
                 </div>
                 <div class="table-badge warning">
-                  <i class="i-Alert"></i>
+                  <lucide-icon name="alert-circle" />
                   <span>{{ reportResult.data ? reportResult.data.length : 0 }} Customers</span>
                 </div>
               </div>
@@ -542,7 +542,7 @@
     <!-- Empty State -->
     <b-card v-else class="empty-state-card shadow-soft border-0 text-center py-5">
       <div class="empty-state-icon mb-4">
-        <i class="i-Question-Circle"></i>
+        <lucide-icon name="help-circle" />
       </div>
       <h4 class="mb-3">No Report Selected</h4>
       <p class="text-muted mb-4">Select a question from above and click Run to generate your report</p>
@@ -550,21 +550,21 @@
         <b-row class="justify-content-center">
           <b-col md="4" sm="6" class="mb-3">
             <div class="feature-item">
-              <i class="i-Lightning-Bolt text-primary mb-2"></i>
+              <lucide-icon class="text-primary mb-2" name="zap" />
               <h6>Quick Answers</h6>
               <p class="text-muted small">Get instant insights from your data</p>
             </div>
           </b-col>
           <b-col md="4" sm="6" class="mb-3">
             <div class="feature-item">
-              <i class="i-Bar-Chart text-success mb-2"></i>
+              <lucide-icon class="text-success mb-2" name="bar-chart" />
               <h6>Visual Reports</h6>
               <p class="text-muted small">Beautiful charts and tables</p>
             </div>
           </b-col>
           <b-col md="4" sm="6" class="mb-3">
             <div class="feature-item">
-              <i class="i-Brain text-info mb-2"></i>
+              <lucide-icon class="text-info mb-2" name="brain" />
               <h6>AI Powered</h6>
               <p class="text-muted small">Smart analysis and insights</p>
             </div>
@@ -600,7 +600,7 @@ const StatTile = {
       class: ['stat-card', `theme-${props.theme}`, 'shadow-soft', 'rounded-xl', 'mb-2', 'h-100'] 
     }, [
       h('div', { class: 'stat-inner' }, [
-        h('div', { class: 'stat-icon' }, [h('i', { class: [props.icon] })]),
+        h('div', { class: 'stat-icon' }, [h('lucide-icon', { props: { name: props.icon } })]),
         h('div', { class: 'stat-content' }, [
           h('div', { class: 'stat-label' }, props.label),
           h('div', { class: 'stat-value' }, props.value)
@@ -656,7 +656,7 @@ export default {
       
       if (this.reportResult.question && this.reportResult.question.title) {
         filters.push({
-          icon: 'i-Question-Circle',
+          icon: 'help-circle',
           label: 'Question',
           value: this.reportResult.question.title
         });
@@ -664,7 +664,7 @@ export default {
       
       if (this.reportResult.filters.warehouse_id) {
         filters.push({
-          icon: 'i-Home',
+          icon: 'home',
           label: 'Warehouse',
           value: this.getWarehouseName(this.reportResult.filters.warehouse_id)
         });
@@ -677,31 +677,31 @@ export default {
       const data = this.reportResult.data;
       return [
         {
-          icon: 'i-Receipt-4',
+          icon: 'receipt-text',
           label: 'Transactions',
           value: this.num(data.transactions),
           theme: 'blue'
         },
         {
-          icon: 'i-Money-2',
+          icon: 'banknote',
           label: 'Revenue',
           value: this.money(data.revenue),
           theme: 'green'
         },
         {
-          icon: 'i-Tag',
+          icon: 'tag',
           label: 'Tax',
           value: this.money(data.tax),
           theme: 'orange'
         },
         {
-          icon: 'i-Tag-2',
+          icon: 'tag',
           label: 'Discount',
           value: this.money(data.discount),
           theme: 'purple'
         },
         {
-          icon: 'i-Bar-Chart',
+          icon: 'bar-chart',
           label: 'Profit',
           value: this.money(data.profit),
           theme: 'cyan'
@@ -1744,3 +1744,793 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+/* Header Section */
+.ai-reports-header {
+  margin-bottom: 2rem;
+}
+
+.header-card {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white !important;
+  border-radius: 1rem;
+  padding: 1.5rem;
+}
+
+.header-card h4,
+.header-card p,
+.header-card * {
+  color: white !important;
+}
+
+.header-icon-wrapper {
+  width: 60px;
+  height: 60px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.header-icon {
+  font-size: 2rem;
+  color: white;
+}
+
+/* Question Card */
+.question-card {
+  border-radius: 1rem;
+  padding: 1.5rem;
+}
+
+.card-header-custom {
+  border-bottom: 2px solid #f0f0f0;
+  padding-bottom: 1rem;
+}
+
+.card-header-custom h5 {
+  color: #2c3e50;
+  font-weight: 600;
+}
+
+.custom-select {
+  border-radius: 0.5rem;
+}
+
+.custom-input {
+  border-radius: 0.5rem;
+}
+
+.font-weight-semibold {
+  margin-bottom: 0.2rem !important;
+}
+
+.btn-run {
+  border-radius: 0.5rem;
+  font-weight: 600;
+  padding: 0.5rem 0.75rem;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s;
+  white-space: nowrap;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-run:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+}
+
+.btn-run:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 991px) {
+  .btn-run {
+    padding: 0.75rem 1.5rem;
+    font-size: 1rem;
+  }
+}
+
+.question-option {
+  display: flex;
+  align-items: center;
+  padding: 0.5rem 0;
+}
+
+/* Loading State */
+.loading-container {
+  min-height: 400px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 0;
+}
+
+.loading-container.fade {
+  animation: fadeIn 0.3s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.loading-card {
+  border-radius: 1rem;
+  max-width: 600px;
+  width: 100%;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+}
+
+.loading-content {
+  padding: 2rem;
+}
+
+.spinner-wrapper {
+  position: relative;
+  display: inline-block;
+  width: 80px;
+  height: 80px;
+  margin: 0 auto;
+}
+
+.pulse-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border: 3px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  animation: pulse-ring 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.8);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+.spinner-wrapper .spinner {
+  position: relative;
+  z-index: 1;
+}
+
+.loading-title {
+  color: white;
+  font-weight: 700;
+  font-size: 1.5rem;
+}
+
+.loading-subtitle {
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 1rem;
+}
+
+.loading-steps {
+  display: flex;
+  justify-content: space-around;
+  margin-top: 2rem;
+  padding-top: 2rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.step-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  opacity: 0.4;
+  transition: all 0.3s ease;
+  flex: 1;
+}
+
+.step-item.active {
+  opacity: 1;
+  transform: scale(1.1);
+}
+
+.step-item i {
+  font-size: 1.5rem;
+  margin-bottom: 0.5rem;
+  color: white;
+}
+
+.step-item span {
+  font-size: 0.875rem;
+  color: rgba(255, 255, 255, 0.9);
+  text-align: center;
+}
+
+/* Results Container */
+.results-container {
+  animation: fadeInUp 0.5s ease-out;
+}
+
+.results-container.slide-fade {
+  animation: slideFadeIn 0.5s ease-out;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Success Banner */
+.success-banner {
+  animation: slideDown 0.4s ease-out;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.success-card {
+  background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+  color: white;
+  border-radius: 1rem;
+  border: none;
+}
+
+.success-icon-wrapper {
+  width: 50px;
+  height: 50px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.success-icon-wrapper i {
+  font-size: 1.5rem;
+  color: white;
+}
+
+.report-timestamp {
+  text-align: right;
+}
+
+.report-timestamp small {
+  color: rgba(255, 255, 255, 0.9) !important;
+}
+
+/* Filters Summary */
+.filters-summary-card {
+  background: linear-gradient(to right, #f8f9fa, #ffffff);
+  border-left: 4px solid #667eea;
+  border-radius: 0.75rem;
+  transition: all 0.3s ease;
+}
+
+.filters-summary-card:hover {
+  box-shadow: 0 8px 20px rgba(102, 126, 234, 0.15) !important;
+}
+
+.filters-header {
+  border-bottom: 1px solid #e9ecef;
+  padding-bottom: 0.75rem;
+}
+
+.filters-content {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+}
+
+.filter-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.5rem 1rem;
+  background: #f8f9fa;
+  border: 1px solid #e9ecef;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  transition: all 0.2s ease;
+}
+
+.filter-badge:hover {
+  background: #e9ecef;
+  transform: translateY(-2px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.filter-badge i {
+  color: #667eea;
+}
+
+.filter-badge strong {
+  color: #495057;
+  margin-right: 0.25rem;
+}
+
+.filter-badge span {
+  color: #6c757d;
+}
+
+/* Insights Card */
+.insights-card {
+  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+  color: white;
+  border-radius: 1rem;
+  border: none;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.insights-card::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  right: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
+  animation: shimmer 3s infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.insights-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 15px 35px rgba(240, 147, 251, 0.3) !important;
+}
+
+.insights-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+  padding-bottom: 1rem;
+  position: relative;
+  z-index: 1;
+}
+
+.insights-icon-wrapper {
+  width: 50px;
+  height: 50px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+}
+
+.insights-card:hover .insights-icon-wrapper {
+  background: rgba(255, 255, 255, 0.3);
+  transform: scale(1.1);
+}
+
+.insights-icon {
+  font-size: 1.5rem;
+  color: white;
+}
+
+.insights-badge {
+  width: 40px;
+  height: 40px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.insights-badge i {
+  font-size: 1.25rem;
+  color: white;
+  animation: sparkle 2s infinite;
+}
+
+@keyframes sparkle {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.1);
+  }
+}
+
+.insights-content {
+  padding-top: 1rem;
+  position: relative;
+  z-index: 1;
+}
+
+.insights-text-wrapper {
+  background: rgba(255, 255, 255, 0.1);
+  padding: 1.25rem;
+  border-radius: 0.5rem;
+  backdrop-filter: blur(10px);
+}
+
+.insights-text {
+  font-size: 1.1rem;
+  line-height: 1.8;
+  color: white;
+  margin: 0;
+}
+
+/* Stat Cards */
+.stat-card {
+  padding: 1.5rem;
+  background: white;
+  border-radius: 0.75rem;
+  transition: all 0.3s ease;
+  height: 100%;
+  border: 1px solid #e9ecef;
+}
+
+.stat-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1) !important;
+}
+
+.stat-inner {
+  display: flex;
+  align-items: center;
+}
+
+.stat-icon {
+  font-size: 2.5rem;
+  margin-right: 1rem;
+  opacity: 0.9;
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.stat-content {
+  flex: 1;
+}
+
+.stat-label {
+  font-size: 0.875rem;
+  color: #6c757d;
+  margin-bottom: 0.5rem;
+  font-weight: 500;
+}
+
+.stat-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #2c3e50;
+  line-height: 1.2;
+}
+
+.theme-blue .stat-icon { 
+  color: #007bff; 
+  background: rgba(0, 123, 255, 0.1);
+}
+
+.theme-green .stat-icon { 
+  color: #28a745; 
+  background: rgba(40, 167, 69, 0.1);
+}
+
+.theme-orange .stat-icon { 
+  color: #ffc107; 
+  background: rgba(255, 193, 7, 0.1);
+}
+
+.theme-purple .stat-icon { 
+  color: #6f42c1; 
+  background: rgba(111, 66, 193, 0.1);
+}
+
+.theme-cyan .stat-icon { 
+  color: #17a2b8; 
+  background: rgba(23, 162, 184, 0.1);
+}
+
+/* Empty State */
+.empty-state-card {
+  border-radius: 1rem;
+  min-height: 400px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.empty-state-icon {
+  font-size: 5rem;
+  color: #dee2e6;
+  margin-bottom: 1rem;
+}
+
+.empty-state-features {
+  margin-top: 2rem;
+}
+
+.feature-item {
+  padding: 1.5rem;
+  text-align: center;
+}
+
+.feature-item i {
+  font-size: 2.5rem;
+  display: block;
+}
+
+.feature-item h6 {
+  margin-top: 1rem;
+  margin-bottom: 0.5rem;
+  color: #2c3e50;
+}
+
+/* Report Content */
+.report-content {
+  animation: fadeInUp 0.6s ease-out;
+}
+
+.report-content.fade-up {
+  animation: fadeInUp 0.6s ease-out;
+}
+
+.report-header {
+  padding: 1rem 0;
+}
+
+.report-header h5 {
+  color: #2c3e50;
+}
+
+.table-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: #f8f9fa;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #495057;
+}
+
+.table-badge.warning {
+  background: #fff3cd;
+  color: #856404;
+}
+
+.table-badge i {
+  font-size: 1rem;
+}
+
+/* Animated Cards */
+.animated-card {
+  animation: fadeInUp 0.5s ease-out;
+  transition: all 0.3s ease;
+}
+
+.animated-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1) !important;
+}
+
+/* Table Enhancements */
+.vgt-table {
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .header-card {
+    padding: 1rem;
+  }
+  
+  .header-icon-wrapper {
+    width: 50px;
+    height: 50px;
+  }
+  
+  .header-icon {
+    font-size: 1.5rem;
+  }
+  
+  .stat-card {
+    padding: 1rem;
+  }
+  
+  .stat-icon {
+    font-size: 2rem;
+    width: 50px;
+    height: 50px;
+  }
+  
+  .stat-value {
+    font-size: 1.5rem;
+  }
+}
+
+/* Gutter spacing */
+.gutter-sm > * {
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+
+
+/* Transitions */
+.fade-enter-active, .fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.fade-enter, .fade-leave-to {
+  opacity: 0;
+}
+
+.slide-fade-enter-active {
+  transition: all 0.4s ease-out;
+}
+
+.slide-fade-enter {
+  opacity: 0;
+  transform: translateY(30px);
+}
+
+.fade-up-enter-active {
+  transition: all 0.5s ease-out;
+}
+
+.fade-up-enter {
+  opacity: 0;
+  transform: translateY(20px);
+}
+
+.scale-in-enter-active {
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.scale-in-enter {
+  opacity: 0;
+  transform: scale(0.8);
+}
+
+.scale-in {
+  animation: scaleIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.fade-up {
+  animation: fadeInUp 0.6s ease-out;
+}
+
+/* Responsive adjustments for loading */
+@media (max-width: 768px) {
+  .loading-steps {
+    flex-direction: column;
+    gap: 1rem;
+  }
+  
+  .step-item {
+    flex-direction: row;
+    justify-content: flex-start;
+  }
+  
+  .step-item i {
+    margin-right: 0.75rem;
+    margin-bottom: 0;
+  }
+  
+  .success-card .d-flex {
+    flex-direction: column;
+    text-align: center;
+  }
+  
+  .report-timestamp {
+    text-align: center;
+    margin-top: 0.5rem;
+  }
+  
+  .filters-content {
+    flex-direction: column;
+  }
+  
+  .filter-badge {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  
+  .report-actions {
+    width: 100%;
+    margin-top: 1rem;
+    justify-content: flex-start;
+  }
+  
+  .report-actions .btn {
+    flex: 1;
+    min-width: 80px;
+  }
+  
+  .ai-icon-wrapper {
+    width: 40px;
+    height: 40px;
+  }
+  
+  .ai-icon-wrapper i {
+    font-size: 1.25rem;
+  }
+  
+  .summary-icon {
+    width: 50px;
+    height: 50px;
+    font-size: 1.5rem;
+  }
+  
+  .summary-value {
+    font-size: 1.25rem;
+  }
+  
+  .chart-container {
+    padding: 0.5rem;
+    min-height: 300px;
+  }
+}
+</style>

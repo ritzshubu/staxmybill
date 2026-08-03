@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\Store\MessageController;
 use App\Http\Controllers\Api\Store\MyOrdersApiController;
 use App\Http\Controllers\Api\Store\NewsletterController;
 use App\Http\Controllers\QuickBooksController;
+use App\Http\Controllers\RealEstateStoreController;
 use App\Http\Controllers\StoreAuthController;
 use App\Http\Controllers\StoreFrontController;
 use Illuminate\Http\Request as HttpRequest;
@@ -66,10 +67,16 @@ if ($installed === true) {
 
             Route::get('/', [StoreFrontController::class, 'index'])->name('store.index');
             Route::get('/shop', [StoreFrontController::class, 'shop'])->name('store.shop');
+            Route::get('/search/suggestions', [StoreFrontController::class, 'searchSuggestions'])->name('store.search.suggestions');
             Route::get('/contact', [StoreFrontController::class, 'contact'])->name('store.contact');
             Route::post('/contact', [StoreFrontController::class, 'sendContact'])->name('store.contact.send');
             Route::post('/store/orders', [CheckoutController::class, 'store'])->name('store.orders.store');
             Route::get('/collections/{slug}', [StoreFrontController::class, 'collection'])->name('store.collection.show');
+
+            // Real Estate theme storefront (active when StoreSetting->theme = real_estate)
+            Route::get('/properties', [RealEstateStoreController::class, 'listings'])->name('store.realestate.listings');
+            Route::post('/properties/inquiry', [RealEstateStoreController::class, 'inquiry'])->name('store.realestate.inquiry');
+            Route::get('/properties/{slug}', [RealEstateStoreController::class, 'show'])->name('store.realestate.show');
 
             Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])->name('newsletter.subscribe');
             Route::post('/contact/send', [MessageController::class, 'store'])->name('store.contact.send');

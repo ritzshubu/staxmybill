@@ -6,8 +6,10 @@ use App\Models\Asset;
 use App\Models\Permission;
 use App\Models\User;
 use App\Notifications\AssetValidationDueNotification;
+use App\Tenant;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 
 class CheckAssetValidationDue extends Command
 {
@@ -54,9 +56,27 @@ class CheckAssetValidationDue extends Command
 
     public function handle()
     {
-        $today = Carbon::today();
-        $limit = $this->addWorkingDays($today, 5);
+        // Assets live in each tenant DB — this must run per tenant,
+        // never on the central connection.
+        foreach (Tenant::where('status', Tenant::STATUS_ACTIVE)->cursor() as $tenant) {
+            try {
+                $tenant->run(fn () => $this->processTenant($tenant));
+            } catch (\Illuminate\Database\QueryException $e) {
+                // Tenant DB not migrated for the assets feature yet — skip quietly.
+                if (str_contains($e->getMessage(), 'Base table or view not found')) {
+                    continue;
+                }
+                Log::warning("assets:check-validation-due failed for tenant {$tenant->id}: {$e->getMessage()}");
+            } catch (\Throwable $e) {
+                Log::warning("assets:check-validation-due failed for tenant {$tenant->id}: {$e->getMessage()}");
+            }
+        }
 
+        return 0;
+    }
+
+    protected function processTenant(Tenant $tenant): void
+    {
         $assets = Asset::whereNull('deleted_at')
             ->whereNotNull('next_validation')
             ->get()
@@ -65,23 +85,19 @@ class CheckAssetValidationDue extends Command
             });
 
         if ($assets->isEmpty()) {
-            $this->info('No assets due for validation within the next 5 working days.');
-
-            return 0;
+            return;
         }
 
         $permission = Permission::where('name', 'assets')->first();
         if (! $permission) {
-            $this->warn('Permission "assets" not found. No notifications sent.');
+            $this->warn("[{$tenant->id}] Permission \"assets\" not found. No notifications sent.");
 
-            return 0;
+            return;
         }
 
         $roleIds = $permission->roles()->pluck('roles.id')->toArray();
         if (empty($roleIds)) {
-            $this->warn('No roles have "assets" permission. No notifications sent.');
-
-            return 0;
+            return;
         }
 
         $users = User::whereNull('deleted_at')
@@ -92,9 +108,7 @@ class CheckAssetValidationDue extends Command
             ->unique('id');
 
         if ($users->isEmpty()) {
-            $this->warn('No users with assets permission found. No notifications sent.');
-
-            return 0;
+            return;
         }
 
         foreach ($assets as $asset) {
@@ -104,12 +118,11 @@ class CheckAssetValidationDue extends Command
         }
 
         $this->info(sprintf(
-            'Sent %d notification(s) to %d user(s) for %d asset(s) due for validation.',
+            '[%s] Sent %d notification(s) to %d user(s) for %d asset(s) due for validation.',
+            $tenant->id,
             $assets->count() * $users->count(),
             $users->count(),
             $assets->count()
         ));
-
-        return 0;
     }
 }

@@ -19,7 +19,7 @@
     <div class="auth-wrapper">
       <div class="auth-card">
         <div class="auth-brand">
-          <img src="{{ global_asset(upload_path('settings') . '/' . ($app_settings->logo ?? 'logo.png')) }}" alt="logo" />
+          <img src="{{ global_asset(upload_path('settings') . '/' . ($app_settings->logo ?? 'logo-default.png')) }}" alt="logo" />
         </div>
         @if (session('resent'))
         <div class="auth-alert success" role="alert">

@@ -61,14 +61,14 @@
                     class="mr-1"
                     @click="editTechnician(props.row)"
                   >
-                    <i class="i-Edit"></i>
+                    <lucide-icon name="pencil" />
                   </b-button>
                   <b-button
                     size="sm"
                     variant="outline-danger"
                     @click="removeTechnician(props.row)"
                   >
-                    <i class="i-Close-Window"></i>
+                    <lucide-icon name="x" />
                   </b-button>
                 </span>
                 <span v-else-if="props.column.field === 'is_active'">

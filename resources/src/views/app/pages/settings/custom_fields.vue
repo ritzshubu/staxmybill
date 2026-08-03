@@ -11,7 +11,7 @@
             <div class="d-flex justify-content-between align-items-center mb-3">
               <h5>{{ $t('CustomerCustomFields') }}</h5>
               <b-button variant="primary" @click="New_CustomField('client')">
-                <i class="i-Add"></i> {{ $t('Add') }}
+                <lucide-icon name="plus" /> {{ $t('Add') }}
               </b-button>
             </div>
 
@@ -46,14 +46,14 @@
                     @click="Edit_CustomField(props.row)"
                     class="mr-2"
                   >
-                    <i class="i-Edit"></i>
+                    <lucide-icon name="pencil" />
                   </b-button>
                   <b-button
                     variant="outline-danger"
                     size="sm"
                     @click="Delete_CustomField(props.row.id)"
                   >
-                    <i class="i-Close-Window"></i>
+                    <lucide-icon name="x" />
                   </b-button>
                 </span>
                 <span v-else>
@@ -68,7 +68,7 @@
             <div class="d-flex justify-content-between align-items-center mb-3">
               <h5>{{ $t('SupplierCustomFields') }}</h5>
               <b-button variant="primary" @click="New_CustomField('provider')">
-                <i class="i-Add"></i> {{ $t('Add') }}
+                <lucide-icon name="plus" /> {{ $t('Add') }}
               </b-button>
             </div>
 
@@ -103,14 +103,14 @@
                     @click="Edit_CustomField(props.row)"
                     class="mr-2"
                   >
-                    <i class="i-Edit"></i>
+                    <lucide-icon name="pencil" />
                   </b-button>
                   <b-button
                     variant="outline-danger"
                     size="sm"
                     @click="Delete_CustomField(props.row.id)"
                   >
-                    <i class="i-Close-Window"></i>
+                    <lucide-icon name="x" />
                   </b-button>
                 </span>
                 <span v-else>
@@ -240,7 +240,7 @@
                 type="submit"
                 :disabled="SubmitProcessing"
               >
-                <i class="i-Yes me-2 font-weight-bold"></i> {{ $t('submit') }}
+                <lucide-icon class="me-2 font-weight-bold" name="check" /> {{ $t('submit') }}
               </b-button>
               <b-button
                 variant="secondary"
@@ -334,8 +334,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];

@@ -10,6 +10,7 @@ use App\Models\ContractNote;
 use App\Models\ContractRenewal;
 use App\Models\ContractTask;
 use App\Models\ContractTemplate;
+use App\Models\Employee;
 use App\Models\Project;
 use App\Models\Setting;
 use App\utils\helpers;
@@ -30,13 +31,13 @@ class ContractController extends Controller
         $pageStart = \Request::get('page', 1);
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField ?? 'id';
-        $dir = $request->SortType ?? 'desc';
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $helpers = new helpers;
 
         $param = [0 => 'like', 1 => '=', 2 => '=', 3 => '=', 4 => '='];
         $columns = [0 => 'contract_number', 1 => 'client_id', 2 => 'status', 3 => 'type', 4 => 'project_id'];
 
-        $query = Contract::with('client', 'project')->whereNull('deleted_at');
+        $query = Contract::with('client', 'employee', 'project')->whereNull('deleted_at');
         $query = $helpers->filter($query, $columns, $param, $request);
         $query->where(function ($q) use ($request) {
             $q->when($request->filled('search'), function ($q) use ($request) {
@@ -54,12 +55,19 @@ class ContractController extends Controller
 
         $data = [];
         foreach ($contracts as $c) {
+            $partyType = $c->party_type ?: 'customer';
             $data[] = [
                 'id' => $c->id,
                 'contract_number' => $c->contract_number,
                 'subject' => $c->subject,
+                'party_type' => $partyType,
                 'client_id' => $c->client_id,
                 'client_name' => $c->client ? $c->client->name : '',
+                'employee_id' => $c->employee_id,
+                'employee_name' => $c->employee ? trim($c->employee->firstname . ' ' . $c->employee->lastname) : '',
+                'party_name' => $partyType === 'employee'
+                    ? ($c->employee ? trim($c->employee->firstname . ' ' . $c->employee->lastname) : '')
+                    : ($c->client ? $c->client->name : ''),
                 'project_id' => $c->project_id,
                 'project_name' => $c->project ? $c->project->title : null,
                 'value' => (float) $c->value,
@@ -72,12 +80,14 @@ class ContractController extends Controller
         }
 
         $clients = Client::whereNull('deleted_at')->orderBy('id', 'desc')->get(['id', 'name']);
+        $employees = Employee::orderBy('id', 'desc')->get(['id', 'firstname', 'lastname']);
         $projects = Project::whereNull('deleted_at')->orderBy('id', 'desc')->get(['id', 'title']);
 
         return response()->json([
             'totalRows' => $totalRows,
             'contracts' => $data,
             'clients' => $clients,
+            'employees' => $employees,
             'projects' => $projects,
         ]);
     }
@@ -87,10 +97,12 @@ class ContractController extends Controller
         $this->authorizeForUser($request->user('api'), 'create', Contract::class);
 
         $clients = Client::whereNull('deleted_at')->orderBy('id', 'desc')->get(['id', 'name']);
+        $employees = Employee::orderBy('id', 'desc')->get(['id', 'firstname', 'lastname']);
         $projects = Project::whereNull('deleted_at')->orderBy('id', 'desc')->get(['id', 'title']);
 
         return response()->json([
             'clients' => $clients,
+            'employees' => $employees,
             'projects' => $projects,
             'next_contract_number' => Contract::generateContractNumber(),
         ]);
@@ -101,19 +113,24 @@ class ContractController extends Controller
         $this->authorizeForUser($request->user('api'), 'create', Contract::class);
 
         $request->validate([
-            'client_id' => 'required|exists:clients,id',
+            'party_type' => 'required|in:customer,employee',
+            'client_id' => 'required_if:party_type,customer|nullable|exists:clients,id',
+            'employee_id' => 'required_if:party_type,employee|nullable|exists:employees,id',
             'subject' => 'required|string|max:255',
             'value' => 'required|numeric|min:0',
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
             'status' => 'required|in:draft,active,expired,cancelled',
-        ]);
+        ], $this->contractDateMessages($request), $this->contractAttributes());
 
         $contract_number = $request->contract_number ?: Contract::generateContractNumber();
+        $partyType = $request->party_type;
 
         Contract::create([
             'contract_number' => $contract_number,
-            'client_id' => $request->client_id,
+            'party_type' => $partyType,
+            'client_id' => $partyType === 'customer' ? $request->client_id : null,
+            'employee_id' => $partyType === 'employee' ? $request->employee_id : null,
             'project_id' => $request->project_id,
             'subject' => $request->subject,
             'value' => $request->value,
@@ -132,16 +149,24 @@ class ContractController extends Controller
     {
         $this->authorizeForUser($request->user('api'), 'view', Contract::class);
 
-        $contract = Contract::with(['client', 'project', 'attachments', 'comments.user', 'renewals', 'contractTasks', 'notes.user'])
+        $contract = Contract::with(['client', 'employee', 'project', 'attachments', 'comments.user', 'renewals', 'contractTasks', 'notes.user'])
             ->whereNull('deleted_at')
             ->findOrFail($id);
+
+        $partyType = $contract->party_type ?: 'customer';
+        $employeeName = $contract->employee ? trim($contract->employee->firstname . ' ' . $contract->employee->lastname) : '';
+        $clientName = $contract->client ? $contract->client->name : '';
 
         $item = [
             'id' => $contract->id,
             'contract_number' => $contract->contract_number,
             'subject' => $contract->subject,
+            'party_type' => $partyType,
             'client_id' => $contract->client_id,
-            'client_name' => $contract->client ? $contract->client->name : '',
+            'client_name' => $clientName,
+            'employee_id' => $contract->employee_id,
+            'employee_name' => $employeeName,
+            'party_name' => $partyType === 'employee' ? $employeeName : $clientName,
             'project_id' => $contract->project_id,
             'project_name' => $contract->project ? $contract->project->title : null,
             'value' => (float) $contract->value,
@@ -179,13 +204,18 @@ class ContractController extends Controller
     {
         $this->authorizeForUser($request->user('api'), 'update', Contract::class);
 
-        $contract = Contract::with('client', 'project')->whereNull('deleted_at')->findOrFail($id);
+        $contract = Contract::with('client', 'employee', 'project')->whereNull('deleted_at')->findOrFail($id);
+        if (empty($contract->party_type)) {
+            $contract->party_type = $contract->employee_id ? 'employee' : 'customer';
+        }
         $clients = Client::whereNull('deleted_at')->orderBy('id', 'desc')->get(['id', 'name']);
+        $employees = Employee::orderBy('id', 'desc')->get(['id', 'firstname', 'lastname']);
         $projects = Project::whereNull('deleted_at')->orderBy('id', 'desc')->get(['id', 'title']);
 
         return response()->json([
             'contract' => $contract,
             'clients' => $clients,
+            'employees' => $employees,
             'projects' => $projects,
         ]);
     }
@@ -195,17 +225,23 @@ class ContractController extends Controller
         $this->authorizeForUser($request->user('api'), 'update', Contract::class);
 
         $request->validate([
-            'client_id' => 'required|exists:clients,id',
+            'party_type' => 'required|in:customer,employee',
+            'client_id' => 'required_if:party_type,customer|nullable|exists:clients,id',
+            'employee_id' => 'required_if:party_type,employee|nullable|exists:employees,id',
             'subject' => 'required|string|max:255',
             'value' => 'required|numeric|min:0',
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
             'status' => 'required|in:draft,active,expired,cancelled',
-        ]);
+        ], $this->contractDateMessages($request), $this->contractAttributes());
+
+        $partyType = $request->party_type;
 
         $contract = Contract::whereNull('deleted_at')->findOrFail($id);
         $contract->update([
-            'client_id' => $request->client_id,
+            'party_type' => $partyType,
+            'client_id' => $partyType === 'customer' ? $request->client_id : null,
+            'employee_id' => $partyType === 'employee' ? $request->employee_id : null,
             'project_id' => $request->project_id,
             'subject' => $request->subject,
             'value' => $request->value,
@@ -290,12 +326,21 @@ class ContractController extends Controller
     {
         $this->authorizeForUser($request->user('api'), 'view', Contract::class);
 
-        $contract = Contract::with('client', 'project')->whereNull('deleted_at')->findOrFail($id);
+        $contract = Contract::with('client', 'employee', 'project')->whereNull('deleted_at')->findOrFail($id);
+
+        $partyType = $contract->party_type ?: 'customer';
+        $employeeName = $contract->employee ? trim($contract->employee->firstname . ' ' . $contract->employee->lastname) : '-';
+        $clientName = $contract->client ? $contract->client->name : '-';
+        $partyName = $partyType === 'employee' ? $employeeName : $clientName;
+        $partyLabel = $partyType === 'employee' ? 'Employee' : 'Customer';
 
         $contractData = [
             'contract_number' => $contract->contract_number,
             'subject' => $contract->subject,
-            'customer_name' => $contract->client ? $contract->client->name : '-',
+            'party_type' => $partyType,
+            'party_label' => $partyLabel,
+            'party_name' => $partyName,
+            'customer_name' => $partyName,
             'project_name' => $contract->project ? $contract->project->title : null,
             'value_formatted' => number_format($contract->value, 2),
             'type' => $contract->type ?? '-',
@@ -325,7 +370,35 @@ class ContractController extends Controller
         }
 
         $pdf = PDF::loadHTML($Html);
-        return $pdf->download('Contract_' . $contract->contract_number . '.pdf');
+        $filename = 'Contract_' . $contract->contract_number . '.pdf';
+        return $request->boolean('preview')
+            ? $pdf->stream($filename)
+            : $pdf->download($filename);
+    }
+
+    /** Render a template merged with a contract's data as a PDF (preview or download). */
+    public function templatePdf(Request $request, $contractId, $templateId)
+    {
+        $this->authorizeForUser($request->user('api'), 'view', Contract::class);
+
+        $contract = Contract::with('client', 'project', 'employee')->whereNull('deleted_at')->findOrFail($contractId);
+        $template = ContractTemplate::findOrFail($templateId);
+        $body = $template->render($contract);
+
+        $title = e($template->name) . ' — ' . e($contract->contract_number);
+        $Html = '<!doctype html><html><head><meta charset="UTF-8"><title>' . $title . '</title>'
+            . '<style>body{font-family:DejaVu Sans, Arial, sans-serif;font-size:12px;color:#222;line-height:1.5;padding:24px;}'
+            . 'h1,h2,h3{margin:1em 0 0.4em;}p{margin:0 0 0.6em;}table{border-collapse:collapse;}'
+            . 'table td,table th{border:1px solid #ccc;padding:6px;}</style></head><body>'
+            . $body
+            . '</body></html>';
+
+        $pdf = PDF::loadHTML($Html);
+        $safeName = preg_replace('/[^A-Za-z0-9_\-]+/', '_', $template->name);
+        $filename = 'Template_' . $safeName . '_' . $contract->contract_number . '.pdf';
+        return $request->boolean('preview')
+            ? $pdf->stream($filename)
+            : $pdf->download($filename);
     }
 
     public function mergeFields(Request $request)
@@ -556,5 +629,30 @@ class ContractController extends Controller
         $template = ContractTemplate::findOrFail($templateId);
         $html = $template->render($contract);
         return response()->json(['content' => $html]);
+    }
+
+    private function contractDateMessages(Request $request): array
+    {
+        $start = $request->input('start_date');
+        $end = $request->input('end_date');
+        $endVsStart = $start && $end
+            ? "Finish date ({$end}) cannot be earlier than the start date ({$start})."
+            : 'Finish date cannot be earlier than the start date.';
+
+        return [
+            'start_date.required' => 'Start date is required.',
+            'start_date.date' => 'Start date is not a valid date.',
+            'end_date.required' => 'Finish date is required.',
+            'end_date.date' => 'Finish date is not a valid date.',
+            'end_date.after_or_equal' => $endVsStart,
+        ];
+    }
+
+    private function contractAttributes(): array
+    {
+        return [
+            'start_date' => 'start date',
+            'end_date' => 'finish date',
+        ];
     }
 }

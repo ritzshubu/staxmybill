@@ -1,9 +1,9 @@
 <template>
-  <div class="main-content customer-details-page">
+  <div class="main-content">
     <breadcumb :page="$t('Customer_details')" :folder="$t('Customers')" />
 
     <!-- Full Page Loading Overlay -->
-    <div v-if="isLoading" class="people-full-page-loading">
+    <div v-if="isLoading" class="full-page-loading">
       <div class="loading-content">
         <div class="spinner spinner-primary"></div>
         <div class="loading-text mt-3">{{ $t('Loading') }}...</div>
@@ -15,7 +15,7 @@
       <b-card class="mb-4 shadow-sm">
         <b-row class="align-items-center">
           <b-col md="8">
-            <h4 class="mb-2"><i class="i-User mr-2 text-primary"></i>{{ client.name }}</h4>
+            <h4 class="mb-2"><lucide-icon class="mr-2 text-primary" name="user" />{{ client.name }}</h4>
             <div class="text-muted">
               <span class="mr-3"><strong>{{ $t('Code') }}:</strong> {{ client.code }}</span>
               <span class="mr-3"><strong>{{ $t('Email') }}:</strong> {{ client.email || '-' }}</span>
@@ -34,14 +34,14 @@
           </b-col>
           <b-col md="4" class="text-right">
             <b-button variant="secondary" @click="$router.push({ name: 'Customers' })" class="mr-2">
-              <i class="i-Left mr-1"></i> {{ $t('Back') }}
+              <lucide-icon class="mr-1" name="chevron-left" /> {{ $t('Back') }}
             </b-button>
             <b-button 
               v-if="totalDue > 0 && currentUserPermissions && currentUserPermissions.includes('pay_due')"
               variant="primary" 
               @click="showPayDueModal"
             >
-              <i class="i-Dollar mr-1"></i> {{ $t('Pay_Due') }}
+              <lucide-icon class="mr-1" name="dollar-sign" /> {{ $t('Pay_Due') }}
             </b-button>
           </b-col>
         </b-row>
@@ -53,7 +53,7 @@
         <b-col lg="4" md="4" sm="12" class="mb-3">
           <b-card class="text-center shadow-sm border-left-primary h-100" :class="{'border-left-danger': client.opening_balance > 0}">
             <div class="mb-2">
-              <i class="i-Calendar-4 text-primary people-icon-lg"></i>
+              <lucide-icon class="text-primary" name="calendar-days" style="font-size: 2.5rem;" />
             </div>
             <h6 class="text-muted mb-2">{{ $t('Opening_Balance') }}</h6>
             <h3 class="mb-0" :class="client.opening_balance > 0 ? 'text-danger font-weight-bold' : 'text-success'">
@@ -67,7 +67,7 @@
         <b-col lg="4" md="4" sm="12" class="mb-3">
           <b-card class="text-center shadow-sm border-left-warning h-100" :class="{'border-left-danger': salesDue > 0}">
             <div class="mb-2">
-              <i class="i-Shopping-Cart text-warning people-icon-lg"></i>
+              <lucide-icon class="text-warning" name="shopping-cart" style="font-size: 2.5rem;" />
             </div>
             <h6 class="text-muted mb-2">{{ $t('Sales_Due') }}</h6>
             <h3 class="mb-0" :class="salesDue > 0 ? 'text-danger font-weight-bold' : 'text-success'">
@@ -81,7 +81,7 @@
         <b-col lg="4" md="4" sm="12" class="mb-3">
           <b-card class="text-center shadow-sm border-left-info h-100">
             <div class="mb-2">
-              <i class="i-Credit-Card text-info people-icon-lg"></i>
+              <lucide-icon class="text-info" name="credit-card" style="font-size: 2.5rem;" />
             </div>
             <h6 class="text-muted mb-2">{{ $t('Credit_Limit') }}</h6>
             <h3 class="mb-0 text-info font-weight-bold">
@@ -283,7 +283,7 @@
       <!-- Custom Fields Section -->
       <b-card v-if="clientCustomFields && clientCustomFields.length > 0" class="shadow-sm mt-4">
         <h6 class="text-primary mb-3">
-          <i class="i-Data-Settings mr-2"></i>
+          <lucide-icon class="mr-2" name="database-zap" />
           {{ $t('CustomFields') }}
         </h6>
         <b-row>
@@ -315,7 +315,7 @@
           <b-row>
             <!-- Customer Name -->
             <b-col lg="12" md="12" sm="12" class="mb-3">
-              <h5 class="text-primary"><i class="i-User mr-2"></i>{{ client.name }}</h5>
+              <h5 class="text-primary"><lucide-icon class="mr-2" name="user" />{{ client.name }}</h5>
             </b-col>
 
             <!-- Summary Cards -->
@@ -328,7 +328,7 @@
                     :class="{'border-left-danger': client.opening_balance > 0}"
                   >
                     <div class="mb-2">
-                      <i class="i-Calendar-4 text-primary people-icon-md"></i>
+                      <lucide-icon class="text-primary" name="calendar-days" style="font-size: 2rem;" />
                     </div>
                     <h6 class="text-muted mb-2">{{ $t('Opening_Balance') }}</h6>
                     <h4 class="mb-0" :class="client.opening_balance > 0 ? 'text-danger font-weight-bold' : 'text-success'">
@@ -345,7 +345,7 @@
                     :class="{'border-left-danger': salesDue > 0}"
                   >
                     <div class="mb-2">
-                      <i class="i-Shopping-Cart text-warning people-icon-md"></i>
+                      <lucide-icon class="text-warning" name="shopping-cart" style="font-size: 2rem;" />
                     </div>
                     <h6 class="text-muted mb-2">{{ $t('Sales_Due') }}</h6>
                     <h4 class="mb-0" :class="salesDue > 0 ? 'text-danger font-weight-bold' : 'text-success'">
@@ -362,7 +362,7 @@
                     :class="{'border-left-success': totalDue <= 0}"
                   >
                     <div class="mb-2">
-                      <i class="i-Money-Bag text-danger people-icon-md"></i>
+                      <lucide-icon class="text-danger" name="wallet" style="font-size: 2rem;" />
                     </div>
                     <h6 class="text-muted mb-2">{{ $t('Total_Due') }}</h6>
                     <h4 class="mb-0 font-weight-bold" :class="totalDue > 0 ? 'text-danger' : 'text-success'">
@@ -378,7 +378,7 @@
             <b-col lg="12" md="12" sm="12" class="mb-3">
               <b-alert variant="info" show class="mb-0">
                 <div class="d-flex align-items-center">
-                  <i class="i-Information mr-2 people-icon-info"></i>
+                  <lucide-icon class="mr-2" name="info" style="font-size: 1.5rem;" />
                   <div>
                     <strong>{{ $t('Payment_Allocation') }}:</strong> {{ $t('Payment_Allocation_description') }}
                   </div>
@@ -456,7 +456,7 @@
                 variant="primary"
                 type="submit"
                 :disabled="paymentProcessing"
-              ><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+              ><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
               <div v-once class="typo__p" v-if="paymentProcessing">
                 <div class="spinner sm spinner-primary mt-3"></div>
               </div>
@@ -470,7 +470,7 @@
     <!-- Modal Show Customer Credit Note Receipt -->
     <b-modal hide-footer size="sm" scrollable id="Show_invoice" :title="$t('Customer_Credit_Note')">
         <div id="invoice-POS">
-          <div class="credit-note-receipt">
+          <div style="max-width:400px;margin:0px auto">
           <div class="info" >
             <h2 class="text-center">{{company_info.CompanyName}}</h2>
 
@@ -483,31 +483,32 @@
           </div>
 
            <table
-                class="change mt-3 credit-note-table"
+                class="change mt-3"
+                style=" font-size: 10px;width: 100%;"
               >
                 <tbody>
                   <tr>
-                    <th class="credit-note-th-wide">{{$t('Payment_Method')}}:</th>
-                    <td class="credit-note-td-wide">{{ paymentMethodName }}</td>
+                    <th style="text-align: left; background: #eee; width: 50%;">{{$t('Payment_Method')}}:</th>
+                    <td style="text-align: right; width: 50%;">{{ paymentMethodName }}</td>
                   </tr>
                   <tr>
-                    <th>{{$t('Amount')}}:</th>
-                    <td>{{ formatPriceWithSymbol(currentUser.currency, payment.amount, 2) }}</td>
+                    <th style="text-align: left; background: #eee;">{{$t('Amount')}}:</th>
+                    <td style="text-align: right;">{{ formatPriceWithSymbol(currentUser.currency, payment.amount, 2) }}</td>
                   </tr>
                   <tr>
-                    <th>{{$t('Due_Before')}}:</th>
-                    <td>{{ formatPriceWithSymbol(currentUser.currency, totalDue, 2) }}</td>
+                    <th style="text-align: left; background: #eee;">{{$t('Due_Before')}}:</th>
+                    <td style="text-align: right;">{{ formatPriceWithSymbol(currentUser.currency, totalDue, 2) }}</td>
                   </tr>
                   <tr>
-                    <th>{{$t('Due_After')}}:</th>
-                    <td>{{ formatPriceWithSymbol(currentUser.currency, totalDue - (parseFloat(payment.amount) || 0), 2) }}</td>
+                    <th style="text-align: left; background: #eee;">{{$t('Due_After')}}:</th>
+                    <td style="text-align: right;">{{ formatPriceWithSymbol(currentUser.currency, totalDue - (parseFloat(payment.amount) || 0), 2) }}</td>
                   </tr>
                 </tbody>
               </table>
           </div>
         </div>
       <button @click="print_it()" class="btn btn-outline-primary">
-        <i class="i-Billing"></i>
+        <lucide-icon name="receipt" />
         {{$t('print')}}
       </button>
     </b-modal>
@@ -1055,4 +1056,85 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.border-left-primary {
+  border-left: 4px solid #007bff !important;
+}
+
+.border-left-warning {
+  border-left: 4px solid #ffc107 !important;
+}
+
+.border-left-danger {
+  border-left: 4px solid #dc3545 !important;
+}
+
+.border-left-success {
+  border-left: 4px solid #28a745 !important;
+}
+
+.shadow-sm {
+  box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075) !important;
+}
+
+.card {
+  transition: transform 0.2s;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+}
+
+.custom-field-item {
+  padding: 0.75rem;
+  background-color: #f8f9fa;
+  border-radius: 0.25rem;
+  border-left: 3px solid #007bff;
+}
+
+.custom-field-item strong {
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.custom-field-item span {
+  font-size: 1rem;
+  color: #212529;
+  font-weight: 500;
+}
+
+/* Full Page Loading Overlay */
+.full-page-loading {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.95);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(2px);
+}
+
+.loading-content {
+  text-align: center;
+}
+
+.loading-text {
+  color: #6b7280;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.full-page-loading .spinner {
+  width: 50px;
+  height: 50px;
+  border-width: 4px;
+}
+</style>
 

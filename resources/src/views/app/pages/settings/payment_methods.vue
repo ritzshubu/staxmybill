@@ -32,7 +32,7 @@
             class="btn-rounded"
             variant="btn btn-primary btn-icon m-1"
           >
-            <i class="i-Add"></i>
+            <lucide-icon name="plus" />
             {{$t('Add')}}
           </b-button>
         </div>
@@ -44,10 +44,10 @@
           </template>
           <template v-else>
               <a @click="Edit_Method(props.row)" title="Edit" v-b-tooltip.hover>
-                  <i class="i-Edit text-25 text-success"></i>
+                  <lucide-icon class="text-25 text-success" name="pencil" />
               </a>
               <a title="Delete" v-b-tooltip.hover @click="Remove_Method(props.row.id)">
-                  <i class="i-Close-Window text-25 text-danger"></i>
+                  <lucide-icon class="text-25 text-danger" name="x" />
               </a>
           </template>
       </span>
@@ -81,7 +81,7 @@
             </b-col>
 
              <b-col md="12" class="mt-3">
-                <b-button variant="primary" type="submit"  :disabled="SubmitProcessing"><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+                <b-button variant="primary" type="submit"  :disabled="SubmitProcessing"><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
                   <div v-once class="typo__p" v-if="SubmitProcessing">
                     <div class="spinner sm spinner-primary mt-3"></div>
                   </div>
@@ -140,8 +140,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];

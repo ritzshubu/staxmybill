@@ -1,6 +1,6 @@
 <template>
   <!-- NEW FEATURE - SAFE ADDITION -->
-  <div class="main-content accounting-page">
+  <div class="main-content">
     <div class="d-flex align-items-center justify-content-between mb-3">
       <div>
         <h4 class="mb-1">{{ $t('Journal_Entries_Title') }}</h4>
@@ -25,7 +25,7 @@
       >
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button @click="openCreate()" class="btn-rounded" variant="btn btn-primary btn-icon m-1">
-            <i class="i-Add"></i>
+            <lucide-icon name="plus" />
             {{ $t('Add') }}
           </b-button>
         </div>
@@ -36,17 +36,17 @@
           </span>
           <span v-else-if="props.column.field == 'actions'">
             <a @click="view(props.row)" :title="$t('View')" v-b-tooltip.hover>
-              <i class="i-Eye text-25 text-primary cursor-pointer mr-2"></i>
+              <lucide-icon class="text-25 text-primary cursor-pointer mr-2" name="eye" />
             </a>
             <a v-if="props.row.status!=='posted'" @click="post(props.row)" :title="$t('Post')" v-b-tooltip.hover :disabled="postingId===props.row.id">
-              <i v-if="postingId!==props.row.id" class="i-Yes text-25 text-success cursor-pointer mr-2"></i>
+              <lucide-icon class="text-25 text-success cursor-pointer mr-2" name="check" v-if="postingId!==props.row.id" />
               <span v-else class="spinner-border spinner-border-sm text-success mr-2"></span>
             </a>
             <a v-if="props.row.status!=='posted'" @click="tryEdit(props.row)" :title="$t('Edit')" v-b-tooltip.hover>
-              <i class="i-Edit text-25 text-primary"></i>
+              <lucide-icon class="text-25 text-primary" name="pencil" />
             </a>
             <a v-if="props.row.status!=='posted'" @click="tryDelete(props.row)" :title="$t('Delete')" v-b-tooltip.hover>
-              <i class="i-Close-Window text-25 text-danger"></i>
+              <lucide-icon class="text-25 text-danger" name="x" />
             </a>
           </span>
         </template>
@@ -54,7 +54,7 @@
     </div>
 
     <!-- Create / Edit Modal -->
-    <div class="modal fade" tabindex="-1" role="dialog" :class="{ show: showModal, 'd-block': showModal }">
+    <div class="modal fade" tabindex="-1" role="dialog" :class="{ show: showModal }" :style="{ display: showModal ? 'block' : 'none' }">
       <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
           <div class="modal-header">
@@ -77,11 +77,11 @@
               <table class="table table-sm mb-0">
                 <thead>
                   <tr class="bg-light">
-                    <th class="je-col-account">{{ $t('Account') }}</th>
-                    <th class="je-col-amount text-right">{{ $t('Debit') }}</th>
-                    <th class="je-col-amount text-right">{{ $t('Credit') }}</th>
-                    <th class="je-col-memo">{{ $t('Memo') }}</th>
-                    <th class="je-col-action"></th>
+                    <th style="width: 40%;">{{ $t('Account') }}</th>
+                    <th style="width: 20%;" class="text-right">{{ $t('Debit') }}</th>
+                    <th style="width: 20%;" class="text-right">{{ $t('Credit') }}</th>
+                    <th style="width: 18%;">{{ $t('Memo') }}</th>
+                    <th style="width: 2%;"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -96,7 +96,7 @@
                     <td><input v-model.number="l.credit" @input="onAmountChange(idx, 'credit')" type="text" min="0" step="0.01" class="form-control text-right" :class="{ 'is-invalid': showErrors && !validRow(l) }" /></td>
                     <td><input v-model.trim="l.memo" class="form-control" /></td>
                     <td class="text-right">
-                      <button class="btn btn-link p-0" @click="removeLine(idx)" :disabled="entry.lines.length <= 1"><i class="i-Close text-danger"></i></button>
+                      <button class="btn btn-link p-0" @click="removeLine(idx)" :disabled="entry.lines.length <= 1"><lucide-icon class="text-danger" name="x" /></button>
                     </td>
                   </tr>
                 </tbody>
@@ -104,7 +104,7 @@
             </div>
 
             <div class="d-flex justify-content-between align-items-center mt-2">
-              <button class="btn btn-outline-secondary btn-sm" @click="addLine"><i class="i-Add"></i> {{ $t('Add_Line') }}</button>
+              <button class="btn btn-outline-secondary btn-sm" @click="addLine"><lucide-icon name="plus" /> {{ $t('Add_Line') }}</button>
               <div>
                 <span class="mr-3">{{ $t('Total_Debit') }}: <strong>{{ toMoney(totals.debit) }}</strong></span>
                 <span>{{ $t('Total_Credit') }}: <strong>{{ toMoney(totals.credit) }}</strong></span>
@@ -124,7 +124,7 @@
     </div>
 
     <!-- View Modal -->
-    <div class="modal fade" tabindex="-1" role="dialog" :class="{ show: showView, 'd-block': showView }">
+    <div class="modal fade" tabindex="-1" role="dialog" :class="{ show: showView }" :style="{ display: showView ? 'block' : 'none' }">
       <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
           <div class="modal-header">
@@ -161,7 +161,8 @@
 import NProgress from "nprogress";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
@@ -191,13 +192,17 @@ export default {
     };
   },
   computed: {
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     columns() {
       return [
         { label: this.$t('Date'), field: 'date', tdClass: 'text-left', thClass: 'text-left' },
         { label: this.$t('Description'), field: 'description', tdClass: 'text-left', thClass: 'text-left' },
         { label: this.$t('Source'), field: 'reference_type', tdClass: 'text-left', thClass: 'text-left' },
         { label: this.$t('Status'), field: 'status', sortable: false, tdClass: 'text-center', thClass: 'text-center' },
-        { label: this.$t('Action'), field: 'actions', sortable: false, tdClass: 'text-right', thClass: 'text-right' },
+        { label: this.$t('Action'), field: 'actions', sortable: false, tdClass: 'text-left', thClass: 'text-left' },
       ];
     },
     totals() {
@@ -307,10 +312,10 @@ export default {
           this.price_format_key = key;
         }
         const effectiveKey = key || null;
-        return formatPriceDisplayHelper(n, 2, effectiveKey);
+        return formatPriceDisplayHelper(n, this.priceDecimals, effectiveKey);
       } catch (e) {
         const n = parseFloat(v || 0);
-        return n.toLocaleString(undefined,{minimumFractionDigits:2, maximumFractionDigits:2});
+        return n.toLocaleString(undefined,{minimumFractionDigits:this.priceDecimals, maximumFractionDigits:this.priceDecimals});
       }
     },
     accountName(id) { const a = this.accounts.find(x => x.id === id); return a ? `${a.code} — ${a.name}` : id; },
@@ -343,5 +348,10 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.modal { background: rgba(0,0,0,.35); }
+</style>
+
 
 

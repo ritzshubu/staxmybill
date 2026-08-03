@@ -127,7 +127,7 @@ class BillingController extends Controller
         }
 
         $rules = [
-            'gateway'       => ['required', 'string', 'in:stripe,paypal,paystack,flutterwave,offline'],
+            'gateway'       => ['required', 'string', 'in:stripe,paypal,paystack,flutterwave,mollie,offline'],
             'billing_cycle' => ['required', 'in:monthly,yearly'],
         ];
 
@@ -150,10 +150,15 @@ class BillingController extends Controller
         }
 
         // Block if there is already a pending upgrade alongside an active subscription.
+        // Only a GENUINELY active subscription counts here — a row still marked
+        // "active" whose ends_at has already passed (the expiry cron hasn't run
+        // yet) is effectively expired and must be treated as a renewal, not an
+        // upgrade, otherwise it spawns a duplicate active row.
         $activeSub = TenantSubscription::where('tenant_id', $tenant->id)
             ->whereIn('status', [TenantSubscription::STATUS_ACTIVE, TenantSubscription::STATUS_TRIAL])
             ->latest()
-            ->first();
+            ->get()
+            ->first(fn (TenantSubscription $sub) => $sub->isActive());
         $existingPending = TenantSubscription::where('tenant_id', $tenant->id)
             ->where('status', TenantSubscription::STATUS_PENDING)
             ->latest()
@@ -379,6 +384,12 @@ class BillingController extends Controller
             $payment->refresh();
         }
 
+        // Mollie: verify the payment server-side on return.
+        if ($payment && ! $payment->isPaid() && $gateway === 'mollie') {
+            $this->verifyMollieTransaction($payment);
+            $payment->refresh();
+        }
+
         if ($payment && $payment->isPaid()) {
             return redirect('/app/billing/success?payment_id=' . $payment->id);
         }
@@ -450,6 +461,12 @@ class BillingController extends Controller
             $payment->refresh()->load(['plan', 'subscription']);
         }
 
+        // Mollie: verify payment on return
+        if (! $payment->isPaid() && $payment->gateway === 'mollie') {
+            $this->verifyMollieTransaction($payment);
+            $payment->refresh()->load(['plan', 'subscription']);
+        }
+
         return view('billing.success', [
             'payment'   => $payment,
             'confirmed' => $payment->isPaid(),
@@ -481,7 +498,7 @@ class BillingController extends Controller
             return response()->json(['confirmed' => true]);
         }
 
-        if (! in_array($payment->gateway, ['paypal', 'paystack', 'flutterwave'], true) || ! $payment->gateway_payment_id) {
+        if (! in_array($payment->gateway, ['paypal', 'paystack', 'flutterwave', 'mollie'], true) || ! $payment->gateway_payment_id) {
             return response()->json(['confirmed' => false, 'message' => 'Not a capturable payment.'], 422);
         }
 
@@ -502,6 +519,10 @@ class BillingController extends Controller
 
             if ($payment->gateway === 'flutterwave') {
                 return $this->confirmFlutterwavePayment($payment);
+            }
+
+            if ($payment->gateway === 'mollie') {
+                return $this->confirmMolliePayment($payment);
             }
 
             return response()->json(['confirmed' => false, 'message' => 'Unsupported gateway.'], 422);
@@ -691,6 +712,75 @@ class BillingController extends Controller
                 'error'      => $e->getMessage(),
             ]);
         }
+    }
+
+    /**
+     * Verify a Mollie payment server-side and mark as paid if successful.
+     */
+    protected function verifyMollieTransaction(TenantBillingPayment $payment): void
+    {
+        $paymentRef = $payment->gateway_payment_id;
+        if (! $paymentRef) {
+            return;
+        }
+
+        try {
+            $gateway = PaymentGatewayFactory::resolve('mollie')
+                ?? PaymentGatewayFactory::resolveForWebhook('mollie');
+
+            if (! $gateway) {
+                return;
+            }
+
+            $verification = $gateway->verifyPaymentStatus($paymentRef);
+
+            if ($verification['status'] === 'paid') {
+                $payment->markPaid(
+                    $verification['gateway_payment_id'] ?? $paymentRef,
+                    $verification['transaction_id'] ?? ''
+                );
+
+                $subscription = $payment->subscription;
+                if ($subscription && $subscription->status !== TenantSubscription::STATUS_ACTIVE) {
+                    $subscription->activate();
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::error('Mollie verification on return failed', [
+                'payment_id' => $payment->id,
+                'reference'  => $paymentRef,
+                'error'      => $e->getMessage(),
+            ]);
+        }
+    }
+
+    protected function confirmMolliePayment(TenantBillingPayment $payment)
+    {
+        $gateway = PaymentGatewayFactory::resolve('mollie')
+            ?? PaymentGatewayFactory::resolveForWebhook('mollie');
+
+        if (! $gateway) {
+            return response()->json(['confirmed' => false, 'message' => 'Gateway unavailable.'], 503);
+        }
+
+        $verification = $gateway->verifyPaymentStatus($payment->gateway_payment_id);
+
+        if ($verification['status'] !== 'paid') {
+            return response()->json(['confirmed' => false, 'message' => 'Payment not confirmed yet.']);
+        }
+
+        $payment->markPaid(
+            $verification['gateway_payment_id'] ?? $payment->gateway_payment_id,
+            $verification['transaction_id'] ?? ''
+        );
+
+        $subscription = $payment->fresh()->subscription;
+        if ($subscription && $subscription->status !== TenantSubscription::STATUS_ACTIVE) {
+            $subscription->activate();
+        }
+
+        Log::info('Mollie confirmPayment: payment confirmed', ['payment_id' => $payment->id]);
+        return response()->json(['confirmed' => true]);
     }
 
     protected function confirmFlutterwavePayment(TenantBillingPayment $payment)

@@ -611,6 +611,7 @@ return [
     'ZipCode' => '우편 번호',
     'managementCategories' => '카테고리 관리',
     'Codecategorie' => '코드 범주',
+    'Visible_in_online_store' => '온라인 스토어에 표시',
     'Namecategorie' => '이름 카테고리',
     'Parentcategorie' => '주요 카테고리',
     'managementTax' => '재정 관리',
@@ -1595,6 +1596,7 @@ return [
     'Serial' => '일련번호',
     'Purchase_Date' => '구매 날짜',
     'Purchase_Cost' => '구매 비용',
+    'Sale_Price' => '판매 가격',
     'In_Use' => '사용 중',
     'Maintenance' => '유지보수',
     'Retired' => '퇴역 / 사용 중지',
@@ -1651,6 +1653,9 @@ return [
     'Failed_Load_Tax_Summary' => '세금 요약을 불러오지 못했습니다. 다시 시도해주세요.',
     'Chart_of_Accounts_Title' => '계정 차트',
     'Chart_of_Accounts_Subtitle' => '상위/하위 관계로 GL 구조를 관리합니다.',
+    'Import_Chart_of_Accounts' => '계정 차트 가져오기',
+    'Only_CSV_allowed' => '파일은 CSV 형식이어야 합니다',
+    'Parent_Code' => '상위 코드',
     'Yes' => '예',
     'No' => '아니요',
     'Edit_Account' => '계정 수정',
@@ -2004,4 +2009,18 @@ return [
 'Total_Units_Transferred' => '총 이전 수량',
 'Total_Units_Adjusted' => '총 조정 수량',
 
+
+
+
+'Receiver_Account_Number' => '수취인 계좌 번호',
+'Payment_Reference_Number' => '결제 참조 번호',
+'Add_Other_Charges' => '배송비 및 기타 비용 추가',
+'Charge_Name' => '비용 이름',
+'Additional_Fields' => '추가 필드 (무게 / 텍스트 / 숫자)',
+'Field_Name' => '필드 이름',
+'Field_Value' => '값',
+'Enable_Purchase_Extra_Charges' => 'Enable Extra Charges on Purchases',
+'Enable_Purchase_Extra_Charges_Help' => 'When enabled, the purchase create/edit form shows the "Add More Shipping And Other Charge" section. Charges are added to the purchase Grand Total.',
+'Enable_Purchase_Custom_Fields' => 'Enable Additional Fields on Purchases',
+'Enable_Purchase_Custom_Fields_Help' => 'When enabled, the purchase create/edit form shows the "Additional Fields (Weight / Text / Number)" section. These fields are informational and do not affect totals.',
 ];

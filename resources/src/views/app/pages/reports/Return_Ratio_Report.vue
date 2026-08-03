@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page return-ratio-report p-2 p-md-4">
+  <div class="main-content p-2 p-md-4">
     <breadcumb :page="$t('Return_Ratio_Report')" :folder="$t('Reports')" />
 
     <!-- Toolbar -->
@@ -22,7 +22,7 @@
           >
             <template v-slot:input="pickerSlot">
               <b-button variant="light" class="btn-pill">
-                <i class="i-Calendar-4 mr-1"></i>
+                <lucide-icon class="mr-1" name="calendar-days" />
                 {{ fmtDate(pickerSlot.startDate) }} — {{ fmtDate(pickerSlot.endDate) }}
               </b-button>
             </template>
@@ -56,10 +56,10 @@
 
         <div class="ml-auto mb-2">
           <b-button @click="printTableOnly()" variant="outline-secondary" class="btn-pill mr-2">
-            <i class="i-Printer mr-1"></i> {{ $t("print") }}
+            <lucide-icon class="mr-1" name="printer" /> {{ $t("print") }}
           </b-button>
           <b-button variant="primary" class="btn-pill" @click="fetchData">
-            <i class="i-Reload mr-1"></i>{{$t('Refresh')}}
+            <lucide-icon class="mr-1" name="refresh-cw" />{{$t('Refresh')}}
           </b-button>
         </div>
       </div>
@@ -79,7 +79,7 @@
       <b-col md="12" class="mb-3">
         <b-alert show variant="light" class="shadow-soft border-0">
           <div class="d-flex align-items-center">
-            <div class="mr-2"><i class="i-Clock text-primary"></i></div>
+            <div class="mr-2"><lucide-icon class="text-primary" name="clock" /></div>
             <div>
               <strong>{{ fmtDate(dateRange.startDate) }}</strong> — <strong>{{ fmtDate(dateRange.endDate) }}</strong>
               <span v-if="warehouseLabel" class="ml-2 badge badge-light">{{ warehouseLabel }}</span>
@@ -91,7 +91,7 @@
       <!-- Sales Ratios -->
       <b-col md="6" class="mb-3">
         <RatioCard
-          icon="i-Money-2"
+          icon="banknote"
           :title="$t('Sales')"
           :total="money(data.sales_sum)"
           :returns-title="$t('SalesReturn')"
@@ -104,7 +104,7 @@
       <!-- Purchase Ratios -->
       <b-col md="6" class="mb-3">
         <RatioCard
-          icon="i-Receipt-4"
+          icon="receipt-text"
           :title="$t('Purchases')"
           :total="money(data.purchases_sum)"
           :returns-title="$t('PurchasesReturn')"
@@ -147,7 +147,8 @@ import moment from "moment";
 import VueApexCharts from "vue-apexcharts";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 const RatioCard = {
@@ -157,7 +158,7 @@ const RatioCard = {
   render(h,{props}){
     return h('b-card',{class:['ratio-card','shadow-soft','rounded-xl',`theme-${props.theme}`]},[
       h('div',{class:'d-flex align-items-center'},[
-        h('div',{class:'ratio-icon mr-3'},[ h('i',{class:[props.icon]}) ]),
+        h('div',{class:'ratio-icon mr-3'},[ h('lucide-icon', { props: { name: props.icon } }) ]),
         h('div',{class:'flex-fill'},[
           h('div',{class:'h6 mb-1'}, props.title),
           h('div',{class:'text-muted small mb-2'}, props.total),
@@ -209,6 +210,10 @@ export default {
   },
   computed: {
     ...mapGetters(["currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     currency(){ return (this.currentUser && this.currentUser.currency) || "USD"; },
     warehouseLabel(){ const w = this.warehouses.find(w=>w.id===this.warehouse_id); return w ? w.name : null; },
 
@@ -272,7 +277,7 @@ export default {
           this.price_format_key = key;
         }
         const effectiveKey = key || null;
-        const formatted = formatPriceDisplayHelper(n, 2, effectiveKey);
+        const formatted = formatPriceDisplayHelper(n, this.priceDecimals, effectiveKey);
         return `${this.currency} ${formatted}`;
       } catch(e) {
         try {
@@ -304,26 +309,32 @@ export default {
       const warehouseText = this.warehouseLabel ? ` (${this.warehouseLabel})` : '';
 
       // Build table HTML with all return ratio information
-      let tableHtml = `<table class="rpt-table">`;
-
-      tableHtml += `<thead><tr><th colspan="4" class="rpt-th-title">${title}</th></tr>`;
-      tableHtml += `<tr><td colspan="4" class="rpt-td-meta">${dateRangeText}${warehouseText}</td></tr>`;
+      let tableHtml = `<table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 16px;">`;
+      
+      // Header section
+      tableHtml += `<thead><tr><th colspan="4" style="border: 1px solid #ddd; padding: 12px; background-color: #f5f5f5; font-weight: bold; text-align: left;">${title}</th></tr>`;
+      tableHtml += `<tr><td colspan="4" style="border: 1px solid #ddd; padding: 8px; background-color: #f9f9f9; font-size: 10px;">${dateRangeText}${warehouseText}</td></tr>`;
       tableHtml += `</thead>`;
 
+      // Body with all KPIs
       tableHtml += `<tbody>`;
-
-      tableHtml += `<tr><td colspan="4" class="rpt-td-sep"></td></tr>`;
-
-      tableHtml += `<tr><td colspan="4" class="rpt-td rpt-w700 rpt-bg-sales">${this.$t('Sales')}</td></tr>`;
-      tableHtml += `<tr><td class="rpt-td rpt-td-indent">${this.$t('Sales')}</td><td class="rpt-td-right">${this.money(this.data.sales_sum)}</td><td class="rpt-td"></td><td class="rpt-td"></td></tr>`;
-      tableHtml += `<tr><td class="rpt-td rpt-td-indent">${this.$t('SalesReturn')}</td><td class="rpt-td-right">${this.money(this.data.returns_sales_sum)}</td><td class="rpt-td">${this.$t('Return_Ratio')}</td><td class="rpt-td-right rpt-w700">${Number(this.data.sales_return_ratio_pct || 0).toFixed(2)}%</td></tr>`;
-
-      tableHtml += `<tr><td colspan="4" class="rpt-td-sep"></td></tr>`;
-
-      tableHtml += `<tr><td colspan="4" class="rpt-td rpt-w700 rpt-bg-purchases">${this.$t('Purchases')}</td></tr>`;
-      tableHtml += `<tr><td class="rpt-td rpt-td-indent">${this.$t('Purchases')}</td><td class="rpt-td-right">${this.money(this.data.purchases_sum)}</td><td class="rpt-td"></td><td class="rpt-td"></td></tr>`;
-      tableHtml += `<tr><td class="rpt-td rpt-td-indent">${this.$t('PurchasesReturn')}</td><td class="rpt-td-right">${this.money(this.data.returns_purchases_sum)}</td><td class="rpt-td">${this.$t('Return_Ratio')}</td><td class="rpt-td-right rpt-w700">${Number(this.data.purchase_return_ratio_pct || 0).toFixed(2)}%</td></tr>`;
-
+      
+      // Separator
+      tableHtml += `<tr><td colspan="4" style="border: 1px solid #ddd; padding: 4px; background-color: #f5f5f5;"></td></tr>`;
+      
+      // Sales Section
+      tableHtml += `<tr><td colspan="4" style="border: 1px solid #ddd; padding: 8px; font-weight: 700; background-color: #e6f0ff;">${this.$t('Sales')}</td></tr>`;
+      tableHtml += `<tr><td style="border: 1px solid #ddd; padding: 8px; padding-left: 24px;">${this.$t('Sales')}</td><td style="border: 1px solid #ddd; padding: 8px; text-align: right;">${this.money(this.data.sales_sum)}</td><td style="border: 1px solid #ddd; padding: 8px;"></td><td style="border: 1px solid #ddd; padding: 8px;"></td></tr>`;
+      tableHtml += `<tr><td style="border: 1px solid #ddd; padding: 8px; padding-left: 24px;">${this.$t('SalesReturn')}</td><td style="border: 1px solid #ddd; padding: 8px; text-align: right;">${this.money(this.data.returns_sales_sum)}</td><td style="border: 1px solid #ddd; padding: 8px;">${this.$t('Return_Ratio')}</td><td style="border: 1px solid #ddd; padding: 8px; text-align: right; font-weight: 700;">${Number(this.data.sales_return_ratio_pct || 0).toFixed(2)}%</td></tr>`;
+      
+      // Separator
+      tableHtml += `<tr><td colspan="4" style="border: 1px solid #ddd; padding: 4px; background-color: #f5f5f5;"></td></tr>`;
+      
+      // Purchases Section
+      tableHtml += `<tr><td colspan="4" style="border: 1px solid #ddd; padding: 8px; font-weight: 700; background-color: #e6fbf6;">${this.$t('Purchases')}</td></tr>`;
+      tableHtml += `<tr><td style="border: 1px solid #ddd; padding: 8px; padding-left: 24px;">${this.$t('Purchases')}</td><td style="border: 1px solid #ddd; padding: 8px; text-align: right;">${this.money(this.data.purchases_sum)}</td><td style="border: 1px solid #ddd; padding: 8px;"></td><td style="border: 1px solid #ddd; padding: 8px;"></td></tr>`;
+      tableHtml += `<tr><td style="border: 1px solid #ddd; padding: 8px; padding-left: 24px;">${this.$t('PurchasesReturn')}</td><td style="border: 1px solid #ddd; padding: 8px; text-align: right;">${this.money(this.data.returns_purchases_sum)}</td><td style="border: 1px solid #ddd; padding: 8px;">${this.$t('Return_Ratio')}</td><td style="border: 1px solid #ddd; padding: 8px; text-align: right; font-weight: 700;">${Number(this.data.purchase_return_ratio_pct || 0).toFixed(2)}%</td></tr>`;
+      
       tableHtml += `</tbody></table>`;
 
       const w = window.open("", "_blank");
@@ -389,4 +400,28 @@ export default {
   created(){ this.fetchData(); }
 };
 </script>
+
+<style scoped>
+.rounded-xl { border-radius: 1rem; }
+.shadow-soft { box-shadow: 0 12px 24px rgba(0,0,0,0.06), 0 2px 6px rgba(0,0,0,0.05); }
+.toolbar-card { background: #fff; }
+.btn-pill { border-radius: 999px; }
+.w-280 { width: 280px; }
+
+.ratio-card { background: #fff; }
+.ratio-icon { width: 48px; height: 48px; border-radius: 12px; display:flex; align-items:center; justify-content:center; background: rgba(0,0,0,0.04); }
+.display-6 { font-size: 1.6rem; }
+
+/* Keep the picker above navbars/modals/offcanvas */
+.daterangepicker { z-index: 2055 !important; }
+
+/* Mobile layout */
+@media (max-width: 576px) {
+  .daterangepicker { left: 8px !important; right: 8px !important; width: auto !important; max-width: calc(100vw - 16px) !important; }
+  .daterangepicker .drp-calendar, .daterangepicker .ranges { float: none !important; width: 100% !important; }
+  .quick-ranges { display:flex !important; flex-wrap:wrap; width:100%; }
+  .quick-ranges .btn { flex:1 1 calc(50% - 6px); margin-bottom:6px; }
+}
+</style>
+
 

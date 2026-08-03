@@ -6,13 +6,16 @@
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
     <title>Return Payment Receipt - {{$payment['Ref']}}</title>
     @php
+        // Price formatting helper function
         $priceFormat = $setting['price_format'] ?? null;
         function formatPrice($number, $decimals = 2, $priceFormat = null) {
             $number = (float) $number;
             $decimals = (int) $decimals;
+            
             if (empty($priceFormat)) {
                 return number_format($number, $decimals, '.', ',');
             }
+            
             switch ($priceFormat) {
                 case 'comma_dot':
                     return number_format($number, $decimals, '.', ',');
@@ -24,20 +27,33 @@
                     return number_format($number, $decimals, '.', ',');
             }
         }
-        $pdfCssPath = public_path('css/payment_return_receipt_pdf.css');
     @endphp
-    @if (is_file($pdfCssPath) && is_readable($pdfCssPath))
-        <style>{!! file_get_contents($pdfCssPath) !!}</style>
-    @endif
+    <style>
+        @page { 
+            size: A4;
+            margin: 10mm 15mm; 
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, body * { font-family: 'DejaVu Sans', sans-serif !important; }
+        body { font-size: 9pt; color: #1f2937; line-height: 1.4; padding: 15px 20px; max-width: 100%; }
+        body.rtl { direction: rtl; text-align: right; }
+        body.rtl table { direction: rtl; }
+    </style>
 </head>
 <body class="{{ $isRtl ? 'rtl' : '' }}" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
-    <table class="payret-header-table" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    <!-- Header Section -->
+    <table style="width: 100%; margin-bottom: 12px;" cellpadding="0" cellspacing="0">
         <tr>
-            <td class="payret-cell-logo">
+            <td style="width: 30%; vertical-align: top;">
                 @php
                     $logoSrc = null;
                     if (!empty($setting['logo'])) {
-                        $logoPath = public_path(upload_path('settings').'/'.$setting['logo']);
+                        // Tenant-aware upload location (images/tenants/{id}/settings or images/super/settings),
+                        // falling back to the legacy shared path for old files like logo-default.png.
+                        $logoPath = upload_public_path('settings/'.$setting['logo']);
+                        if (!is_file($logoPath)) {
+                            $logoPath = public_path('images/'.$setting['logo']);
+                        }
                         if (file_exists($logoPath) && is_readable($logoPath)) {
                             $logoData = @file_get_contents($logoPath);
                             if ($logoData !== false) {
@@ -51,23 +67,25 @@
                     }
                 @endphp
                 @if($logoSrc)
-                    <img src="{{ $logoSrc }}" alt="Logo" class="payret-logo">
+                    <img src="{{ $logoSrc }}" alt="Logo" style="max-height: 60px; max-width: 180px;">
                 @endif
             </td>
-            <td class="payret-cell-title">
-                <div class="payret-title">{{ __('pdf.return_payment') }}</div>
-                <div class="payret-ref-badge">{{$payment['Ref']}}</div>
-                <table class="payret-meta-table" cellpadding="3" cellspacing="0">
+            <td style="width: 70%; vertical-align: top; text-align: right;">
+                <div style="font-size: 18pt; font-weight: bold; color: #f59e0b; margin-bottom: 6px; letter-spacing: 0.5px;">{{ __('pdf.return_payment') }}</div>
+                <div style="display: inline-block; background: #fef3c7; padding: 5px 12px; border-radius: 4px; font-size: 10pt; font-weight: bold; color: #92400e; margin-bottom: 8px;">{{$payment['Ref']}}</div>
+                <table style="width: 100%; font-size: 8pt; margin-top: 6px;" cellpadding="3" cellspacing="0">
                     <tr>
-                        <td class="payret-meta-label">{{ __('pdf.date') }}{{ $isRtl ? '' : ':' }}</td>
-                        <td class="payret-meta-value">
+                        <td style="text-align: right; color: #6b7280; font-weight: 600;">{{ __('pdf.date') }}{{ $isRtl ? '' : ':' }}</td>
+                        <td style="text-align: right; color: #1f2937; font-weight: 500;">
                             @php
                                 $dateFormat = $setting['date_format'] ?? 'YYYY-MM-DD';
                                 $dateTime = \Carbon\Carbon::parse($payment['date']);
                                 $phpDateFormat = str_replace(['YYYY', 'MM', 'DD'], ['Y', 'm', 'd'], $dateFormat);
+                                // Check if original date string contains time
                                 $hasTime = strpos($payment['date'], ' ') !== false && preg_match('/\d{1,2}:\d{2}/', $payment['date']);
                                 if ($hasTime) {
                                     $formattedDate = $dateTime->format($phpDateFormat . ' H:i');
+                                    // Preserve seconds if they exist
                                     if (preg_match('/:\d{2}:\d{2}/', $payment['date'])) {
                                         $formattedDate = $dateTime->format($phpDateFormat . ' H:i:s');
                                     }
@@ -79,45 +97,47 @@
                         </td>
                     </tr>
                     <tr>
-                        <td class="payret-meta-label">{{ __('pdf.receipt_no') }}{{ $isRtl ? '' : ':' }}</td>
-                        <td class="payret-meta-value">{{$payment['Ref']}}</td>
+                        <td style="text-align: right; color: #6b7280; font-weight: 600;">{{ __('pdf.receipt_no') }}{{ $isRtl ? '' : ':' }}</td>
+                        <td style="text-align: right; color: #1f2937; font-weight: 500;">{{$payment['Ref']}}</td>
                     </tr>
                 </table>
             </td>
         </tr>
     </table>
 
-    <div class="payret-divider"></div>
+    <!-- Divider -->
+    <div style="height: 2px; background: #f59e0b; margin: 8px 0 10px 0;"></div>
 
-    <table class="payret-panels-table" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    <!-- Customer & Company Info Section -->
+    <table style="width: 100%; margin-bottom: 15px;" cellpadding="0" cellspacing="0">
         <tr>
-            <td class="payret-col-48">
-                <div class="payret-card">
-                    <div class="payret-card-hdr">
-                        <div class="payret-card-hdr-title">{{ __('pdf.refunded_to') }}</div>
+            <td style="width: 48%; vertical-align: top;">
+                <div style="border: 1px solid #e5e7eb; border-radius: 4px; overflow: hidden;">
+                    <div style="background: #f59e0b; padding: 5px 10px; border-bottom: 1px solid #d97706;">
+                        <div style="color: #ffffff; font-size: 9pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px;">{{ __('pdf.refunded_to') }}</div>
                     </div>
-                    <div class="payret-card-body">
-                        <div class="payret-party-name">{{$payment['client_name']}}</div>
-                        <div class="payret-party-lines">
-                            <div class="payret-party-line"><strong class="payret-strong">{{ __('pdf.phone') }}{{ $isRtl ? '' : ':' }}</strong> {{$payment['client_phone']}}</div>
-                            <div class="payret-party-line"><strong class="payret-strong">{{ __('pdf.email') }}{{ $isRtl ? '' : ':' }}</strong> {{$payment['client_email']}}</div>
-                            <div class="payret-party-line"><strong class="payret-strong">{{ __('pdf.address') }}{{ $isRtl ? '' : ':' }}</strong> {{$payment['client_adr']}}</div>
+                    <div style="padding: 10px; background: #fffbeb;">
+                        <div style="font-size: 10pt; font-weight: bold; color: #1f2937; margin-bottom: 5px;">{{$payment['client_name']}}</div>
+                        <div style="font-size: 7.5pt; color: #6b7280; line-height: 1.6;">
+                            <div><strong style="color: #1f2937;">{{ __('pdf.phone') }}{{ $isRtl ? '' : ':' }}</strong> {{$payment['client_phone']}}</div>
+                            <div><strong style="color: #1f2937;">{{ __('pdf.email') }}{{ $isRtl ? '' : ':' }}</strong> {{$payment['client_email']}}</div>
+                            <div><strong style="color: #1f2937;">{{ __('pdf.address') }}{{ $isRtl ? '' : ':' }}</strong> {{$payment['client_adr']}}</div>
                         </div>
                     </div>
                 </div>
             </td>
-            <td class="payret-col-gap"></td>
-            <td class="payret-col-48">
-                <div class="payret-card">
-                    <div class="payret-card-hdr">
-                        <div class="payret-card-hdr-title">{{ __('pdf.company_info') }}</div>
+            <td style="width: 4%;"></td>
+            <td style="width: 48%; vertical-align: top;">
+                <div style="border: 1px solid #e5e7eb; border-radius: 4px; overflow: hidden;">
+                    <div style="background: #f59e0b; padding: 5px 10px; border-bottom: 1px solid #d97706;">
+                        <div style="color: #ffffff; font-size: 9pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px;">{{ __('pdf.company_info') }}</div>
                     </div>
-                    <div class="payret-card-body">
-                        <div class="payret-party-name">{{$setting['CompanyName']}}</div>
-                        <div class="payret-party-lines">
-                            <div class="payret-party-line"><strong class="payret-strong">{{ __('pdf.phone') }}{{ $isRtl ? '' : ':' }}</strong> {{$setting['CompanyPhone']}}</div>
-                            <div class="payret-party-line"><strong class="payret-strong">{{ __('pdf.email') }}{{ $isRtl ? '' : ':' }}</strong> {{$setting['email']}}</div>
-                            <div class="payret-party-line"><strong class="payret-strong">{{ __('pdf.address') }}{{ $isRtl ? '' : ':' }}</strong> {{$setting['CompanyAdress']}}</div>
+                    <div style="padding: 10px; background: #fffbeb;">
+                        <div style="font-size: 10pt; font-weight: bold; color: #1f2937; margin-bottom: 5px;">{{$setting['CompanyName']}}</div>
+                        <div style="font-size: 7.5pt; color: #6b7280; line-height: 1.6;">
+                            <div><strong style="color: #1f2937;">{{ __('pdf.phone') }}{{ $isRtl ? '' : ':' }}</strong> {{$setting['CompanyPhone']}}</div>
+                            <div><strong style="color: #1f2937;">{{ __('pdf.email') }}{{ $isRtl ? '' : ':' }}</strong> {{$setting['email']}}</div>
+                            <div><strong style="color: #1f2937;">{{ __('pdf.address') }}{{ $isRtl ? '' : ':' }}</strong> {{$setting['CompanyAdress']}}</div>
                         </div>
                     </div>
                 </div>
@@ -125,38 +145,41 @@
         </tr>
     </table>
 
-    <table class="payret-lines-table" cellpadding="0" cellspacing="0" {{ $isRtl ? 'dir="rtl"' : '' }}>
+    <!-- Payment Details -->
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 15px; border: 1px solid #e5e7eb;" cellpadding="0" cellspacing="0">
         <thead>
-            <tr class="payret-lines-thead">
-                <th class="payret-th">{{ __('pdf.return_reference') }}</th>
-                <th class="payret-th">{{ __('pdf.payment_method') }}</th>
-                <th class="payret-th payret-th--amount">{{ __('pdf.amount_refunded') }}</th>
+            <tr style="background: #f59e0b;">
+                <th style="padding: 10px; text-align: left; font-size: 9pt; font-weight: bold; color: #ffffff; text-transform: uppercase; border-right: 1px solid rgba(255,255,255,0.2);">{{ __('pdf.return_reference') }}</th>
+                <th style="padding: 10px; text-align: left; font-size: 9pt; font-weight: bold; color: #ffffff; text-transform: uppercase; border-right: 1px solid rgba(255,255,255,0.2);">{{ __('pdf.payment_method') }}</th>
+                <th style="padding: 10px; text-align: right; font-size: 9pt; font-weight: bold; color: #ffffff; text-transform: uppercase;">{{ __('pdf.amount_refunded') }}</th>
             </tr>
         </thead>
         <tbody>
-            <tr class="payret-line-row">
-                <td class="payret-line-ref">{{$payment['return_Ref']}}</td>
-                <td class="payret-line-method">{{$payment['payment_method']}}</td>
-                <td class="payret-line-amount">{{$symbol}} {{formatPrice((float)$payment['montant'], 2, $priceFormat)}}</td>
+            <tr style="background: #fffbeb;">
+                <td style="padding: 12px 10px; font-size: 10pt; font-weight: 600; color: #1f2937;">{{$payment['return_Ref']}}</td>
+                <td style="padding: 12px 10px; font-size: 10pt; color: #1f2937;">{{$payment['payment_method']}}</td>
+                <td style="padding: 12px 10px; text-align: right; font-size: 13pt; font-weight: bold; color: #f59e0b;">{{$symbol}} {{formatPrice((float)$payment['montant'], 2, $priceFormat)}}</td>
             </tr>
         </tbody>
     </table>
 
-    <div class="payret-grand-wrap">
-        <div class="payret-grand-box">
-            <div class="payret-grand-label">{{ __('pdf.total_amount_refunded') }}</div>
-            <div class="payret-grand-value">{{$symbol}} {{formatPrice((float)$payment['montant'], 2, $priceFormat)}}</div>
+    <!-- Amount Box -->
+    <div style="text-align: center; margin: 25px 0;">
+        <div style="display: inline-block; background: #f59e0b; padding: 15px 30px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+            <div style="color: rgba(255,255,255,0.9); font-size: 9pt; margin-bottom: 3px;">{{ __('pdf.total_amount_refunded') }}</div>
+            <div style="color: #ffffff; font-size: 22pt; font-weight: bold;">{{$symbol}} {{formatPrice((float)$payment['montant'], 2, $priceFormat)}}</div>
         </div>
     </div>
 
-    <div class="payret-footer">
+    <!-- Footer -->
+    <div style="margin-top: 30px; padding-top: 10px; border-top: 2px solid #e5e7eb;">
         @if($setting['is_invoice_footer'] && $setting['invoice_footer'] !==null)
-            <div class="payret-footer-note {{ $isRtl ? 'payret-footer-note--rtl' : 'payret-footer-note--ltr' }}">
-                <p class="payret-footer-note-text">{{$setting['invoice_footer']}}</p>
+            <div style="padding: 8px 10px; background: #fffbeb; border-left: 3px solid #f59e0b; border-radius: 3px; margin-bottom: 10px;">
+                <p style="font-size: 7.5pt; color: #6b7280; line-height: 1.5; margin: 0;">{{$setting['invoice_footer']}}</p>
             </div>
         @endif
-        <div class="payret-footer-msg">
-            <p class="payret-footer-thanks">{{ __('pdf.refund_processed') }}</p>
+        <div style="text-align: center; padding: 8px 0;">
+            <p style="font-size: 10pt; font-weight: bold; color: #f59e0b; margin: 0; letter-spacing: 0.3px;">{{ __('pdf.refund_processed') }}</p>
         </div>
     </div>
 </body>

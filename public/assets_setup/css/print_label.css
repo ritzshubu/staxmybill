@@ -1,10 +1,10 @@
 
 @media print{
-	.barcode_non_a4 , .barcodea4{
+	.barcode_non_a4 , .barcodea4 , .barcode_custom{
 		margin: 0;
 	}
 
-	.barcode_non_a4 , .barcode_non_a4 .barcode-item, .barcodea4 , .barcodea4 .barcode-item{
+	.barcode_non_a4 , .barcode_non_a4 .barcode-item, .barcodea4 , .barcodea4 .barcode-item, .barcode_custom , .barcode_custom .barcode-item{
 		border: none!important;
 	}
 }

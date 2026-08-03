@@ -175,7 +175,7 @@
             class="btn-rounded"
             variant="btn btn-primary btn-icon m-1"
           >
-            <i class="i-Add"></i>
+            <lucide-icon name="plus" />
             {{$t('GenerateBackup')}}
           </b-button>
         </div>
@@ -183,10 +183,10 @@
         <template slot="table-row" slot-scope="props">
           <span v-if="props.column.field == 'actions'">
             <!-- <a v-b-tooltip.hover @click="DownloadBackup(props.row.date)" title="Download">
-              <i class="i-Download text-25 text-success"></i>
+              <lucide-icon class="text-25 text-success" name="download" />
             </a> -->
             <a title="Delete" v-b-tooltip.hover @click="DeleteBackup(props.row.date)">
-              <i class="i-Close-Window text-25 text-danger"></i>
+              <lucide-icon class="text-25 text-danger" name="x" />
             </a>
           </span>
         </template>
@@ -261,8 +261,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];

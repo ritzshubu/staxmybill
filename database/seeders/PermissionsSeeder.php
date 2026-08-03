@@ -889,6 +889,183 @@ class PermissionsSeeder extends Seeder
                     'name' => 'billing_view',
                 ],
 
+                [
+                    'id' => 206,
+                    'name' => 'webhooks_view',
+                ],
+                [
+                    'id' => 207,
+                    'name' => 'webhooks_add',
+                ],
+                [
+                    'id' => 208,
+                    'name' => 'webhooks_edit',
+                ],
+                [
+                    'id' => 209,
+                    'name' => 'webhooks_delete',
+                ],
+                [
+                    'id' => 210,
+                    'name' => 'sales_3d_dashboard',
+                ],
+                [
+                    'id' => 211,
+                    'name' => 'batch_view',
+                ],
+                [
+                    'id' => 212,
+                    'name' => 'batch_manage',
+                ],
+                [
+                    'id' => 213,
+                    'name' => 'batch_writeoff',
+                ],
+                [
+                    'id' => 214,
+                    'name' => 'batch_force_override',
+                ],
+                [
+                    'id' => 215,
+                    'name' => 'expiry_report',
+                ],
+                [
+                    'id' => 216,
+                    'name' => 'Batch_Register_Report',
+                ],
+
+                // whatsapp
+                [
+                    'id' => 217,
+                    'name' => 'whatsapp_settings',
+                ],
+                [
+                    'id' => 218,
+                    'name' => 'whatsapp_templates',
+                ],
+                [
+                    'id' => 219,
+                    'name' => 'whatsapp_logs',
+                ],
+
+                // Recruit module
+                [
+                    'id' => 220,
+                    'name' => 'recruit_job',
+                ],
+                [
+                    'id' => 221,
+                    'name' => 'recruit_category',
+                ],
+                [
+                    'id' => 222,
+                    'name' => 'recruit_candidate',
+                ],
+                [
+                    'id' => 223,
+                    'name' => 'recruit_application',
+                ],
+                [
+                    'id' => 224,
+                    'name' => 'recruit_interview',
+                ],
+
+                // Meeting module
+                [
+                    'id' => 225,
+                    'name' => 'meeting',
+                ],
+                [
+                    'id' => 226,
+                    'name' => 'meeting_attendance',
+                ],
+                [
+                    'id' => 227,
+                    'name' => 'meeting_report',
+                ],
+
+                // Marketing module
+                [
+                    'id' => 228,
+                    'name' => 'marketing_dashboard',
+                ],
+                [
+                    'id' => 229,
+                    'name' => 'marketing_campaigns',
+                ],
+                [
+                    'id' => 230,
+                    'name' => 'marketing_segments',
+                ],
+                [
+                    'id' => 231,
+                    'name' => 'marketing_templates',
+                ],
+                [
+                    'id' => 232,
+                    'name' => 'marketing_reports',
+                ],
+                [
+                    'id' => 233,
+                    'name' => 'marketing_settings',
+                ],
+
+                // Real Estate module
+                [
+                    'id' => 234,
+                    'name' => 'realestate_properties',
+                ],
+                [
+                    'id' => 235,
+                    'name' => 'realestate_categories',
+                ],
+                [
+                    'id' => 236,
+                    'name' => 'realestate_inquiries',
+                ],
+
+                // Serial / IMEI tracking module
+                [
+                    'id' => 237,
+                    'name' => 'serial_numbers',
+                ],
+                [
+                    'id' => 238,
+                    'name' => 'serial_numbers_report',
+                ],
+                [
+                    'id' => 239,
+                    'name' => 'kitchen_display_view',
+                ],
+                [
+                    'id' => 240,
+                    'name' => 'kitchen_display_manage',
+                ],
+
+                // Support tickets module
+                [
+                    'id' => 241,
+                    'name' => 'support',
+                ],
+
+                // ZATCA e-invoicing (Fatoora)
+                [
+                    'id' => 242,
+                    'name' => 'zatca_settings',
+                ],
+
+                // Shopify integration module
+                [
+                    'id' => 243,
+                    'name' => 'shopify_settings',
+                ],
+
+                // Promotions & discounts module
+                [
+                    'id' => 244,
+                    'name' => 'promotion',
+                ],
+
             ]
         );
     }

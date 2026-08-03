@@ -31,7 +31,7 @@ class ExpensesController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $helpers = new helpers;
         $user = Auth::user();
         $is_all_warehouses = $user->is_all_warehouses;
@@ -221,7 +221,7 @@ class ExpensesController extends BaseController
 
         if ($request->hasFile('documents')) {
             // Create directory if it doesn't exist
-            $uploadPath = upload_public_path('expense_documents');
+            $uploadPath = public_path('images/expense_documents');
             if (! file_exists($uploadPath)) {
                 mkdir($uploadPath, 0755, true);
             }
@@ -237,7 +237,7 @@ class ExpensesController extends BaseController
                 // Move file to public/images/expense_documents
                 $file->move($uploadPath, $filename);
 
-                $relativePath = upload_path('expense_documents').'/'.$filename;
+                $relativePath = 'images/expense_documents/'.$filename;
 
                 $documentId = DB::table('expense_documents')->insertGetId([
                     'expense_id' => $expenseId,
@@ -471,8 +471,12 @@ class ExpensesController extends BaseController
         if ($last) {
             $item = $last->Ref;
             $nwMsg = explode('_', $item);
-            $inMsg = $nwMsg[1] + 1;
-            $code = $nwMsg[0].'_'.$inMsg;
+            if (count($nwMsg) >= 2 && is_numeric($nwMsg[1])) {
+                $inMsg = $nwMsg[1] + 1;
+                $code = $nwMsg[0].'_'.$inMsg;
+            } else {
+                $code = 'EXP_'.($last->id + 1111);
+            }
         } else {
             $code = 'EXP_1111';
         }

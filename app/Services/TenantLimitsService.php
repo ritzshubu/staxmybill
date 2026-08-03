@@ -2,18 +2,24 @@
 
 namespace App\Services;
 
+use App\Models\Central\GeneralSetting;
 use App\Models\Central\Plan;
 use App\Models\Central\TenantSubscription;
+use App\Models\WhatsappUsage;
 
 class TenantLimitsService
 {
     protected ?Plan $plan = null;
+    protected ?TenantSubscription $subscription = null;
     protected bool $resolved = false;
 
-    protected function resolvePlan(): ?Plan
+    /**
+     * The current tenant's most recent active / trial / cancelled subscription.
+     */
+    protected function resolveSubscription(): ?TenantSubscription
     {
         if ($this->resolved) {
-            return $this->plan;
+            return $this->subscription;
         }
 
         $this->resolved = true;
@@ -23,7 +29,7 @@ class TenantLimitsService
             return null;
         }
 
-        $subscription = TenantSubscription::where('tenant_id', $tenant->id)
+        $this->subscription = TenantSubscription::where('tenant_id', $tenant->id)
             ->whereIn('status', [
                 TenantSubscription::STATUS_ACTIVE,
                 TenantSubscription::STATUS_TRIAL,
@@ -33,7 +39,14 @@ class TenantLimitsService
             ->latest()
             ->first();
 
-        $this->plan = $subscription?->plan;
+        $this->plan = $this->subscription?->plan;
+
+        return $this->subscription;
+    }
+
+    protected function resolvePlan(): ?Plan
+    {
+        $this->resolveSubscription();
 
         return $this->plan;
     }
@@ -63,7 +76,16 @@ class TenantLimitsService
     public function getCurrentUsage(string $limitKey): int
     {
         $meta = Plan::AVAILABLE_LIMITS[$limitKey] ?? null;
-        if (! $meta || ! class_exists($meta['model'])) {
+        if (! $meta) {
+            return 0;
+        }
+
+        // Monthly-reset counters are tracked separately, not by counting rows.
+        if ($meta['monthly'] ?? false) {
+            return $this->monthlyUsage($limitKey);
+        }
+
+        if (empty($meta['model']) || ! class_exists($meta['model'])) {
             return 0;
         }
         try {
@@ -89,13 +111,38 @@ class TenantLimitsService
 
         $meta = Plan::AVAILABLE_LIMITS[$limitKey] ?? null;
 
-        if (! $meta || ! class_exists($meta['model'])) {
+        if (! $meta) {
+            return false;
+        }
+
+        if ($meta['monthly'] ?? false) {
+            return $this->monthlyUsage($limitKey) >= $max;
+        }
+
+        if (empty($meta['model']) || ! class_exists($meta['model'])) {
             return false;
         }
 
         $current = $meta['model']::count();
 
         return $current >= $max;
+    }
+
+    /**
+     * Current usage for a monthly-reset limit key. Currently only
+     * 'max_whatsapp_messages' is backed by the whatsapp_usages counter.
+     */
+    protected function monthlyUsage(string $limitKey): int
+    {
+        if ($limitKey === 'max_whatsapp_messages') {
+            try {
+                return WhatsappUsage::currentCount();
+            } catch (\Throwable $e) {
+                return 0;
+            }
+        }
+
+        return 0;
     }
 
     /**
@@ -118,6 +165,20 @@ class TenantLimitsService
             'bi-arrow-left-right' => 'i-Repeat',
             'bi-wrench'           => 'i-Wrench',
             'bi-robot'            => 'i-Brain',
+            'bi-whatsapp'         => 'i-Speach-Bubble',
+            'bi-file-earmark-text'=> 'i-File-Horizontal-Text',
+            'bi-kanban'           => 'i-Check',
+            'bi-calendar-check'   => 'i-Calendar-4',
+            'bi-pc-display'       => 'i-Monitor-3',
+            'bi-file-earmark-ruled' => 'i-File-Edit',
+            'bi-percent'          => 'i-Money-Bag',
+            'bi-person-plus'      => 'i-Add-User',
+            'bi-camera-video'     => 'i-Video',
+            'bi-megaphone'        => 'i-Speaker',
+            'bi-journal-text'     => 'i-Book',
+            'bi-cloud-arrow-up'   => 'i-Cloud-Upload',
+            'bi-qr-code'          => 'i-Bar-Code',
+            'bi-broadcast'        => 'i-Wifi',
         ];
 
         return $map[$biIcon] ?? 'i-Gear';
@@ -142,7 +203,9 @@ class TenantLimitsService
             $unlimited = $max < 0;
             $current = 0;
 
-            if (class_exists($meta['model'])) {
+            if ($meta['monthly'] ?? false) {
+                $current = $this->monthlyUsage($key);
+            } elseif (! empty($meta['model']) && class_exists($meta['model'])) {
                 try {
                     $current = $meta['model']::count();
                 } catch (\Throwable $e) {
@@ -178,5 +241,93 @@ class TenantLimitsService
             'limits'    => $limits,
             'features'  => $features,
         ];
+    }
+
+    /**
+     * Data for the in-app subscription reminder banner, or null when nothing
+     * should be shown. Mirrors the email/SMS reminder rules: gated by the
+     * super-admin "banner" channel + the configured threshold window.
+     */
+    public function getSubscriptionBanner(): ?array
+    {
+        $sub = $this->resolveSubscription();
+        if (! $sub) {
+            return null;
+        }
+
+        $setting = GeneralSetting::instance();
+
+        if (! $setting->reminderChannelEnabled('banner')) {
+            return null;
+        }
+
+        $threshold = $setting->bannerThresholdDays();
+        $planName  = $sub->plan?->name ?? '';
+
+        // 1) Trial ending soon.
+        if ($setting->trialRemindersEnabled() && $sub->isOnTrial() && $sub->trial_ends_at) {
+            $days = (int) now()->startOfDay()->diffInDays($sub->trial_ends_at->copy()->startOfDay(), false);
+            if ($days >= 0 && $days <= $threshold) {
+                return $this->bannerPayload('trial', $days <= 1 ? 'danger' : 'warning', $days, $sub->trial_ends_at, $planName);
+            }
+        }
+
+        // 2) Paid subscription expired (past end date, awaiting the daily flip)
+        //    or expiring within the threshold window.
+        if ($setting->remindersEnabled() && $sub->ends_at && ! $sub->isOnTrial()) {
+            if ($sub->ends_at->isPast()) {
+                return $this->bannerPayload('expired', 'danger', 0, $sub->ends_at, $planName);
+            }
+
+            $days = (int) now()->startOfDay()->diffInDays($sub->ends_at->copy()->startOfDay(), false);
+            if ($days >= 0 && $days <= $threshold) {
+                return $this->bannerPayload('expiry', $days <= 1 ? 'danger' : 'warning', $days, $sub->ends_at, $planName);
+            }
+        }
+
+        return null;
+    }
+
+    protected function bannerPayload(string $type, string $level, int $days, $date, string $planName): array
+    {
+        return [
+            'type'      => $type,             // trial | expiry | expired
+            'level'     => $level,            // warning | danger
+            'days'      => $days,
+            'date'      => $date?->format('M d, Y') ?? '',
+            'ref'       => $date?->toDateString() ?? '',
+            'plan_name' => $planName,
+        ];
+    }
+
+    // ─────────────────────────── WhatsApp quota ───────────────────────────
+
+    /** WhatsApp messages sent by this tenant in the current month. */
+    public function getWhatsappUsage(): int
+    {
+        return $this->monthlyUsage('max_whatsapp_messages');
+    }
+
+    /**
+     * Whether the tenant has hit its monthly WhatsApp message quota.
+     * No active plan = treated as quota reached (cannot send).
+     */
+    public function whatsappQuotaReached(): bool
+    {
+        return $this->hasReachedLimit('max_whatsapp_messages');
+    }
+
+    /**
+     * Remaining WhatsApp messages this month, or null when unlimited.
+     */
+    public function getWhatsappRemaining(): ?int
+    {
+        $max = $this->getMaxAllowed('max_whatsapp_messages');
+
+        if ($max === null) {
+            return null; // unlimited
+        }
+
+        return max(0, $max - $this->getWhatsappUsage());
     }
 }

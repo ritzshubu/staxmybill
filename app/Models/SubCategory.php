@@ -24,6 +24,12 @@ class SubCategory extends Model
     {
         return $this->belongsTo(Category::class, 'category_id');
     }
+
+    public function products()
+    {
+        return $this->belongsToMany(Product::class, 'product_subcategory', 'sub_category_id', 'product_id')
+            ->withTimestamps();
+    }
 }
 
 

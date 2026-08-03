@@ -10,7 +10,7 @@
             <p class="text-muted mb-0">{{ $t('Download_invoices') || 'Download your subscription invoices.' }}</p>
           </div>
           <router-link to="/app/billing/current-plan" class="btn btn-outline-secondary btn-sm">
-            <i class="i-Arrow-Left mr-1"></i> {{ $t('Current_Plan') || 'Current Plan' }}
+            <lucide-icon name="arrow-left" class="mr-1" /> {{ $t('Current_Plan') || 'Current Plan' }}
           </router-link>
         </div>
       </div>
@@ -18,7 +18,7 @@
       <!-- Invoices table -->
       <div class="billing-card">
         <div class="billing-card-header d-flex align-items-center justify-content-between">
-          <span><i class="i-File mr-2"></i>{{ $t('Invoice_List') || 'Invoice List' }}</span>
+          <span><lucide-icon name="file" class="mr-2" />{{ $t('Invoice_List') || 'Invoice List' }}</span>
           <span class="text-muted small">{{ total }} {{ $t('invoices') || 'invoice(s)' }}</span>
         </div>
 
@@ -40,7 +40,7 @@
                 <td class="td-billing"><span class="fw-bold">{{ inv.invoice_number || '—' }}</span></td>
                 <td class="td-billing">{{ inv.plan_name }}</td>
                 <td class="td-billing">
-                  <span class="fw-bold">${{ inv.total.toFixed(2) }}</span>
+                  <span class="fw-bold">{{ currencySymbol }}{{ inv.total.toFixed(2) }}</span>
                   <span class="text-muted small">{{ inv.currency }}</span>
                 </td>
                 <td class="td-billing">{{ inv.gateway_label }}</td>
@@ -50,7 +50,7 @@
                   <button @click="downloadPdf(inv)"
                      :disabled="inv._downloading"
                      class="btn btn-outline-primary btn-sm download-btn">
-                    <i :class="inv._downloading ? 'spinner-border spinner-border-sm' : 'i-Download'" class="mr-1"></i>
+                    <lucide-icon v-if="!inv._downloading" name="download" class="mr-1" /><span v-else class="spinner-border spinner-border-sm mr-1"></span>
                     {{ inv._downloading ? $t('Downloading') || 'Downloading…' : $t('PDF') || 'PDF' }}
                   </button>
                 </td>
@@ -60,7 +60,7 @@
         </div>
 
         <div v-else class="text-center py-5">
-          <i class="i-File text-muted billing-empty-state-icon"></i>
+          <lucide-icon name="file" class="text-muted billing-empty-state-icon" />
           <p class="text-muted mt-2">{{ $t('No_invoices') || 'No invoices yet.' }}</p>
         </div>
 
@@ -97,6 +97,7 @@ export default {
       currentPage: 1,
       lastPage: 1,
       total: 0,
+      currencySymbol: "$",
     };
   },
   created() {
@@ -113,6 +114,7 @@ export default {
           params: { page: page || 1, per_page: 15 },
         });
         this.invoices = data.invoices;
+        this.currencySymbol = data.currency_symbol || "$";
         this.currentPage = data.current_page;
         this.lastPage = data.last_page;
         this.total = data.total;

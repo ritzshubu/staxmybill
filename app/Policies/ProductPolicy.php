@@ -183,6 +183,72 @@ class ProductPolicy
         return $user->hasRole($permission->roles);
     }
 
+    public function batch_view(User $user)
+    {
+        $permission = Permission::where('name', 'batch_view')->first();
+
+        if (!$permission) {
+            return false;
+        }
+
+        return $user->hasRole($permission->roles);
+    }
+
+    public function batch_manage(User $user)
+    {
+        $permission = Permission::where('name', 'batch_manage')->first();
+
+        if (!$permission) {
+            return false;
+        }
+
+        return $user->hasRole($permission->roles);
+    }
+
+    public function batch_writeoff(User $user)
+    {
+        $permission = Permission::where('name', 'batch_writeoff')->first();
+
+        if (!$permission) {
+            return false;
+        }
+
+        return $user->hasRole($permission->roles);
+    }
+
+    public function batch_force_override(User $user)
+    {
+        $permission = Permission::where('name', 'batch_force_override')->first();
+
+        if (!$permission) {
+            return false;
+        }
+
+        return $user->hasRole($permission->roles);
+    }
+
+    public function expiry_report(User $user)
+    {
+        $permission = Permission::where('name', 'expiry_report')->first();
+
+        if (!$permission) {
+            return false;
+        }
+
+        return $user->hasRole($permission->roles);
+    }
+
+    public function Batch_Register_Report(User $user)
+    {
+        $permission = Permission::where('name', 'Batch_Register_Report')->first();
+
+        if (!$permission) {
+            return false;
+        }
+
+        return $user->hasRole($permission->roles);
+    }
+
     /**
      * Determine whether the user can restore the model.
      *

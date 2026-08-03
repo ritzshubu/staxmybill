@@ -25,5 +25,7 @@ class VerifyCsrfToken extends Middleware
         'api/portal/*',
         // Payment gateway webhooks: signed by the gateway; no session/CSRF context.
         'webhook/*',
+        // WhatsApp Cloud API webhook: signed by Meta (X-Hub-Signature-256); no session/CSRF context.
+        'whatsapp/webhook/*',
     ];
 }

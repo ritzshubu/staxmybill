@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Mail\CustomEmail;
+use App\Services\BatchService;
+use App\Services\PromotionEngine;
+use App\Services\SerialNumberService;
 use App\Models\Account;
 use App\Models\Client;
 use App\Models\EmailMessage;
@@ -10,8 +13,11 @@ use App\Models\PaymentMethod;
 use App\Models\PaymentSale;
 use App\Models\PosSetting;
 use App\Models\Product;
+use App\Models\ProductPack;
 use App\Models\product_warehouse;
 use App\Models\ProductVariant;
+use App\Models\Promotion;
+use App\Models\PromotionUsage;
 use App\Models\Quotation;
 use App\Models\Role;
 use App\Models\Sale;
@@ -35,6 +41,7 @@ use GuzzleHttp\Client as Client_guzzle;
 use GuzzleHttp\Client as Client_termi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Infobip\Api\SendSmsApi;
@@ -70,7 +77,7 @@ class SalesController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $helpers = new helpers;
         // Filter fields With Params to retrieve
         $param = [
@@ -154,9 +161,9 @@ class SalesController extends BaseController
             $item['client_tele'] = $Sale['client']['phone'];
             $item['client_code'] = $Sale['client']['code'];
             $item['client_adr'] = $Sale['client']['adresse'];
-            $item['GrandTotal'] = number_format($Sale['GrandTotal'], 2, '.', '');
-            $item['paid_amount'] = number_format($Sale['paid_amount'], 2, '.', '');
-            $item['due'] = number_format($item['GrandTotal'] - $item['paid_amount'], 2, '.', '');
+            $item['GrandTotal'] = number_format($Sale['GrandTotal'], helpers::price_decimals(), '.', '');
+            $item['paid_amount'] = number_format($Sale['paid_amount'], helpers::price_decimals(), '.', '');
+            $item['due'] = number_format($item['GrandTotal'] - $item['paid_amount'], helpers::price_decimals(), '.', '');
             $item['payment_status'] = $Sale['payment_statut'];
 
             if (SaleReturn::where('sale_id', $Sale['id'])->where('deleted_at', '=', null)->exists()) {
@@ -176,7 +183,7 @@ class SalesController extends BaseController
             $data[] = $item;
         }
 
-        $stripe_key = config('app.STRIPE_KEY');
+        $stripe_key = \App\Models\PaymentSetting::current()->stripe_key;
         $customers = client::where('deleted_at', '=', null)->get(['id', 'name']);
         $accounts = Account::where('deleted_at', '=', null)->orderBy('id', 'desc')->get(['id', 'account_name']);
         $payment_methods = PaymentMethod::whereNull('deleted_at')->get(['id', 'name']);
@@ -212,7 +219,28 @@ class SalesController extends BaseController
             'warehouse_id' => 'required',
         ]);
 
-        $sale = \DB::transaction(function () use ($request) {
+        // Multi-Pack Selling: a completed sale deducts quantity × pack_multiplier
+        // base units per pack — reject if that would oversell.
+        if ($request->statut === 'completed') {
+            $this->assertPackStockSufficient($request);
+        }
+
+        // Re-evaluate promotions server-side so the client can't fabricate a discount.
+        $promotionResult = app(PromotionEngine::class)->applyTo([
+            'warehouse_id' => (int) $request->warehouse_id,
+            'subtotal'     => (float) ($request->input('promotion_subtotal', 0)),
+            'item_count'   => (int) ($request->input('promotion_item_count', 0)),
+            'product_ids'  => array_map('intval', (array) $request->input('promotion_product_ids', [])),
+            'product_subtotals' => (array) $request->input('promotion_product_subtotals', []),
+            'code'         => $request->input('promotion_code'),
+            'client_id'    => $request->input('client_id'),
+            'now'          => Carbon::now(),
+        ]);
+        $promotionDiscount = (float) ($promotionResult['total_discount'] ?? 0);
+        $promotionCodeApplied = trim((string) $request->input('promotion_code', '')) ?: null;
+        $appliedPromotions = $promotionResult['applied'] ?? [];
+
+        $sale = \DB::transaction(function () use ($request, $promotionDiscount, $promotionCodeApplied, $appliedPromotions) {
             $helpers = new helpers;
             $order = new Sale;
 
@@ -226,6 +254,8 @@ class SalesController extends BaseController
             $order->tax_rate = $request->tax_rate;
             $order->TaxNet = $request->TaxNet;
             $order->discount = $request->discount;
+            $order->promotion_discount = $promotionDiscount;
+            $order->promotion_code = $promotionCodeApplied;
             // Ensure order-level discount method is saved: '1' for percentage, '2' for fixed
             $order->discount_Method = $request->has('discount_Method') ? (string) $request->discount_Method : '2';
             $order->shipping = $request->shipping;
@@ -236,13 +266,39 @@ class SalesController extends BaseController
             $order->sales_agent_id = $request->sales_agent_id ?? null;
             $order->save();
 
+            // Record one promotion_usages row per applied promotion so caps and
+            // reports stay accurate.
+            foreach ($appliedPromotions as $applied) {
+                PromotionUsage::create([
+                    'promotion_id'    => (int) $applied['id'],
+                    'sale_id'         => $order->id,
+                    'client_id'       => $request->client_id ?: null,
+                    'warehouse_id'    => $order->warehouse_id ?: null,
+                    'discount_amount' => (float) $applied['amount'],
+                    'code'            => $applied['code'] ?? $promotionCodeApplied,
+                    'used_at'         => Carbon::now(),
+                ]);
+            }
+
             $data = $request['details'];
             $total_points_earned = 0;
+            $inputDetailsForBatches = [];
             foreach ($data as $key => $value) {
 
                 $product = Product::find($value['product_id']);
                 $unit = Unit::where('id', $value['sale_unit_id'])->first();
                 $total_points_earned += $value['quantity'] * $product->points;
+
+                // Multi-Pack Selling: a selected pack multiplies the base-unit
+                // stock movement. Defaults to 1 so non-pack lines are unchanged.
+                $packMultiplier = isset($value['pack_multiplier']) && (float) $value['pack_multiplier'] > 0
+                    ? (float) $value['pack_multiplier'] : 1;
+                $packQty = $value['quantity'] * $packMultiplier;
+
+                $inputDetailsForBatches[] = [
+                    'product_id' => (int) $value['product_id'],
+                    'batches' => isset($value['batches']) && is_array($value['batches']) ? $value['batches'] : [],
+                ];
 
                 $baseDate = $request->date ? \Carbon\Carbon::parse($request->date) : now();
                 $warrantyGuarantee = SaleDetail::computeWarrantyGuaranteeDates($product, $baseDate);
@@ -260,8 +316,11 @@ class SalesController extends BaseController
                     'product_id' => $value['product_id'],
                     'product_variant_id' => $value['product_variant_id'] ? $value['product_variant_id'] : null,
                     'total' => $value['subtotal'],
-                    'imei_number' => $value['imei_number'],
+                    'imei_number' => $this->resolveImeiString($value),
                     'price_type' => isset($value['price_type']) ? $value['price_type'] : 'retail',
+                    'product_pack_id' => isset($value['product_pack_id']) && $value['product_pack_id'] ? (int) $value['product_pack_id'] : null,
+                    'pack_multiplier' => $packMultiplier,
+                    'pack_name' => $value['pack_name'] ?? null,
                 ], $warrantyGuarantee);
 
                 if ($order->statut == 'completed') {
@@ -274,9 +333,9 @@ class SalesController extends BaseController
 
                         if ($unit && $product_warehouse) {
                             if ($unit->operator == '/') {
-                                $product_warehouse->qte -= $value['quantity'] / $unit->operator_value;
+                                $product_warehouse->qte -= $packQty / $unit->operator_value;
                             } else {
-                                $product_warehouse->qte -= $value['quantity'] * $unit->operator_value;
+                                $product_warehouse->qte -= $packQty * $unit->operator_value;
                             }
                             $product_warehouse->save();
                         }
@@ -289,9 +348,9 @@ class SalesController extends BaseController
 
                         if ($unit && $product_warehouse) {
                             if ($unit->operator == '/') {
-                                $product_warehouse->qte -= $value['quantity'] / $unit->operator_value;
+                                $product_warehouse->qte -= $packQty / $unit->operator_value;
                             } else {
-                                $product_warehouse->qte -= $value['quantity'] * $unit->operator_value;
+                                $product_warehouse->qte -= $packQty * $unit->operator_value;
                             }
                             $product_warehouse->save();
                         }
@@ -299,6 +358,30 @@ class SalesController extends BaseController
                 }
             }
             SaleDetail::insert($orderDetails);
+
+            // Apply batch consumption for batch-tracked products (only when completed).
+            $batchService = app(BatchService::class);
+            if ($batchService->isSupported() && $order->statut === 'completed') {
+                $persistedDetails = SaleDetail::where('sale_id', $order->id)
+                    ->orderBy('id', 'asc')
+                    ->get();
+                $batchService->applyForSale($order, $inputDetailsForBatches, $persistedDetails);
+            }
+
+            // Serial / IMEI: mark selected serials as sold (only on completed sales).
+            $serialService = app(SerialNumberService::class);
+            if ($serialService->isSupported() && $order->statut === 'completed') {
+                $persistedSerials = SaleDetail::where('sale_id', $order->id)
+                    ->orderBy('id', 'asc')
+                    ->get();
+                foreach (array_values($data) as $i => $row) {
+                    $detail = $persistedSerials->get($i);
+                    if (! $detail) {
+                        continue;
+                    }
+                    $serialService->sellOnSale($order, $detail, $row['serial_numbers'] ?? null);
+                }
+            }
 
             $user = Auth::user();
             // New way: Check user's record_view field (user-level boolean)
@@ -401,16 +484,23 @@ class SalesController extends BaseController
         // Calculate commissions when sale is completed
         if ($sale->statut === 'completed') {
             try {
-                app(\App\Services\CommissionService::class)->calculateForSale($sale);
+                // Use a fresh instance: paid_amount/payment_statut were written to a
+                // separately-loaded Sale instance inside the transaction, so the in-memory
+                // $sale (the returned $order) still has a stale paid_amount of 0. Without
+                // this, a "Paid Amount" source rule computes a base of 0 and creates nothing.
+                app(\App\Services\CommissionService::class)->calculateForSale($sale->fresh());
             } catch (\Throwable $e) {
                 \Log::warning('Commission calculation failed (non-blocking): '.$e->getMessage(), ['sale_id' => $sale->id]);
             }
         }
 
+        // Fire the WhatsApp "invoice created" automation (non-blocking).
+        \App\Services\WhatsAppNotifier::saleCreated($sale);
+
         // (at the very end of your store() method, after the transaction)
         $qboSync = 'skipped';
         try {
-            $realmGuess = $sale->quickbooks_realm_id ?: env('QUICKBOOKS_REALM_ID'); // may be null
+            $realmGuess = $sale->quickbooks_realm_id ?: \App\Models\QuickBooksSetting::values()['realm_id']; // may be null
 
             if (class_exists(\App\Jobs\SyncSaleToQuickBooks::class)) {
                 \App\Jobs\SyncSaleToQuickBooks::dispatch($sale->id, $realmGuess)->afterCommit();
@@ -448,12 +538,41 @@ class SalesController extends BaseController
             $qboSync = 'failed';
         }
 
+        // ZATCA Phase 2: report/clear the invoice (non-blocking; the job is a
+        // no-op unless the tenant enabled Phase 2 and finished onboarding).
+        try {
+            \App\Jobs\SubmitDocumentToZatca::dispatch(\App\Models\Sale::class, $sale->id)->afterCommit();
+        } catch (\Throwable $e) {
+            \Log::warning('ZATCA submit dispatch failed (non-blocking): '.$e->getMessage(), ['sale_id' => $sale->id]);
+        }
+
         return response()->json([
             'success' => true,
             'sale_id' => $sale->id,
             'quickbooks_invoice_id' => $sale->quickbooks_invoice_id,
             'qbo_sync' => $qboSync,
         ]);
+    }
+
+    /**
+     * Back-compat: collapse a detail row's serial_numbers (array or delimited
+     * string) into the legacy comma-separated imei_number text column so existing
+     * invoice/receipt templates keep working. Falls back to the raw imei_number.
+     */
+    private function resolveImeiString($value)
+    {
+        $serials = $value['serial_numbers'] ?? null;
+        if (is_string($serials)) {
+            $serials = preg_split('/[\r\n,;\t]+/', $serials) ?: [];
+        }
+        if (is_array($serials)) {
+            $clean = array_values(array_filter(array_map(fn ($s) => trim((string) $s), $serials), fn ($s) => $s !== ''));
+            if (! empty($clean)) {
+                return implode(',', $clean);
+            }
+        }
+
+        return $value['imei_number'] ?? null;
     }
 
     // ------------- UPDATE SALE -----------
@@ -514,6 +633,23 @@ class SalesController extends BaseController
                     $new_products_id[] = $new_detail['id'];
                 }
 
+                // Reverse batch consumption for the old (completed) state of the sale BEFORE
+                // deleting any detail rows or restoring product_warehouse stock. This releases
+                // ProductBatch.qty and clears sale_detail_batches pivots so the new state can
+                // be reapplied cleanly below.
+                $batchService = app(BatchService::class);
+                if ($batchService->isSupported() && $current_Sale->statut == 'completed') {
+                    $batchService->reverseForSaleDetails($old_sale_details);
+                }
+
+                // Serial / IMEI: only touch the serial ledger when the edit payload
+                // actually carries serials (forms without serial UI must not disturb them).
+                $serialService = app(SerialNumberService::class);
+                $serialPayloadPresent = $serialService->payloadHasSerials($new_sale_details);
+                if ($serialService->isSupported() && $serialPayloadPresent && $current_Sale->statut == 'completed') {
+                    $serialService->reverseForSaleDetails($old_sale_details);
+                }
+
                 // Init Data with old Parametre
                 $old_products_id = [];
                 foreach ($old_sale_details as $key => $value) {
@@ -534,6 +670,11 @@ class SalesController extends BaseController
 
                     }
 
+                    // Multi-Pack Selling: reverse using the pack multiplier snapshot
+                    // stored on the original line (defaults to 1 for legacy rows).
+                    $oldPackMultiplier = (float) ($value['pack_multiplier'] ?? 0) > 0 ? (float) $value['pack_multiplier'] : 1;
+                    $oldPackQty = $value['quantity'] * $oldPackMultiplier;
+
                     if ($current_Sale->statut == 'completed') {
 
                         if ($value['product_variant_id'] !== null) {
@@ -545,9 +686,9 @@ class SalesController extends BaseController
 
                             if ($product_warehouse && $old_unit) {
                                 if ($old_unit->operator == '/') {
-                                    $product_warehouse->qte += $value['quantity'] / $old_unit->operator_value;
+                                    $product_warehouse->qte += $oldPackQty / $old_unit->operator_value;
                                 } else {
-                                    $product_warehouse->qte += $value['quantity'] * $old_unit->operator_value;
+                                    $product_warehouse->qte += $oldPackQty * $old_unit->operator_value;
                                 }
                                 $product_warehouse->save();
                             }
@@ -559,9 +700,9 @@ class SalesController extends BaseController
                                 ->first();
                             if ($product_warehouse && $old_unit) {
                                 if ($old_unit->operator == '/') {
-                                    $product_warehouse->qte += $value['quantity'] / $old_unit->operator_value;
+                                    $product_warehouse->qte += $oldPackQty / $old_unit->operator_value;
                                 } else {
-                                    $product_warehouse->qte += $value['quantity'] * $old_unit->operator_value;
+                                    $product_warehouse->qte += $oldPackQty * $old_unit->operator_value;
                                 }
                                 $product_warehouse->save();
                             }
@@ -576,6 +717,7 @@ class SalesController extends BaseController
 
                 // Update Data with New request
                 $total_points_earned = 0;
+                $newPersistedDetails = [];
                 foreach ($new_sale_details as $prd => $prod_detail) {
 
                     $product = Product::find($prod_detail['product_id']);
@@ -585,6 +727,11 @@ class SalesController extends BaseController
 
                     if ($prod_detail['sale_unit_id'] !== null || $get_type_product == 'is_service') {
                         $unit_prod = Unit::where('id', $prod_detail['sale_unit_id'])->first();
+
+                        // Multi-Pack Selling: apply the pack multiplier to stock movement
+                        $newPackMultiplier = isset($prod_detail['pack_multiplier']) && (float) $prod_detail['pack_multiplier'] > 0
+                            ? (float) $prod_detail['pack_multiplier'] : 1;
+                        $newPackQty = $prod_detail['quantity'] * $newPackMultiplier;
 
                         if ($request['statut'] == 'completed') {
 
@@ -597,9 +744,9 @@ class SalesController extends BaseController
 
                                 if ($product_warehouse && $unit_prod) {
                                     if ($unit_prod->operator == '/') {
-                                        $product_warehouse->qte -= $prod_detail['quantity'] / $unit_prod->operator_value;
+                                        $product_warehouse->qte -= $newPackQty / $unit_prod->operator_value;
                                     } else {
-                                        $product_warehouse->qte -= $prod_detail['quantity'] * $unit_prod->operator_value;
+                                        $product_warehouse->qte -= $newPackQty * $unit_prod->operator_value;
                                     }
                                     $product_warehouse->save();
                                 }
@@ -612,9 +759,9 @@ class SalesController extends BaseController
 
                                 if ($product_warehouse && $unit_prod) {
                                     if ($unit_prod->operator == '/') {
-                                        $product_warehouse->qte -= $prod_detail['quantity'] / $unit_prod->operator_value;
+                                        $product_warehouse->qte -= $newPackQty / $unit_prod->operator_value;
                                     } else {
-                                        $product_warehouse->qte -= $prod_detail['quantity'] * $unit_prod->operator_value;
+                                        $product_warehouse->qte -= $newPackQty * $unit_prod->operator_value;
                                     }
                                     $product_warehouse->save();
                                 }
@@ -634,7 +781,10 @@ class SalesController extends BaseController
                         $orderDetails['product_id'] = $prod_detail['product_id'];
                         $orderDetails['product_variant_id'] = $prod_detail['product_variant_id'];
                         $orderDetails['total'] = $prod_detail['subtotal'];
-                        $orderDetails['imei_number'] = $prod_detail['imei_number'];
+                        $orderDetails['imei_number'] = $this->resolveImeiString($prod_detail);
+                        $orderDetails['product_pack_id'] = isset($prod_detail['product_pack_id']) && $prod_detail['product_pack_id'] ? (int) $prod_detail['product_pack_id'] : null;
+                        $orderDetails['pack_multiplier'] = $newPackMultiplier;
+                        $orderDetails['pack_name'] = $prod_detail['pack_name'] ?? null;
 
                         $baseDate = ! empty($request['date']) ? \Carbon\Carbon::parse($request['date']) : now();
                         $wg = SaleDetail::computeWarrantyGuaranteeDates($product, $baseDate);
@@ -644,11 +794,35 @@ class SalesController extends BaseController
                         if (! in_array($prod_detail['id'], $old_products_id)) {
                             $orderDetails['date'] = $request['date'];
                             $orderDetails['sale_unit_id'] = $unit_prod ? $unit_prod->id : null;
-                            SaleDetail::Create($orderDetails);
+                            $persistedDetail = SaleDetail::Create($orderDetails);
                         } else {
                             SaleDetail::where('id', $prod_detail['id'])->update($orderDetails);
+                            $persistedDetail = SaleDetail::find($prod_detail['id']);
                         }
+                        $newPersistedDetails[$prd] = $persistedDetail;
+                    } else {
+                        $newPersistedDetails[$prd] = null;
                     }
+                }
+
+                // Apply batch consumption for the new (completed) state. If the request
+                // carries explicit batch picks per line, those are consumed; otherwise
+                // the line qty is auto-filled via FEFO. The local sale's warehouse_id is
+                // temporarily updated so the service looks up batches in the right warehouse
+                // before the main update() below persists it.
+                if ($batchService->isSupported() && $request['statut'] == 'completed') {
+                    $current_Sale->warehouse_id = (int) $request->warehouse_id;
+                    $batchService->applyForSaleWithAutoFallback(
+                        $current_Sale,
+                        $new_sale_details,
+                        $newPersistedDetails
+                    );
+                }
+
+                // Serial / IMEI: re-sell the selected serials for the new (completed) state.
+                if ($serialService->isSupported() && $serialPayloadPresent && $request['statut'] == 'completed') {
+                    $current_Sale->warehouse_id = (int) $request->warehouse_id;
+                    $serialService->resellSaleSerials($current_Sale, $new_sale_details, $newPersistedDetails);
                 }
 
                 // -------------------- Loyalty points update (edit) --------------------
@@ -914,7 +1088,9 @@ class SalesController extends BaseController
                     $unit = $d->sale_unit_id ? \App\Models\Unit::find($d->sale_unit_id)
                                             : optional($product->unitSale);
 
-                    $qty = (float) $d->quantity;
+                    // Multi-Pack Selling: restock using the pack multiplier snapshot.
+                    $packMul = (float) ($d->pack_multiplier ?? 0) > 0 ? (float) $d->pack_multiplier : 1;
+                    $qty = (float) $d->quantity * $packMul;
                     $opv = max((float) ($unit->operator_value ?? 1), 1);
                     $addQ = ($unit && $unit->operator === '/') ? ($qty / $opv) : ($qty * $opv);
 
@@ -952,6 +1128,18 @@ class SalesController extends BaseController
             // Delete shipment if exists
             if ($ship = \App\Models\Shipment::where('sale_id', $id)->first()) {
                 $ship->delete();
+            }
+
+            // Reverse batch consumption (adds qty back to product_batches, removes pivot rows).
+            $batchService = app(BatchService::class);
+            if ($batchService->isSupported() && $current->statut === 'completed') {
+                $batchService->reverseForSaleDetails($current->details);
+            }
+
+            // Serial / IMEI: release sold serials back to available stock.
+            $serialService = app(SerialNumberService::class);
+            if ($serialService->isSupported() && $current->statut === 'completed') {
+                $serialService->reverseForSaleDetails($current->details);
             }
 
             // Delete details
@@ -1078,6 +1266,20 @@ class SalesController extends BaseController
                         // Check If User->id === current_Sale->id
                         $this->authorizeForUser($request->user('api'), 'check_record', $current_Sale);
                     }
+
+                    // Pharmacy: reverse batch consumption (adds qty back to product_batches,
+                    // removes pivot rows) before warehouse stock is restored below.
+                    $batchService = app(BatchService::class);
+                    if ($batchService->isSupported() && $current_Sale->statut === 'completed') {
+                        $batchService->reverseForSaleDetails($old_sale_details);
+                    }
+
+                    // Serial / IMEI: release sold serials back to available stock.
+                    $serialService = app(SerialNumberService::class);
+                    if ($serialService->isSupported() && $current_Sale->statut === 'completed') {
+                        $serialService->reverseForSaleDetails($old_sale_details);
+                    }
+
                     foreach ($old_sale_details as $key => $value) {
 
                         // check if detail has sale_unit_id Or Null
@@ -1094,6 +1296,10 @@ class SalesController extends BaseController
 
                         }
 
+                        // Multi-Pack Selling: restock using the pack multiplier snapshot.
+                        $selPackMul = (float) ($value['pack_multiplier'] ?? 0) > 0 ? (float) $value['pack_multiplier'] : 1;
+                        $selPackQty = $value['quantity'] * $selPackMul;
+
                         if ($current_Sale->statut == 'completed') {
 
                             if ($value['product_variant_id'] !== null) {
@@ -1105,9 +1311,9 @@ class SalesController extends BaseController
 
                                 if ($product_warehouse && $old_unit) {
                                     if ($old_unit->operator == '/') {
-                                        $product_warehouse->qte += $value['quantity'] / $old_unit->operator_value;
+                                        $product_warehouse->qte += $selPackQty / $old_unit->operator_value;
                                     } else {
-                                        $product_warehouse->qte += $value['quantity'] * $old_unit->operator_value;
+                                        $product_warehouse->qte += $selPackQty * $old_unit->operator_value;
                                     }
                                     $product_warehouse->save();
                                 }
@@ -1119,9 +1325,9 @@ class SalesController extends BaseController
                                     ->first();
                                 if ($product_warehouse && $old_unit) {
                                     if ($old_unit->operator == '/') {
-                                        $product_warehouse->qte += $value['quantity'] / $old_unit->operator_value;
+                                        $product_warehouse->qte += $selPackQty / $old_unit->operator_value;
                                     } else {
-                                        $product_warehouse->qte += $value['quantity'] * $old_unit->operator_value;
+                                        $product_warehouse->qte += $selPackQty * $old_unit->operator_value;
                                     }
                                     $product_warehouse->save();
                                 }
@@ -1221,9 +1427,9 @@ class SalesController extends BaseController
         $sale_details['client_adr'] = $sale_data['client']->adresse;
         $sale_details['client_email'] = $sale_data['client']->email;
         $sale_details['client_tax'] = $sale_data['client']->tax_number;
-        $sale_details['GrandTotal'] = number_format($sale_data->GrandTotal, 2, '.', '');
-        $sale_details['paid_amount'] = number_format($sale_data->paid_amount, 2, '.', '');
-        $sale_details['due'] = number_format($sale_details['GrandTotal'] - $sale_details['paid_amount'], 2, '.', '');
+        $sale_details['GrandTotal'] = number_format($sale_data->GrandTotal, helpers::price_decimals(), '.', '');
+        $sale_details['paid_amount'] = number_format($sale_data->paid_amount, helpers::price_decimals(), '.', '');
+        $sale_details['due'] = number_format($sale_details['GrandTotal'] - $sale_details['paid_amount'], helpers::price_decimals(), '.', '');
         $sale_details['payment_status'] = $sale_data->payment_statut;
         $sale_details['discount_from_points'] = $sale_data->discount_from_points ?? 0;
 
@@ -1234,6 +1440,10 @@ class SalesController extends BaseController
         } else {
             $sale_details['sale_has_return'] = 'no';
         }
+
+        // Preload existing batch pivots for this sale's details (pharmacy/batch module).
+        $saleBatchesByDetail = app(\App\Services\BatchService::class)
+            ->batchesForSaleDetails($sale_data['details']);
 
         foreach ($sale_data['details'] as $detail) {
 
@@ -1290,6 +1500,12 @@ class SalesController extends BaseController
 
             $data['is_imei'] = $detail['product']['is_imei'];
             $data['imei_number'] = $detail->imei_number;
+            $data['is_batch_tracked'] = (bool) ($detail['product']['is_batch_tracked'] ?? false);
+            $data['batches'] = $saleBatchesByDetail[(int) $detail->id] ?? [];
+
+            // Multi-Pack Selling: pack name + total pieces (quantity × multiplier).
+            $data['pack_name'] = $detail->pack_name;
+            $data['pack_multiplier'] = $detail->pack_multiplier !== null ? (float) $detail->pack_multiplier : 1;
 
             $details[] = $data;
         }
@@ -1318,17 +1534,37 @@ class SalesController extends BaseController
         $item['id'] = $sale->id;
         $item['Ref'] = $sale->Ref;
         $item['date'] = $sale->date.' '.$sale->time;
-        $item['discount'] = number_format($sale->discount, 2, '.', '');
+        $item['discount'] = number_format($sale->discount, helpers::price_decimals(), '.', '');
         $item['discount_Method'] = $sale->discount_Method ?? '2'; // '1' for percentage, '2' for fixed
-        $item['discount_from_points'] = number_format($sale->discount_from_points ?? 0, 2, '.', ''); // Include points discount for receipt display
-        $item['shipping'] = number_format($sale->shipping, 2, '.', '');
-        $item['taxe'] = number_format($sale->TaxNet, 2, '.', '');
+        $item['discount_from_points'] = number_format($sale->discount_from_points ?? 0, helpers::price_decimals(), '.', ''); // Include points discount for receipt display
+        $item['promotion_discount'] = number_format($sale->promotion_discount ?? 0, helpers::price_decimals(), '.', '');
+        $item['promotion_code'] = $sale->promotion_code ?? null;
+        // Per-promotion breakdown for the receipt: each applied promotion gets
+        // its own line with the promotion name + amount. Falls back gracefully
+        // to the single `promotion_discount` row for older sales that have no
+        // promotion_usages records.
+        $item['promotions'] = PromotionUsage::with('promotion:id,name,code')
+            ->where('sale_id', $sale->id)
+            ->orderBy('id', 'asc')
+            ->get()
+            ->map(function ($u) {
+                return [
+                    'id'     => (int) $u->promotion_id,
+                    'name'   => $u->promotion ? $u->promotion->name : null,
+                    'code'   => $u->code,
+                    'amount' => number_format((float) $u->discount_amount, helpers::price_decimals(), '.', ''),
+                ];
+            })
+            ->all();
+        $item['shipping'] = number_format($sale->shipping, helpers::price_decimals(), '.', '');
+        $item['taxe'] = number_format($sale->TaxNet, helpers::price_decimals(), '.', '');
         $item['tax_rate'] = $sale->tax_rate;
         $item['client_name'] = $sale['client']->name;
         $item['warehouse_name'] = $sale['warehouse']->name;
         $item['seller_name'] = $sale['user']->username;
-        $item['GrandTotal'] = number_format($sale->GrandTotal, 2, '.', '');
-        $item['paid_amount'] = number_format($sale->paid_amount, 2, '.', '');
+        $item['GrandTotal'] = number_format($sale->GrandTotal, helpers::price_decimals(), '.', '');
+        $item['paid_amount'] = number_format($sale->paid_amount, helpers::price_decimals(), '.', '');
+        $item['notes'] = $sale->notes;
 
         foreach ($sale['details'] as $detail) {
 
@@ -1359,12 +1595,28 @@ class SalesController extends BaseController
                 $data['name'] = $detail['product']['name'];
             }
 
-            $data['quantity'] = number_format($detail->quantity, 2, '.', '');
-            $data['total'] = number_format($detail->total, 2, '.', '');
+            $data['quantity'] = number_format($detail->quantity, helpers::price_decimals(), '.', '');
+            $data['total'] = number_format($detail->total, helpers::price_decimals(), '.', '');
             $data['unit_sale'] = $unit ? $unit->ShortName : '';
+
+            // Per-line discount (raw value + method + resolved per-unit currency amount).
+            // Matches the semantics used by PosController: `DiscountNet` is the per-unit
+            // discount amount; multiply by quantity at the receipt rendering site for the line total.
+            $data['price'] = number_format($detail->price, helpers::price_decimals(), '.', '');
+            $data['discount'] = number_format($detail->discount ?? 0, helpers::price_decimals(), '.', '');
+            $data['discount_Method'] = (string) ($detail->discount_method ?? '2');
+            $unitDiscountAmount = ((string) ($detail->discount_method ?? '2')) === '1'
+                ? (float) $detail->price * (float) ($detail->discount ?? 0) / 100
+                : (float) ($detail->discount ?? 0);
+            $data['DiscountNet'] = number_format($unitDiscountAmount, helpers::price_decimals(), '.', '');
 
             $data['is_imei'] = $detail['product']['is_imei'];
             $data['imei_number'] = $detail->imei_number;
+
+            // Multi-Pack Selling: expose the pack so receipts can show the pack
+            // name and the total pieces (quantity × multiplier) sold.
+            $data['pack_name'] = $detail->pack_name;
+            $data['pack_multiplier'] = $detail->pack_multiplier !== null ? (float) $detail->pack_multiplier : 1;
 
             $details[] = $data;
         }
@@ -1378,15 +1630,24 @@ class SalesController extends BaseController
         $pos_settings = PosSetting::where('deleted_at', '=', null)->first();
         $symbol = $helpers->Get_Currency_Code();
 
-        // Build ZATCA QR payload if enabled and VAT number is set
+        // Build ZATCA QR payload if enabled and VAT number is set.
+        // Phase 2: prefer the cryptographically stamped QR (TLV tags 1-9)
+        // stored when the invoice was reported/cleared with Fatoora.
         $zatcaQr = null;
-        if ($settings && (bool) $settings->zatca_enabled && ! empty($settings->vat_number)) {
+        $zatcaDocument = \App\Models\ZatcaDocument::forSource($sale);
+        if ($zatcaDocument && ! empty($zatcaDocument->qr_code)) {
+            $zatcaQr = $zatcaDocument->qr_code;
+        } elseif ($settings && (bool) $settings->zatca_enabled && ! empty($settings->vat_number)) {
             $sellerName = $settings->company_name_ar ?: $settings->CompanyName;
             $timestampIso = ZatcaQr::toIso8601($item['date'], config('app.timezone'));
             $totalWithVat = $item['GrandTotal'];
             $vatAmount = $item['taxe'];
             $zatcaQr = ZatcaQr::generate($sellerName, (string) $settings->vat_number, $timestampIso, (string) $totalWithVat, (string) $vatAmount);
         }
+
+        // Build signed public invoice URL for barcode scanning
+        $invoiceSignature = substr(hash_hmac('sha256', (string) $sale->id, config('app.key')), 0, 32);
+        $publicInvoiceUrl = url('/invoice/' . $sale->id . '/' . $invoiceSignature);
 
         return response()->json([
             'symbol' => $symbol,
@@ -1396,8 +1657,169 @@ class SalesController extends BaseController
             'sale' => $item,
             'details' => $details,
             'zatca_qr' => $zatcaQr,
+            'zatca_status' => $zatcaDocument->status ?? null,
+            'public_invoice_url' => $publicInvoiceUrl,
         ]);
 
+    }
+
+    // ------------- DIRECT NETWORK PRINT (RAW / port 9100) -----------\\
+    // Sends a plain ESC/POS receipt for a sale directly to a configured
+    // network printer. Purely additive: existing client-side print flow
+    // (window.print / PDF popup) is untouched and remains the default.
+    public function Direct_Network_Print_POS(Request $request, $id)
+    {
+        $pos_settings = PosSetting::where('deleted_at', '=', null)->first();
+
+        if (!$pos_settings || !$pos_settings->direct_network_printing) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Direct Network Printing is disabled.',
+            ], 422);
+        }
+
+        $ip = trim((string) ($pos_settings->network_printer_ip ?? ''));
+        $port = (int) ($pos_settings->network_printer_port ?? 9100);
+
+        if ($ip === '' || $port < 1 || $port > 65535) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Network printer IP or port is not configured.',
+            ], 422);
+        }
+
+        $sale = Sale::with('details.product.unitSale', 'client', 'warehouse', 'user')
+            ->where('deleted_at', '=', null)
+            ->findOrFail($id);
+
+        $settings = Setting::where('deleted_at', '=', null)->first();
+        $helpers = new helpers;
+        $symbol = $helpers->Get_Currency_Code();
+
+        $ESC = chr(27);
+        $GS  = chr(29);
+        $LF  = chr(10);
+        $initPrinter = $ESC . '@';
+        $alignCenter = $ESC . 'a' . chr(1);
+        $alignLeft   = $ESC . 'a' . chr(0);
+        $boldOn      = $ESC . 'E' . chr(1);
+        $boldOff     = $ESC . 'E' . chr(0);
+        $cut         = $GS . 'V' . chr(0);
+
+        $width = 42; // Default column width for 80mm thermal. 32 is typical for 58mm.
+        if ($pos_settings && (int) $pos_settings->receipt_paper_size === 58) {
+            $width = 32;
+        }
+
+        $line = str_repeat('-', $width) . $LF;
+        $pad  = function ($left, $right) use ($width) {
+            $left = (string) $left;
+            $right = (string) $right;
+            $space = $width - mb_strlen($left) - mb_strlen($right);
+            if ($space < 1) {
+                return $left . ' ' . $right . chr(10);
+            }
+            return $left . str_repeat(' ', $space) . $right . chr(10);
+        };
+
+        $out  = $initPrinter;
+        $out .= $alignCenter . $boldOn;
+        if ($settings && !empty($settings->CompanyName)) {
+            $out .= $settings->CompanyName . $LF;
+        }
+        $out .= $boldOff;
+        if ($settings && !empty($settings->CompanyAdress)) {
+            $out .= $settings->CompanyAdress . $LF;
+        }
+        if ($settings && !empty($settings->CompanyPhone)) {
+            $out .= $settings->CompanyPhone . $LF;
+        }
+
+        $out .= $alignLeft . $line;
+        $out .= $pad('Ref:', (string) $sale->Ref);
+        $out .= $pad('Date:', (string) ($sale->date . ' ' . $sale->time));
+        $out .= $pad('Client:', (string) (optional($sale->client)->name ?? ''));
+        $out .= $pad('Cashier:', (string) (optional($sale->user)->username ?? ''));
+        $out .= $line;
+
+        foreach ($sale->details as $detail) {
+            $name = '';
+            if ($detail->product_variant_id) {
+                $pv = ProductVariant::where('product_id', $detail->product_id)
+                    ->where('id', $detail->product_variant_id)->first();
+                $name = ($pv ? ('[' . $pv->name . ']') : '') . ($detail->product->name ?? '');
+            } else {
+                $name = $detail->product->name ?? '';
+            }
+            $qty = rtrim(rtrim(number_format((float) $detail->quantity, helpers::price_decimals(), '.', ''), '0'), '.');
+            $total = number_format((float) $detail->total, helpers::price_decimals(), '.', '');
+            $out .= mb_substr($name, 0, $width) . $LF;
+            $out .= $pad('  ' . $qty . ' x', $symbol . ' ' . $total);
+        }
+
+        $out .= $line;
+        $out .= $pad('Subtotal:', $symbol . ' ' . number_format((float) ($sale->GrandTotal - $sale->TaxNet + $sale->discount - $sale->shipping), helpers::price_decimals(), '.', ''));
+        if ((float) $sale->discount > 0) {
+            $out .= $pad('Discount:', '-' . $symbol . ' ' . number_format((float) $sale->discount, helpers::price_decimals(), '.', ''));
+        }
+        // Per-promotion breakdown (name + amount). Falls back to the single
+        // promotion_discount column when no usage rows exist (legacy sales).
+        $promoUsages = PromotionUsage::with('promotion:id,name')
+            ->where('sale_id', $sale->id)
+            ->orderBy('id', 'asc')
+            ->get();
+        if ($promoUsages->isNotEmpty()) {
+            foreach ($promoUsages as $u) {
+                $label = 'Promo (' . ($u->promotion ? mb_substr($u->promotion->name, 0, $width - 16) : '#' . $u->promotion_id) . '):';
+                $out .= $pad($label, '-' . $symbol . ' ' . number_format((float) $u->discount_amount, helpers::price_decimals(), '.', ''));
+            }
+        } elseif ((float) ($sale->promotion_discount ?? 0) > 0) {
+            $out .= $pad('Promo:', '-' . $symbol . ' ' . number_format((float) $sale->promotion_discount, helpers::price_decimals(), '.', ''));
+        }
+        if ((float) $sale->TaxNet > 0) {
+            $out .= $pad('Tax:', $symbol . ' ' . number_format((float) $sale->TaxNet, helpers::price_decimals(), '.', ''));
+        }
+        if ((float) $sale->shipping > 0) {
+            $out .= $pad('Shipping:', $symbol . ' ' . number_format((float) $sale->shipping, helpers::price_decimals(), '.', ''));
+        }
+        $out .= $boldOn . $pad('TOTAL:', $symbol . ' ' . number_format((float) $sale->GrandTotal, helpers::price_decimals(), '.', '')) . $boldOff;
+        $out .= $pad('Paid:', $symbol . ' ' . number_format((float) $sale->paid_amount, helpers::price_decimals(), '.', ''));
+        $due = (float) $sale->GrandTotal - (float) $sale->paid_amount;
+        if ($due > 0) {
+            $out .= $pad('Due:', $symbol . ' ' . number_format($due, helpers::price_decimals(), '.', ''));
+        }
+
+        $out .= $LF . $alignCenter . 'Thank you!' . $LF;
+        $out .= str_repeat($LF, 4);
+        $out .= $cut;
+
+        $errno = 0;
+        $errstr = '';
+        $fp = @fsockopen($ip, $port, $errno, $errstr, 3);
+        if (!$fp) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Could not reach printer at ' . $ip . ':' . $port . ' (' . $errstr . ')',
+            ], 502);
+        }
+
+        @stream_set_timeout($fp, 5);
+        $written = @fwrite($fp, $out);
+        @fflush($fp);
+        @fclose($fp);
+
+        if ($written === false) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Printer connection established but write failed.',
+            ], 502);
+        }
+
+        return response()->json([
+            'success' => true,
+            'bytes'   => $written,
+            'printer' => $ip . ':' . $port,
+        ]);
     }
 
     // ------------- GET PAYMENTS SALE -----------\\
@@ -1716,6 +2138,103 @@ class SalesController extends BaseController
         return $insufficient;
     }
 
+    // ------ batches_for_sale ---------------\\
+
+    /**
+     * Return FEFO-ordered active batches available for a product (+variant) at a warehouse.
+     * Used by create_sale.vue to populate the batch selector for batch-tracked products.
+     */
+    public function batches_for_sale(Request $request, $product_id, $warehouse_id, $variant_id = null)
+    {
+        $this->authorizeForUser($request->user('api'), 'create', Sale::class);
+
+        $productId = (int) $product_id;
+        $warehouseId = (int) $warehouse_id;
+        $variantId = ($variant_id !== null && $variant_id !== '' && $variant_id !== 'null' && (int) $variant_id > 0)
+            ? (int) $variant_id
+            : null;
+
+        $batchService = app(BatchService::class);
+
+        return response()->json([
+            'supported' => $batchService->isSupported(),
+            'batches' => $batchService->availableBatchesForSale($productId, $variantId, $warehouseId),
+        ]);
+    }
+
+    // ------ preview_import_sales -------------\\
+
+    public function preview_import_sales(Request $request)
+    {
+        $this->authorizeForUser($request->user('api'), 'create', Sale::class);
+
+        $data = $this->request_products_csv($request);
+        if ($data instanceof \Illuminate\Http\JsonResponse) {
+            return $data;
+        }
+        if (! is_array($data)) {
+            return response()->json(['msg' => 'Could not read file.', 'status' => false], 422);
+        }
+
+        $rows = [];
+        $grand = 0;
+        foreach ($data as $value) {
+            $productId = (int) ($value['product_id'] ?? 0);
+            $variantId = isset($value['product_variant_id']) && $value['product_variant_id'] !== '' ? (int) $value['product_variant_id'] : null;
+            $qty = (float) ($value['qty'] ?? 0);
+            $price = (float) ($value['price'] ?? 0);
+            $unitSaleId = (int) ($value['unit_sale_id'] ?? 0);
+
+            if ($productId <= 0) {
+                continue;
+            }
+            $product = Product::whereNull('deleted_at')->with('unitSale')->find($productId);
+            if (! $product) {
+                continue;
+            }
+
+            $code = trim($value['productcode'] ?? '');
+            $name = $product->name;
+            if ($variantId !== null) {
+                $variant = ProductVariant::whereNull('deleted_at')->where('id', $variantId)->first();
+                if ($variant) {
+                    $code = $variant->code;
+                    $name = '['.$variant->name.'] '.$product->name;
+                }
+            }
+
+            $unitShort = null;
+            if ($unitSaleId > 0) {
+                $unit = Unit::where('id', $unitSaleId)->first();
+                $unitShort = $unit ? $unit->ShortName : null;
+            }
+            if (! $unitShort && $product->unitSale) {
+                $unitShort = $product->unitSale->ShortName;
+            }
+
+            $total = $qty * $price;
+            $grand += $total;
+
+            $rows[] = [
+                'code' => $code,
+                'name' => $name,
+                'qty' => $qty,
+                'price' => $price,
+                'total' => $total,
+                'unit' => $unitShort,
+                'product_id' => $productId,
+                'product_variant_id' => $variantId,
+            ];
+        }
+
+        return response()->json([
+            'status' => true,
+            'rows' => $rows,
+            'grand_total' => $grand,
+            'count' => count($rows),
+        ]);
+    }
+
     /**
      * Resolve a CSV product code for import sales.
      * - If code is a variant code (product_variants.code): returns product + variant + price + unit_sale_id.
@@ -1913,18 +2432,44 @@ class SalesController extends BaseController
         $sale['client_adr'] = $sale_data['client']->adresse;
         $sale['client_email'] = $sale_data['client']->email;
         $sale['client_tax'] = $sale_data['client']->tax_number;
-        $sale['TaxNet'] = number_format($sale_data->TaxNet, 2, '.', '');
-        $sale['discount'] = number_format($sale_data->discount, 2, '.', '');
+        $sale['TaxNet'] = number_format($sale_data->TaxNet, helpers::price_decimals(), '.', '');
+        $sale['discount'] = number_format($sale_data->discount, helpers::price_decimals(), '.', '');
         $sale['discount_Method'] = $sale_data->discount_Method ?? '2'; // '1' = percent, '2' = fixed
-        $sale['discount_from_points'] = number_format($sale_data->discount_from_points ?? 0, 2, '.', '');
-        $sale['shipping'] = number_format($sale_data->shipping, 2, '.', '');
+        $sale['discount_from_points'] = number_format($sale_data->discount_from_points ?? 0, helpers::price_decimals(), '.', '');
+        $sale['promotion_discount'] = number_format($sale_data->promotion_discount ?? 0, helpers::price_decimals(), '.', '');
+        $sale['promotion_code'] = $sale_data->promotion_code ?? null;
+        $sale['promotions'] = PromotionUsage::with('promotion:id,name,code')
+            ->where('sale_id', $sale_data->id)
+            ->orderBy('id', 'asc')
+            ->get()
+            ->map(function ($u) {
+                return [
+                    'id'     => (int) $u->promotion_id,
+                    'name'   => $u->promotion ? $u->promotion->name : null,
+                    'code'   => $u->code,
+                    'amount' => number_format((float) $u->discount_amount, helpers::price_decimals(), '.', ''),
+                ];
+            })
+            ->all();
+        $sale['shipping'] = number_format($sale_data->shipping, helpers::price_decimals(), '.', '');
         $sale['statut'] = $sale_data->statut;
         $sale['Ref'] = $sale_data->Ref;
         $sale['date'] = $sale_data->date.' '.$sale_data->time;
-        $sale['GrandTotal'] = number_format($sale_data->GrandTotal, 2, '.', '');
-        $sale['paid_amount'] = number_format($sale_data->paid_amount, 2, '.', '');
-        $sale['due'] = number_format($sale['GrandTotal'] - $sale['paid_amount'], 2, '.', '');
+        $sale['GrandTotal'] = number_format($sale_data->GrandTotal, helpers::price_decimals(), '.', '');
+        $sale['paid_amount'] = number_format($sale_data->paid_amount, helpers::price_decimals(), '.', '');
+        $sale['due'] = number_format($sale['GrandTotal'] - $sale['paid_amount'], helpers::price_decimals(), '.', '');
         $sale['payment_status'] = $sale_data->payment_statut;
+        $sale['notes'] = $sale_data->notes ?? '';
+
+        // Get payment notes from payment_sales table with Ref
+        $payments = PaymentSale::where('sale_id', $id)->whereNotNull('notes')->get();
+        $payment_notes_array = [];
+        foreach ($payments as $payment) {
+            if ($payment->notes) {
+                $payment_notes_array[] = ($payment->Ref ? "({$payment->Ref}): " : '') . $payment->notes;
+            }
+        }
+        $sale['payment_note'] = implode("\n", $payment_notes_array);
 
         $detail_id = 0;
         foreach ($sale_data['details'] as $detail) {
@@ -1957,31 +2502,35 @@ class SalesController extends BaseController
             }
 
             $data['detail_id'] = $detail_id += 1;
-            $data['quantity'] = number_format($detail->quantity, 2, '.', '');
-            $data['total'] = number_format($detail->total, 2, '.', '');
+            $data['quantity'] = number_format($detail->quantity, helpers::price_decimals(), '.', '');
+            $data['total'] = number_format($detail->total, helpers::price_decimals(), '.', '');
             $data['unitSale'] = $unit ? $unit->ShortName : '';
-            $data['price'] = number_format($detail->price, 2, '.', '');
+            $data['price'] = number_format($detail->price, helpers::price_decimals(), '.', '');
 
             if ($detail->discount_method == '2') {
-                $data['DiscountNet'] = number_format($detail->discount, 2, '.', '');
+                $data['DiscountNet'] = number_format($detail->discount, helpers::price_decimals(), '.', '');
             } else {
-                $data['DiscountNet'] = number_format($detail->price * $detail->discount / 100, 2, '.', '');
+                $data['DiscountNet'] = number_format($detail->price * $detail->discount / 100, helpers::price_decimals(), '.', '');
             }
 
             $tax_price = $detail->TaxNet * (($detail->price - $data['DiscountNet']) / 100);
-            $data['Unit_price'] = number_format($detail->price, 2, '.', '');
-            $data['discount'] = number_format($detail->discount, 2, '.', '');
+            $data['Unit_price'] = number_format($detail->price, helpers::price_decimals(), '.', '');
+            $data['discount'] = number_format($detail->discount, helpers::price_decimals(), '.', '');
 
             if ($detail->tax_method == '1') {
                 $data['Net_price'] = $detail->price - $data['DiscountNet'];
-                $data['taxe'] = number_format($tax_price, 2, '.', '');
+                $data['taxe'] = number_format($tax_price, helpers::price_decimals(), '.', '');
             } else {
                 $data['Net_price'] = ($detail->price - $data['DiscountNet'] - $tax_price);
-                $data['taxe'] = number_format($detail->price - $data['Net_price'] - $data['DiscountNet'], 2, '.', '');
+                $data['taxe'] = number_format($detail->price - $data['Net_price'] - $data['DiscountNet'], helpers::price_decimals(), '.', '');
             }
 
             $data['is_imei'] = $detail['product']['is_imei'];
             $data['imei_number'] = $detail->imei_number;
+
+            // Multi-Pack Selling: pack name + total pieces (quantity × multiplier).
+            $data['pack_name'] = $detail->pack_name;
+            $data['pack_multiplier'] = $detail->pack_multiplier !== null ? (float) $detail->pack_multiplier : 1;
 
             $details[] = $data;
         }
@@ -2029,18 +2578,44 @@ class SalesController extends BaseController
         $sale['client_adr'] = $sale_data['client']->adresse;
         $sale['client_email'] = $sale_data['client']->email;
         $sale['client_tax'] = $sale_data['client']->tax_number;
-        $sale['TaxNet'] = number_format($sale_data->TaxNet, 2, '.', '');
-        $sale['discount'] = number_format($sale_data->discount, 2, '.', '');
+        $sale['TaxNet'] = number_format($sale_data->TaxNet, helpers::price_decimals(), '.', '');
+        $sale['discount'] = number_format($sale_data->discount, helpers::price_decimals(), '.', '');
         $sale['discount_Method'] = $sale_data->discount_Method ?? '2'; // '1' = percent, '2' = fixed
-        $sale['discount_from_points'] = number_format($sale_data->discount_from_points ?? 0, 2, '.', '');
-        $sale['shipping'] = number_format($sale_data->shipping, 2, '.', '');
+        $sale['discount_from_points'] = number_format($sale_data->discount_from_points ?? 0, helpers::price_decimals(), '.', '');
+        $sale['promotion_discount'] = number_format($sale_data->promotion_discount ?? 0, helpers::price_decimals(), '.', '');
+        $sale['promotion_code'] = $sale_data->promotion_code ?? null;
+        $sale['promotions'] = PromotionUsage::with('promotion:id,name,code')
+            ->where('sale_id', $sale_data->id)
+            ->orderBy('id', 'asc')
+            ->get()
+            ->map(function ($u) {
+                return [
+                    'id'     => (int) $u->promotion_id,
+                    'name'   => $u->promotion ? $u->promotion->name : null,
+                    'code'   => $u->code,
+                    'amount' => number_format((float) $u->discount_amount, helpers::price_decimals(), '.', ''),
+                ];
+            })
+            ->all();
+        $sale['shipping'] = number_format($sale_data->shipping, helpers::price_decimals(), '.', '');
         $sale['statut'] = $sale_data->statut;
         $sale['Ref'] = $sale_data->Ref;
         $sale['date'] = $sale_data->date.' '.$sale_data->time;
-        $sale['GrandTotal'] = number_format($sale_data->GrandTotal, 2, '.', '');
-        $sale['paid_amount'] = number_format($sale_data->paid_amount, 2, '.', '');
-        $sale['due'] = number_format($sale['GrandTotal'] - $sale['paid_amount'], 2, '.', '');
+        $sale['GrandTotal'] = number_format($sale_data->GrandTotal, helpers::price_decimals(), '.', '');
+        $sale['paid_amount'] = number_format($sale_data->paid_amount, helpers::price_decimals(), '.', '');
+        $sale['due'] = number_format($sale['GrandTotal'] - $sale['paid_amount'], helpers::price_decimals(), '.', '');
         $sale['payment_status'] = $sale_data->payment_statut;
+        $sale['notes'] = $sale_data->notes ?? '';
+
+        // Get payment notes from payment_sales table with Ref
+        $payments = PaymentSale::where('sale_id', $id)->whereNotNull('notes')->get();
+        $payment_notes_array = [];
+        foreach ($payments as $payment) {
+            if ($payment->notes) {
+                $payment_notes_array[] = ($payment->Ref ? "({$payment->Ref}): " : '') . $payment->notes;
+            }
+        }
+        $sale['payment_note'] = implode("\n", $payment_notes_array);
 
         $detail_id = 0;
         foreach ($sale_data['details'] as $detail) {
@@ -2071,31 +2646,35 @@ class SalesController extends BaseController
             }
 
             $data['detail_id'] = $detail_id += 1;
-            $data['quantity'] = number_format($detail->quantity, 2, '.', '');
-            $data['total'] = number_format($detail->total, 2, '.', '');
+            $data['quantity'] = number_format($detail->quantity, helpers::price_decimals(), '.', '');
+            $data['total'] = number_format($detail->total, helpers::price_decimals(), '.', '');
             $data['unitSale'] = $unit ? $unit->ShortName : '';
-            $data['price'] = number_format($detail->price, 2, '.', '');
+            $data['price'] = number_format($detail->price, helpers::price_decimals(), '.', '');
 
             if ($detail->discount_method == '2') {
-                $data['DiscountNet'] = number_format($detail->discount, 2, '.', '');
+                $data['DiscountNet'] = number_format($detail->discount, helpers::price_decimals(), '.', '');
             } else {
-                $data['DiscountNet'] = number_format($detail->price * $detail->discount / 100, 2, '.', '');
+                $data['DiscountNet'] = number_format($detail->price * $detail->discount / 100, helpers::price_decimals(), '.', '');
             }
 
             $tax_price = $detail->TaxNet * (($detail->price - $data['DiscountNet']) / 100);
-            $data['Unit_price'] = number_format($detail->price, 2, '.', '');
-            $data['discount'] = number_format($detail->discount, 2, '.', '');
+            $data['Unit_price'] = number_format($detail->price, helpers::price_decimals(), '.', '');
+            $data['discount'] = number_format($detail->discount, helpers::price_decimals(), '.', '');
 
             if ($detail->tax_method == '1') {
                 $data['Net_price'] = $detail->price - $data['DiscountNet'];
-                $data['taxe'] = number_format($tax_price, 2, '.', '');
+                $data['taxe'] = number_format($tax_price, helpers::price_decimals(), '.', '');
             } else {
                 $data['Net_price'] = ($detail->price - $data['DiscountNet'] - $tax_price);
-                $data['taxe'] = number_format($detail->price - $data['Net_price'] - $data['DiscountNet'], 2, '.', '');
+                $data['taxe'] = number_format($detail->price - $data['Net_price'] - $data['DiscountNet'], helpers::price_decimals(), '.', '');
             }
 
             $data['is_imei'] = $detail['product']['is_imei'];
             $data['imei_number'] = $detail->imei_number;
+
+            // Multi-Pack Selling: pack name + total pieces (quantity × multiplier).
+            $data['pack_name'] = $detail->pack_name;
+            $data['pack_multiplier'] = $detail->pack_multiplier !== null ? (float) $detail->pack_multiplier : 1;
 
             $details[] = $data;
         }
@@ -2159,7 +2738,7 @@ class SalesController extends BaseController
         $accounts = Account::where('deleted_at', '=', null)->get(['id', 'account_name']);
         $payment_methods = PaymentMethod::whereNull('deleted_at')->get(['id', 'name']);
         $sales_agents = SalesAgent::where('deleted_at', '=', null)->get(['id', 'name']);
-        $stripe_key = config('app.STRIPE_KEY');
+        $stripe_key = \App\Models\PaymentSetting::current()->stripe_key;
         $settings = Setting::where('deleted_at', '=', null)->first();
 
         return response()->json([
@@ -2255,6 +2834,36 @@ class SalesController extends BaseController
             $sale['statut'] = $Sale_data->statut;
             $sale['notes'] = $Sale_data->notes;
 
+            // Preload existing batch pivots for this sale's details so the edit UI can
+            // render the same selector the create-sale page uses (optional override).
+            $saleBatchesByDetail = app(\App\Services\BatchService::class)
+                ->batchesForSaleDetails($Sale_data['details']);
+
+            // Multi-Pack Selling: when enabled, preload active packs per product so the
+            // edit UI can restore and re-select packs. Empty otherwise.
+            $mpSetting = Setting::whereNull('deleted_at')->first();
+            $mpEnabled = (bool) ($mpSetting->enable_multi_pack_selling ?? false);
+            $mpPacksByProduct = [];
+            if ($mpEnabled) {
+                $mpProductIds = collect($Sale_data['details'])->pluck('product_id')->unique()->values()->all();
+                if (! empty($mpProductIds)) {
+                    foreach (ProductPack::whereIn('product_id', $mpProductIds)
+                        ->where('is_active', 1)
+                        ->whereNull('deleted_at')
+                        ->orderBy('is_default', 'desc')
+                        ->orderBy('id')
+                        ->get() as $pk) {
+                        $mpPacksByProduct[$pk->product_id][] = [
+                            'id' => $pk->id,
+                            'name' => $pk->name,
+                            'multiplier' => (float) $pk->multiplier,
+                            'price' => (float) $pk->price,
+                            'is_default' => (bool) $pk->is_default,
+                        ];
+                    }
+                }
+            }
+
             $detail_id = 0;
             foreach ($Sale_data['details'] as $detail) {
 
@@ -2323,6 +2932,8 @@ class SalesController extends BaseController
                 $data['product_type'] = $detail['product']['type'];
                 $data['detail_id'] = $detail_id += 1;
                 $data['product_id'] = $detail->product_id;
+                $data['is_batch_tracked'] = (bool) ($detail['product']['is_batch_tracked'] ?? false);
+                $data['batches'] = $saleBatchesByDetail[(int) $detail->id] ?? [];
                 $data['total'] = $detail->total;
                 $data['quantity'] = $detail->quantity;
                 $data['qte_copy'] = $detail->quantity;
@@ -2331,6 +2942,14 @@ class SalesController extends BaseController
                 $data['sale_unit_id'] = $unit ? $unit->id : '';
                 $data['is_imei'] = $detail['product']['is_imei'];
                 $data['imei_number'] = $detail->imei_number;
+
+                // Multi-Pack Selling: restore the selected pack and available packs.
+                $data['product_pack_id'] = $detail->product_pack_id;
+                $data['pack_multiplier'] = $detail->pack_multiplier !== null ? (float) $detail->pack_multiplier : 1;
+                $data['pack_name'] = $detail->pack_name;
+                $data['packs'] = ($mpEnabled && isset($mpPacksByProduct[$detail->product_id]) && $detail->product_variant_id === null)
+                    ? $mpPacksByProduct[$detail->product_id]
+                    : [];
 
                 if ($detail->discount_method == '2') {
                     $data['DiscountNet'] = $detail->discount;
@@ -2681,6 +3300,12 @@ class SalesController extends BaseController
             $data['is_imei'] = $detail['product']['is_imei'];
             $data['imei_number'] = $detail->imei_number;
 
+            // Multi-Pack Selling: carry the original sale's pack snapshot so the
+            // return restocks the same number of base units that were deducted.
+            $data['product_pack_id'] = $detail->product_pack_id;
+            $data['pack_multiplier'] = $detail->pack_multiplier !== null ? (float) $detail->pack_multiplier : 1;
+            $data['pack_name'] = $detail->pack_name;
+
             if ($detail->discount_method == '2') {
                 $data['DiscountNet'] = $detail->discount;
             } else {
@@ -2746,9 +3371,9 @@ class SalesController extends BaseController
         $invoice_url = url('/api/sale_pdf/'.$request->id.'?'.$random_number);
         $invoice_number = $sale->Ref;
 
-        $total_amount = $currency.' '.number_format($sale->GrandTotal, 2, '.', ',');
-        $paid_amount = $currency.' '.number_format($sale->paid_amount, 2, '.', ',');
-        $due_amount = $currency.' '.number_format($sale->GrandTotal - $sale->paid_amount, 2, '.', ',');
+        $total_amount = $currency.' '.number_format($sale->GrandTotal, helpers::price_decimals(), '.', ',');
+        $paid_amount = $currency.' '.number_format($sale->paid_amount, helpers::price_decimals(), '.', ',');
+        $due_amount = $currency.' '.number_format($sale->GrandTotal - $sale->paid_amount, helpers::price_decimals(), '.', ',');
 
         $contact_name = $sale['client']->name;
         $business_name = $settings->CompanyName;
@@ -2810,9 +3435,9 @@ class SalesController extends BaseController
         $invoice_url = url('/api/sale_pdf/'.$request->id.'?'.$random_number);
         $invoice_number = $sale->Ref;
 
-        $total_amount = $currency.' '.number_format($sale->GrandTotal, 2, '.', ',');
-        $paid_amount = $currency.' '.number_format($sale->paid_amount, 2, '.', ',');
-        $due_amount = $currency.' '.number_format($sale->GrandTotal - $sale->paid_amount, 2, '.', ',');
+        $total_amount = $currency.' '.number_format($sale->GrandTotal, helpers::price_decimals(), '.', ',');
+        $paid_amount = $currency.' '.number_format($sale->paid_amount, helpers::price_decimals(), '.', ',');
+        $due_amount = $currency.' '.number_format($sale->GrandTotal - $sale->paid_amount, helpers::price_decimals(), '.', ',');
 
         $contact_name = $sale['client']->name;
         $business_name = $settings->CompanyName;
@@ -2830,83 +3455,17 @@ class SalesController extends BaseController
         $message_text = str_replace('{paid_amount}', $paid_amount, $message_text);
         $message_text = str_replace('{due_amount}', $due_amount, $message_text);
 
-        // twilio
-        if ($default_sms_gateway->title == 'twilio') {
-            try {
-
-                $account_sid = env('TWILIO_SID');
-                $auth_token = env('TWILIO_TOKEN');
-                $twilio_number = env('TWILIO_FROM');
-
-                $client = new Client_Twilio($account_sid, $auth_token);
-                $client->messages->create($receiverNumber, [
-                    'from' => $twilio_number,
-                    'body' => $message_text]);
-
-            } catch (Exception $e) {
-                return response()->json(['message' => $e->getMessage()], 500);
-            }
+        if (! $default_sms_gateway) {
+            return response()->json(['status' => 'error', 'message' => 'SMS gateway is not configured'], 500);
         }
-        // termii
-        elseif ($default_sms_gateway->title == 'termii') {
 
-            $client = new Client_termi;
-            $url = 'https://api.ng.termii.com/api/sms/send';
+        // credentials are resolved from the tenant's own sms_settings table
+        try {
+            app(\App\Services\SmsOtpSender::class)->sendVia($default_sms_gateway->title, $receiverNumber, $message_text);
+        } catch (\Throwable $e) {
+            Log::error('SMS Error: '.$e->getMessage());
 
-            $payload = [
-                'to' => $receiverNumber,
-                'from' => env('TERMI_SENDER'),
-                'sms' => $message_text,
-                'type' => 'plain',
-                'channel' => 'generic',
-                'api_key' => env('TERMI_KEY'),
-            ];
-
-            try {
-                $response = $client->post($url, [
-                    'json' => $payload,
-                ]);
-
-                $result = json_decode($response->getBody(), true);
-
-                return response()->json($result);
-            } catch (\Exception $e) {
-                Log::error('Termii SMS Error: '.$e->getMessage());
-
-                return response()->json(['status' => 'error', 'message' => 'Failed to send SMS'], 500);
-            }
-
-        }
-        //  //---- infobip
-        elseif ($default_sms_gateway->title == 'infobip') {
-
-            $BASE_URL = env('base_url');
-            $API_KEY = env('api_key');
-            $SENDER = env('sender_from');
-
-            $configuration = (new Configuration)
-                ->setHost($BASE_URL)
-                ->setApiKeyPrefix('Authorization', 'App')
-                ->setApiKey('Authorization', $API_KEY);
-
-            $client = new Client_guzzle;
-
-            $sendSmsApi = new SendSMSApi($client, $configuration);
-            $destination = (new SmsDestination)->setTo($receiverNumber);
-            $message = (new SmsTextualMessage)
-                ->setFrom($SENDER)
-                ->setText($message_text)
-                ->setDestinations([$destination]);
-
-            $request = (new SmsAdvancedTextualRequest)->setMessages([$message]);
-
-            try {
-                $smsResponse = $sendSmsApi->sendSmsMessage($request);
-                echo 'Response body: '.$smsResponse;
-            } catch (Throwable $apiException) {
-                echo 'HTTP Code: '.$apiException->getCode()."\n";
-            }
-
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
 
         return response()->json(['success' => true]);
@@ -2940,9 +3499,9 @@ class SalesController extends BaseController
         $invoice_url = url('/api/sale_pdf/'.$request->id.'?'.$random_number);
         $invoice_number = $sale->Ref;
 
-        $total_amount = $currency.' '.number_format($sale->GrandTotal, 2, '.', ',');
-        $paid_amount = $currency.' '.number_format($sale->paid_amount, 2, '.', ',');
-        $due_amount = $currency.' '.number_format($sale->GrandTotal - $sale->paid_amount, 2, '.', ',');
+        $total_amount = $currency.' '.number_format($sale->GrandTotal, helpers::price_decimals(), '.', ',');
+        $paid_amount = $currency.' '.number_format($sale->paid_amount, helpers::price_decimals(), '.', ',');
+        $due_amount = $currency.' '.number_format($sale->GrandTotal - $sale->paid_amount, helpers::price_decimals(), '.', ',');
 
         $contact_name = $sale['client']->name;
         $business_name = $settings->CompanyName;
@@ -3092,104 +3651,26 @@ class SalesController extends BaseController
         // Receiver phone number
         $receiverNumber = $subscription->client->phone;
 
-        // Send SMS based on the gateway
-        if ($default_sms_gateway->title == 'twilio') {
-            try {
-                $account_sid = env('TWILIO_SID');
-                $auth_token = env('TWILIO_TOKEN');
-                $twilio_number = env('TWILIO_FROM');
+        if (! $default_sms_gateway) {
+            return response()->json(['status' => 'error', 'message' => 'SMS gateway is not configured'], 500);
+        }
 
-                $client = new Client_Twilio($account_sid, $auth_token);
-                $client->messages->create($receiverNumber, [
-                    'from' => $twilio_number,
-                    'body' => $message_text,
-                ]);
+        // credentials are resolved from the tenant's own sms_settings table
+        try {
+            app(\App\Services\SmsOtpSender::class)->sendVia($default_sms_gateway->title, $receiverNumber, $message_text);
+        } catch (\Throwable $e) {
+            Log::error('SMS Error: '.$e->getMessage());
 
-            } catch (Exception $e) {
-                Log::error('Twilio SMS Error: '.$e->getMessage());
+            ErrorLog::create([
+                'context' => ucfirst($default_sms_gateway->title).' SMS',
+                'message' => $e->getMessage(),
+                'details' => json_encode([
+                    'receiver' => $receiverNumber,
+                    'trace' => $e->getTraceAsString(),
+                ]),
+            ]);
 
-                ErrorLog::create([
-                    'context' => 'Twilio SMS',
-                    'message' => $e->getMessage(),
-                    'details' => json_encode([
-                        'receiver' => $receiverNumber,
-                        'trace' => $e->getTraceAsString(),
-                    ]),
-                ]);
-
-                return response()->json(['message' => $e->getMessage()], 500);
-            }
-        } elseif ($default_sms_gateway->title == 'termii') {
-            $client = new Client_termi;
-            $url = 'https://api.ng.termii.com/api/sms/send';
-
-            $payload = [
-                'to' => $receiverNumber,
-                'from' => env('TERMI_SENDER'),
-                'sms' => $message_text,
-                'type' => 'plain',
-                'channel' => 'generic',
-                'api_key' => env('TERMI_KEY'),
-            ];
-
-            try {
-                $response = $client->post($url, ['json' => $payload]);
-                $result = json_decode($response->getBody(), true);
-
-                return response()->json($result);
-            } catch (\Exception $e) {
-                Log::error('Termii SMS Error: '.$e->getMessage());
-
-                ErrorLog::create([
-                    'context' => 'Termii SMS',
-                    'message' => $e->getMessage(),
-                    'details' => json_encode([
-                        'receiver' => $receiverNumber,
-                        'payload' => $payload,
-                        'trace' => $e->getTraceAsString(),
-                    ]),
-                ]);
-
-                return response()->json(['status' => 'error', 'message' => 'Failed to send SMS'], 500);
-            }
-        } elseif ($default_sms_gateway->title == 'infobip') {
-            $BASE_URL = env('base_url');
-            $API_KEY = env('api_key');
-            $SENDER = env('sender_from');
-
-            $configuration = (new Configuration)
-                ->setHost($BASE_URL)
-                ->setApiKeyPrefix('Authorization', 'App')
-                ->setApiKey('Authorization', $API_KEY);
-
-            $client = new Client_guzzle;
-
-            $sendSmsApi = new SendSMSApi($client, $configuration);
-            $destination = (new SmsDestination)->setTo($receiverNumber);
-            $message = (new SmsTextualMessage)
-                ->setFrom($SENDER)
-                ->setText($message_text)
-                ->setDestinations([$destination]);
-
-            $request = (new SmsAdvancedTextualRequest)->setMessages([$message]);
-
-            try {
-                $smsResponse = $sendSmsApi->sendSmsMessage($request);
-                Log::info('Infobip SMS sent successfully', [$smsResponse]);
-            } catch (Throwable $apiException) {
-                Log::error('Infobip SMS Error: '.$apiException->getMessage());
-
-                ErrorLog::create([
-                    'context' => 'Infobip SMS',
-                    'message' => $apiException->getMessage(),
-                    'details' => json_encode([
-                        'receiver' => $receiverNumber,
-                        'trace' => $apiException->getTraceAsString(),
-                    ]),
-                ]);
-
-                return response()->json(['status' => 'error', 'message' => $apiException->getMessage()], 500);
-            }
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
 
         return response()->json(['success' => true]);
@@ -3214,30 +3695,20 @@ class SalesController extends BaseController
 
         $receiverNumber = $subscription->client->phone;
 
-        // Example using Termii Gateway
-        if ($default_sms_gateway->title == 'termii') {
-            $client = new Client_termi;
-            $payload = [
-                'to' => $receiverNumber,
-                'from' => env('TERMI_SENDER'),
-                'sms' => $message_text,
-                'type' => 'plain',
-                'channel' => 'generic',
-                'api_key' => env('TERMI_KEY'),
-            ];
-
-            try {
-                $response = $client->post('https://api.ng.termii.com/api/sms/send', ['json' => $payload]);
-                $result = json_decode($response->getBody(), true);
-
-                return response()->json($result);
-            } catch (\Exception $e) {
-                Log::error('Termii SMS Error: '.$e->getMessage());
-
-                return response()->json(['status' => 'error', 'message' => 'Failed to send SMS'], 500);
-            }
-
+        if (! $default_sms_gateway) {
+            return response()->json(['status' => 'error', 'message' => 'SMS gateway is not configured'], 500);
         }
+
+        // credentials are resolved from the tenant's own sms_settings table
+        try {
+            app(\App\Services\SmsOtpSender::class)->sendVia($default_sms_gateway->title, $receiverNumber, $message_text);
+        } catch (\Throwable $e) {
+            Log::error('SMS Error: '.$e->getMessage());
+
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+
+        return response()->json(['success' => true]);
     }
 
     // ------------- Get Sale Documents ----------\\
@@ -3375,5 +3846,138 @@ class SalesController extends BaseController
             'message' => 'Document deleted successfully',
             'status' => true,
         ]);
+    }
+
+    //------------- Public Invoice View (signed URL, no auth) -----------\\
+
+    public function publicInvoiceView($id, $signature)
+    {
+        // Verify HMAC signature
+        $expected = substr(hash_hmac('sha256', (string) $id, config('app.key')), 0, 32);
+        if (! hash_equals($expected, $signature)) {
+            abort(404);
+        }
+
+        $helpers = new helpers;
+        $sale = Sale::with('details.product.unitSale', 'client', 'warehouse', 'user')
+            ->where('deleted_at', '=', null)
+            ->findOrFail($id);
+
+        $details = [];
+        foreach ($sale->details as $detail) {
+            $unit = null;
+            if ($detail->sale_unit_id !== null) {
+                $unit = Unit::find($detail->sale_unit_id);
+            } else {
+                $product = Product::with('unitSale')->find($detail->product_id);
+                if ($product && $product->unitSale) {
+                    $unit = $product->unitSale;
+                }
+            }
+
+            if ($detail->product_variant_id) {
+                $variant = ProductVariant::where('product_id', $detail->product_id)
+                    ->where('id', $detail->product_variant_id)->first();
+                $name = '[' . ($variant ? $variant->name : '') . ']' . $detail->product->name;
+            } else {
+                $name = $detail->product->name;
+            }
+
+            $details[] = [
+                'name' => $name,
+                'quantity' => $detail->quantity,
+                'total' => $detail->total,
+                'unit_sale' => $unit ? $unit->ShortName : '',
+            ];
+        }
+
+        $payments = PaymentSale::with('payment_method')
+            ->where('sale_id', $id)
+            ->orderBy('id', 'DESC')
+            ->get();
+
+        $settings = Setting::where('deleted_at', '=', null)->first();
+        $symbol = $helpers->Get_Currency_Code();
+
+        return view('invoice.public_invoice', [
+            'sale' => $sale,
+            'details' => $details,
+            'payments' => $payments,
+            'setting' => $settings,
+            'symbol' => $symbol,
+        ]);
+    }
+
+    /**
+     * Multi-Pack Selling stock guard.
+     *
+     * A pack line removes `quantity × pack_multiplier` base units (then the unit
+     * operator) from stock. Reject any pack line (pack_multiplier > 1) that would
+     * drive a managed-stock product negative, so a "pack of 4" can't be sold when
+     * only 1 piece is on hand. Non-pack lines are untouched.
+     *
+     * @throws \Illuminate\Validation\ValidationException
+     */
+    protected function assertPackStockSufficient(Request $request): void
+    {
+        $mpSetting = Setting::whereNull('deleted_at')->first();
+        if (! (bool) ($mpSetting->enable_multi_pack_selling ?? false)) {
+            return; // feature off
+        }
+
+        $warehouseId = $request->warehouse_id;
+        $errors = [];
+
+        foreach ((array) $request['details'] as $value) {
+            $mult = isset($value['pack_multiplier']) && (float) $value['pack_multiplier'] > 0
+                ? (float) $value['pack_multiplier'] : 1;
+            if ($mult <= 1) {
+                continue;
+            }
+            if (isset($value['product_type']) && $value['product_type'] === 'is_service') {
+                continue;
+            }
+
+            $product = Product::find($value['product_id']);
+            if (! $product) {
+                continue;
+            }
+
+            $pwQuery = product_warehouse::whereNull('deleted_at')
+                ->where('warehouse_id', $warehouseId)
+                ->where('product_id', $value['product_id']);
+            if (! empty($value['product_variant_id'])) {
+                $pwQuery->where('product_variant_id', $value['product_variant_id']);
+            } else {
+                $pwQuery->whereNull('product_variant_id');
+            }
+            $pw = $pwQuery->first();
+
+            // Only managed-stock lines can oversell (manage_stock is on the
+            // product_warehouse row, not on products).
+            if (! $pw || ! $pw->manage_stock) {
+                continue;
+            }
+
+            $unit = ! empty($value['sale_unit_id']) ? Unit::find($value['sale_unit_id']) : null;
+            if (! $unit) {
+                $unit = optional(Product::with('unitSale')->find($value['product_id']))->unitSale;
+            }
+            $opv = (float) ($unit->operator_value ?? 1) ?: 1;
+            $packQty = (float) $value['quantity'] * $mult;
+            $required = ($unit && $unit->operator === '/') ? ($packQty / $opv) : ($packQty * $opv);
+            $available = (float) $pw->qte;
+
+            if ($required > $available + 1e-9) {
+                $name = $product->name ?? ('#'.$value['product_id']);
+                $packName = isset($value['pack_name']) && $value['pack_name'] !== '' ? $value['pack_name'] : ('×'.$mult);
+                $fmt = fn ($n) => rtrim(rtrim(number_format((float) $n, 3, '.', ''), '0'), '.');
+                $errors[] = $name.' ('.$packName.'): needs '.$fmt($required).' but only '.$fmt($available).' in stock.';
+            }
+        }
+
+        if (! empty($errors)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['pack_stock' => $errors]);
+        }
     }
 }

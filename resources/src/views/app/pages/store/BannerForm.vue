@@ -18,7 +18,7 @@
               <!-- Recommended size hint -->
               <div class="mt-2 p-2 border rounded bg-light d-flex align-items-center">
                 <div class="mr-2">🖼️</div>
-                <div class="small banner-hint-text">
+                <div class="small" style=" color: #ffff; ">
                   <div class="mb-1">
                     <strong>{{ posInfo.label }}</strong> —
                     {{ $t('Recommended') }}: {{ posInfo.w }} × {{ posInfo.h }} ({{ posInfo.ratioText }})
@@ -36,7 +36,7 @@
             <b-form-group :label="$t('Image')">
               <b-form-file accept="image/*" @change="onFile" />
               <div v-if="preview" class="mt-2">
-                <img :src="preview" class="img-thumbnail banner-preview-img">
+                <img :src="preview" class="img-thumbnail" style="max-height:120px">
               </div>
             </b-form-group>
           </div>
@@ -51,7 +51,7 @@
 
             <b-button type="submit" :disabled="saving" variant="btn btn-primary btn-icon m-1">
               <span v-if="saving" class="spinner-border spinner-border-sm mr-2"></span>
-              <i class="i-Yes"></i> {{ $t('Save') }}
+              <lucide-icon name="check" /> {{ $t('Save') }}
             </b-button>
             <b-button variant="btn btn-outline-secondary m-1" @click="$router.back()">
               {{ $t('Cancel') }}

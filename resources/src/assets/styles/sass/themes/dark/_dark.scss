@@ -631,7 +631,7 @@ body.dark-theme {
       
       &::placeholder {
         color: $dark-heading !important;
-        opacity: 0.6;
+        opacity: 0.85;
       }
     }
   }
@@ -2853,5 +2853,179 @@ body.dark-theme {
   // Ensure stat summary icons remain readable in dark mode
   .stat-icon {
     color: #111827 !important;
+  }
+
+  // ============================================
+  // Vue-good-table action buttons (View/Edit/Duplicate/Delete)
+  // _vue-good-table.scss hard-codes background:#fff and a light border on
+  // .action-btn.btn and the legacy :has() fallback, leaving white squares on
+  // the dark table. Re-skin them so the colored outline reads against the
+  // dark row, and keep the icon visible on hover (Bootstrap fills the bg
+  // with the variant color, so the icon must flip to white).
+  .action-cell .action-btn.btn,
+  .vgt-table td a:not(.btn):has(> .text-20),
+  .vgt-table td a:not(.btn):has(> .text-25),
+  .vgt-table td button:not(.btn):has(> .text-20),
+  .vgt-table td button:not(.btn):has(> .text-25) {
+    background: $dark-bg !important;
+    border-color: $dark-forground !important;
+    color: $dark-heading !important;
+
+    &:hover,
+    &:focus {
+      background: $dark-forground !important;
+    }
+  }
+
+  .action-cell .action-btn.btn {
+    &.btn-outline-info {
+      border-color: $info !important;
+      color: $info !important;
+      &:hover,
+      &:focus {
+        background: $info !important;
+        color: #fff !important;
+        .text-info { color: #fff !important; }
+      }
+    }
+    &.btn-outline-success {
+      border-color: $success !important;
+      color: $success !important;
+      &:hover,
+      &:focus {
+        background: $success !important;
+        color: #fff !important;
+        .text-success { color: #fff !important; }
+      }
+    }
+    &.btn-outline-warning {
+      border-color: $warning !important;
+      color: $warning !important;
+      &:hover,
+      &:focus {
+        background: $warning !important;
+        color: #fff !important;
+        .text-warning { color: #fff !important; }
+      }
+    }
+    &.btn-outline-danger {
+      border-color: $danger !important;
+      color: $danger !important;
+      &:hover,
+      &:focus {
+        background: $danger !important;
+        color: #fff !important;
+        .text-danger { color: #fff !important; }
+      }
+    }
+  }
+
+  // Outline + solid Bootstrap button variants. The global
+  // `.dark-theme a { color: $dark-heading !important }` rule earlier in
+  // this file hijacks every <router-link>- or <a>-rendered button and
+  // collapses it to the muted heading color, which destroys the variant
+  // tint (a `btn-outline-info` anchor reads as plain dark-heading instead
+  // of cyan, etc.). Restore the colors globally so any page using these
+  // classes — vgt toolbars, hero "Download example" links, modal footers,
+  // etc. — looks correct in dark mode.
+  a.btn-outline-info,
+  button.btn-outline-info,
+  .btn-outline-info {
+    background: transparent !important;
+    border-color: $info !important;
+    color: $info !important;
+    &:hover,
+    &:focus,
+    &:not(:disabled):not(.disabled):active {
+      background: $info !important;
+      border-color: $info !important;
+      color: #fff !important;
+    }
+  }
+  a.btn-outline-success,
+  button.btn-outline-success,
+  .btn-outline-success {
+    background: transparent !important;
+    border-color: $success !important;
+    color: $success !important;
+    &:hover,
+    &:focus,
+    &:not(:disabled):not(.disabled):active {
+      background: $success !important;
+      border-color: $success !important;
+      color: #fff !important;
+    }
+  }
+  a.btn-outline-warning,
+  button.btn-outline-warning,
+  .btn-outline-warning {
+    background: transparent !important;
+    border-color: $warning !important;
+    color: $warning !important;
+    &:hover,
+    &:focus,
+    &:not(:disabled):not(.disabled):active {
+      background: $warning !important;
+      border-color: $warning !important;
+      color: #fff !important;
+    }
+  }
+  a.btn-outline-danger,
+  button.btn-outline-danger,
+  .btn-outline-danger {
+    background: transparent !important;
+    border-color: $danger !important;
+    color: $danger !important;
+    &:hover,
+    &:focus,
+    &:not(:disabled):not(.disabled):active {
+      background: $danger !important;
+      border-color: $danger !important;
+      color: #fff !important;
+    }
+  }
+
+  // Solid variants rendered as <a> get their text repainted dark by the
+  // global `a {}` rule. Force white back so the contrast against the
+  // saturated fill stays correct.
+  a.btn-primary,
+  a.btn-info,
+  a.btn-success,
+  a.btn-warning,
+  a.btn-danger {
+    color: #fff !important;
+    &:hover,
+    &:focus {
+      color: #fff !important;
+    }
+  }
+
+  // Global override for .btn-outline-secondary. Bootstrap's default
+  // (#6c757d border + text on transparent) reads as gray-on-gray against
+  // any dark background, so it's effectively invisible. Brighten the
+  // border + text and give it a clearly visible filled hover state.
+  // Applies everywhere the variant is used (Cancel buttons, back buttons,
+  // toolbar actions, etc.) so we don't have to repeat per-page.
+  .btn-outline-secondary,
+  a.btn-outline-secondary,
+  button.btn-outline-secondary {
+    background: transparent !important;
+    border-color: rgba(216, 216, 216, 0.35) !important;
+    color: $dark-heading !important;
+
+    &:hover,
+    &:focus,
+    &:not(:disabled):not(.disabled):active,
+    &:not(:disabled):not(.disabled).active {
+      background: rgba(216, 216, 216, 0.1) !important;
+      border-color: rgba(216, 216, 216, 0.55) !important;
+      color: #fff !important;
+      box-shadow: none !important;
+    }
+
+    &:disabled,
+    &.disabled {
+      opacity: 0.45;
+    }
   }
 }

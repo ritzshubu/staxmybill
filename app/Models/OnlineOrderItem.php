@@ -20,6 +20,7 @@ class OnlineOrderItem extends Model
         'discount',
         'discount_method',
         'tax_method',
+        'is_preorder',
     ];
 
     protected $casts = [
@@ -31,6 +32,7 @@ class OnlineOrderItem extends Model
         'line_total' => 'decimal:2',
         'TaxNet' => 'double',
         'discount' => 'double',
+        'is_preorder' => 'boolean',
     ];
 
     public function order(): BelongsTo

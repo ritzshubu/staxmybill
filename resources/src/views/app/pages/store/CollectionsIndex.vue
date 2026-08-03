@@ -9,9 +9,6 @@
       <div class="d-flex align-items-center justify-content-between flex-wrap mb-3">
         <div class="d-flex align-items-center">
           <b-input-group>
-            <b-input-group-prepend is-text>
-              <i class="i-Search-People"></i>
-            </b-input-group-prepend>
             <b-form-input
               v-model.trim="q"
               :placeholder="$t('Search') + '…'"
@@ -19,30 +16,30 @@
             />
             <b-input-group-append>
               <b-button variant="outline-secondary" @click="refresh" :disabled="busy">
-                <i class="i-Reload"></i>
+                <lucide-icon name="refresh-cw" />
               </b-button>
             </b-input-group-append>
           </b-input-group>
         </div>
 
         <div class="mt-2 mt-md-0">
-          <router-link :to="{ name: 'StoreCollectionsCreate' }" class="btn btn-primary">
-            <i class="i-Add"></i> {{ $t('New') }}
+          <router-link :to="{ name: 'StoreCollectionsCreate' }" class="btn btn-sm btn-primary m-1">
+            <lucide-icon name="plus" /> {{ $t('New') }}
           </router-link>
         </div>
       </div>
 
       <!-- Table -->
       <div class="table-responsive">
-        <table class="table table-hover align-middle store-table-valign">
+        <table class="table table-hover align-middle">
           <thead class="thead-light">
             <tr>
-              <th class="store-th-id">#</th>
+              <th style="width: 70px">#</th>
               <th>{{ $t('Title') }}</th>
               <th class="d-none d-md-table-cell">{{ $t('Slug') }}</th>
-              <th class="text-center d-none d-md-table-cell store-th-count">{{ $t('Limit') }}</th>
-              <th class="text-center d-none d-lg-table-cell store-th-count">{{ $t('Products') }}</th>
-              <th class="text-right store-th-actions-wide">{{ $t('Actions') }}</th>
+              <th class="text-center d-none d-md-table-cell" style="width: 120px">{{ $t('Limit') }}</th>
+              <th class="text-center d-none d-lg-table-cell" style="width: 120px">{{ $t('Products') }}</th>
+              <th class="text-right" style="width: 300px">{{ $t('Actions') }}</th>
             </tr>
           </thead>
 
@@ -54,7 +51,7 @@
 
               <td>
                 <div class="fw-600">{{ c.title }}</div>
-                <div class="text-muted small store-desc-cell" v-if="c.description">
+                <div class="text-muted small" v-if="c.description" style="max-width: 520px;">
                   {{ c.description }}
                 </div>
               </td>
@@ -74,28 +71,31 @@
               </td>
 
               <td class="text-right">
-                <div class="btn-group btn-group-sm">
-                
+                <span class="action-cell">
                   <!-- Edit -->
                   <router-link
                     :to="{ name: 'StoreCollectionsEdit', params: { id: c.id } }"
-                    class="btn btn-outline-primary btn-sm"
+                    class="btn btn-sm btn-outline-success action-btn"
                     :class="{ disabled: busy }"
-                    title="Edit"
+                    v-b-tooltip.hover
+                    :title="$t('Edit')"
                   >
-                    <i class="i-Pen-2"></i>
+                    <lucide-icon class="text-success" name="pencil" />
                   </router-link>
 
                   <!-- Delete -->
                   <b-button
                     variant="outline-danger"
+                    size="sm"
+                    class="action-btn"
                     :disabled="busyId === c.id"
                     @click="destroy(c)"
-                    title="Delete"
+                    v-b-tooltip.hover
+                    :title="$t('Delete')"
                   >
-                    <i class="i-Close"></i>
+                    <lucide-icon class="text-danger" name="x" />
                   </b-button>
-                </div>
+                </span>
               </td>
             </tr>
 
@@ -245,3 +245,13 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.table td, .table th { vertical-align: middle; }
+.table tbody tr { cursor: pointer; }
+.badge-outline-secondary {
+  color: #6c757d; border: 1px solid #dee2e6; background-color: #fff;
+}
+.fw-600 { font-weight: 600; }
+
+</style>

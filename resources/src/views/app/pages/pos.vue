@@ -1,663 +1,995 @@
 <template>
-  <div class="pos-codecanyon">
-    <!-- Top Navigation (Desktop / Tablet) -->
-    <nav class="pos-header" v-if="productsReady">
-      <div class="header-left">
-        <div class="brand">
-          <div class="brand-icon">
-            <img v-if="currentUser && currentUser.logo" :src="$imgUrl('settings', currentUser.logo)" alt="logo" style="width:100%;height:100%;object-fit:cover;border-radius:12px;" />
-            <span v-else>{{ (currentUser && currentUser.company) ? (currentUser.company[0] || 'S') : 'S' }}</span>
-          </div>
-         
+  <div class="pos-codecanyon" style="display: flex; flex-direction: column; height: 100vh; background: #f7f7fb; color: #1f1f2c; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden;">
+
+    <!-- ============================================================
+         TOP TOOLBAR (desktop / tablet)
+         ============================================================ -->
+    <nav v-if="productsReady" class="pos-shell-header" style="display: flex; align-items: center; gap: 8px; padding: 0 16px; flex-shrink: 0; flex-grow: 0; border-bottom: 1px solid #e6e6ec; background: #ffffff;">
+
+      <!-- Brand block (28x28 logo only on mobile; register info follows as a sibling) -->
+      <div class="pos-shell-brand-block" style="display: flex; align-items: center; gap: 10px; padding-right: 12px; border-right: 1px solid #e6e6ec; height: 32px;">
+        <div style="width: 28px; height: 28px; border-radius: 8px; background: transparent; display: grid; place-items: center; color: #1f1f2c; font-weight: 700; font-size: 13px; font-family: 'JetBrains Mono', monospace; overflow: hidden; flex-shrink: 0;">
+          <img v-if="currentUser && currentUser.logo" :src="$imgUrl('settings', currentUser.logo)" alt="logo" style="width: 100%; height: 100%; object-fit: cover;" />
+          <span v-else>{{ (currentUser && currentUser.company) ? (currentUser.company[0] || 'P') : 'P' }}</span>
         </div>
       </div>
 
-      <div class="header-right">
-        <!-- Cash Register Status Widget (optional module) + Display screen -->
-        <div class="register-status" v-if="registerEnabled && isOnline">
-          <button
-            class="register-toggle-icon"
-            @click="(currentRegister && currentRegister.status === 'open') ? $bvModal.show('CloseRegisterModal') : $bvModal.show('OpenRegisterModal')"
-            :title="isOnline
-              ? ((currentRegister && currentRegister.status === 'open') ? $t('Close Register') : $t('Open Register'))
-              : $t('pos.Offline_Mode')"
-          >
-            <span v-if="currentRegister && currentRegister.status === 'open'">🟢</span>
-            <span v-else>🔴</span>
-          </button>
-          <!-- In online mode, show text label next to icon; hide in offline mode -->
-          <b-button
-            v-if="isOnline"
-            size="sm"
-            class="register-toggle-btn mr-1"
-            @click="(currentRegister && currentRegister.status === 'open') ? $bvModal.show('CloseRegisterModal') : $bvModal.show('OpenRegisterModal')"
-          >
-            <span v-if="currentRegister && currentRegister.status === 'open'">{{$t('Close Register')}}</span>
-            <span v-else>{{$t('Open Register')}}</span>
-          </b-button>
-          <!-- Quick Add Customer (mobile/tablet only; stays in header on large screens) -->
-          <button
-            class="action-btn-icon btn-new-customer quick-add-customer--in-register"
-            @click="Quick_Add_Client"
-            :title="$t('Quick_Add_Customer')"
-            v-if="isQuickAddCustomerEnabled && isOnline"
-          >
-            <i class="i-Add-User"></i>
-          </button>
+      <!-- Register status (text + OPEN/CLOSED pill) — sibling so it can wrap on its own row on mobile -->
+      <div v-if="registerEnabled" class="pos-shell-register-status" style="display: inline-flex; align-items: center; gap: 10px;">
+        <div style="font-size: 13px; font-weight: 600; color: #1f1f2c; white-space: nowrap;">
+          {{ $t('Register') || 'Register' }}<span v-if="currentRegister && currentRegister.id"> #{{ currentRegister.id }}</span>
         </div>
-        <v-select
-          v-model="sale.warehouse_id"
-          class="warehouse-select"
-          :reduce="label => label.value"
-          :placeholder="$t('Select_Warehouse')"
-          :options="warehouses.map(wh => ({label: wh.name, value: wh.id}))"
-          :clearable="true"
-          @input="Selected_Warehouse(sale.warehouse_id)"
-        />
-        <!-- Category & Brand filters (same style as warehouse/customer) -->
-        <template v-if="(pos_settings.show_categories || pos_settings.show_brands) && isOnline">
-          <v-select
-            v-if="pos_settings.show_categories"
-            :value="category_id || null"
-            class="category-select-header"
-            :placeholder="$t('pos.All_Categories')"
-            :options="categories.map(c => ({ label: c.name, value: c.id }))"
-            :reduce="o => o.value"
-            :clearable="true"
-            @input="(val) => { category_id = (val != null) ? val : ''; getProducts(); }"
-          />
-          <v-select
-            v-if="pos_settings.show_brands"
-            :value="brand_id || null"
-            class="brand-select-header"
-            :placeholder="$t('pos.All_Brands')"
-            :options="brands.map(b => ({ label: b.name, value: b.id }))"
-            :reduce="o => o.value"
-            :clearable="true"
-            @input="(val) => { brand_id = (val != null) ? val : ''; getProducts(); }"
-          />
-        </template>
-        <v-select
-          v-model="selectedClientId"
-          :class="['customer-select-header', { 'has-selected-customer': selectedClientId }]"
-          :reduce="label => label.value"
-          :placeholder="$t('Select_Customer')"
-          :options="customerOptions"
-          :filterable="true"
-          :filter-by="filterCustomerByPhone"
-          :clearable="true"
-          @input="onClientSelected(selectedClientId)"
-        />
-        <!-- Add Customer in POS (controlled by quick_add_customer toggle) -->
-        <!-- When disabled (0/false): hide all add-customer buttons in POS header -->
-        <!-- When enabled (1/true): show Quick Add Customer button only -->
-        <button 
-          class="action-btn-icon btn-new-customer quick-add-customer--in-header" 
-          @click="Quick_Add_Client" 
-          :title="$t('Quick_Add_Customer')" 
-          v-if="isQuickAddCustomerEnabled && isOnline"
-        >
-          <i class="i-Add-User"></i>
-        </button>
-        <!-- Today's Sales -->
-        <button class="action-btn-icon" :title="$t('Today_Sales')" @click="get_today_sales" v-if="isOnline">
-          <i class="i-Receipt"></i>
-        </button>
-
-        <!-- Offline / Sync Status -->
         <button
-          v-if="!isOnline || offlineSalesCount > 0"
-          class="action-btn-icon btn-offline-status"
-          :class="{ 'is-offline': !isOnline }"
-          @click="syncOfflineSales"
-          :title="offlineStatusTitle"
+          v-if="isOnline"
+          type="button"
+          @click="(currentRegister && currentRegister.status === 'open') ? $bvModal.show('CloseRegisterModal') : $bvModal.show('OpenRegisterModal')"
+          :title="(currentRegister && currentRegister.status === 'open') ? $t('Close Register') : $t('Open Register')"
+          style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; font-family: inherit; text-transform: uppercase; cursor: pointer; border: 0;"
+          :style="{ background: (currentRegister && currentRegister.status === 'open') ? '#eaf7ef' : '#fdecec', color: (currentRegister && currentRegister.status === 'open') ? '#1e7a44' : '#a83232' }">
+          <span style="width: 6px; height: 6px; border-radius: 99px; background: currentColor;"></span>
+          <span v-if="currentRegister && currentRegister.status === 'open'">OPEN</span>
+          <span v-else>CLOSED</span>
+        </button>
+      </div>
+
+      <!-- Selectors -->
+      <div
+        role="button"
+        tabindex="0"
+        class="pos-wh-trigger"
+        :class="{ 'is-active': sale.warehouse_id }"
+        :title="$t('Select_Warehouse')"
+        @click="whDrawerOpen = true"
+        @keydown.enter.prevent="whDrawerOpen = true"
+        @keydown.space.prevent="whDrawerOpen = true"
+      >
+        <span class="pos-wh-trigger-icon">
+          <lucide-icon name="warehouse" />
+          <span class="pos-wh-trigger-icon-pulse" v-if="sale.warehouse_id"></span>
+        </span>
+        <span class="pos-wh-trigger-body">
+          <span class="pos-wh-trigger-eyebrow">{{ $t('Warehouse') || 'Warehouse' }}</span>
+          <span class="pos-wh-trigger-label">{{ selectedWarehouseLabel }}</span>
+        </span>
+        <lucide-icon name="chevron-down" class="pos-wh-trigger-caret" />
+      </div>
+      <div
+        v-if="pos_settings.show_categories && isOnline"
+        role="button"
+        tabindex="0"
+        class="pos-cat-trigger"
+        :class="{ 'is-active': category_id }"
+        :title="$t('pos.All_Categories')"
+        @click="catDrawerOpen = true"
+        @keydown.enter.prevent="catDrawerOpen = true"
+        @keydown.space.prevent="catDrawerOpen = true"
+      >
+        <span class="pos-cat-trigger-icon">
+          <lucide-icon name="folder" />
+        </span>
+        <span class="pos-cat-trigger-label">{{ selectedCategoryLabel }}</span>
+        <span
+          v-if="category_id"
+          class="pos-cat-trigger-clear"
+          role="button"
+          tabindex="0"
+          :title="$t('Clear')"
+          @click.stop="selectCategory(null)"
+          @keydown.enter.stop.prevent="selectCategory(null)"
+          @keydown.space.stop.prevent="selectCategory(null)"
         >
-          <i class="i-Cloud"></i>
-          <span
-            v-if="offlineSalesCount > 0"
-            class="offline-badge"
-          >
-            {{ offlineSalesCount }}
+          <lucide-icon name="x" />
+        </span>
+        <lucide-icon v-else name="chevron-down" class="pos-cat-trigger-caret" />
+      </div>
+      <div
+        v-if="pos_settings.show_brands && isOnline"
+        role="button"
+        tabindex="0"
+        class="pos-cat-trigger pos-brand-trigger"
+        :class="{ 'is-active': brand_id }"
+        :title="$t('pos.All_Brands')"
+        @click="brandDrawerOpen = true"
+        @keydown.enter.prevent="brandDrawerOpen = true"
+        @keydown.space.prevent="brandDrawerOpen = true"
+      >
+        <span class="pos-cat-trigger-icon">
+          <lucide-icon name="tag" />
+        </span>
+        <span class="pos-cat-trigger-label">{{ selectedBrandLabel }}</span>
+        <span
+          v-if="brand_id"
+          class="pos-cat-trigger-clear"
+          role="button"
+          tabindex="0"
+          :title="$t('Clear')"
+          @click.stop="selectBrand(null)"
+          @keydown.enter.stop.prevent="selectBrand(null)"
+          @keydown.space.stop.prevent="selectBrand(null)"
+        >
+          <lucide-icon name="x" />
+        </span>
+        <lucide-icon v-else name="chevron-down" class="pos-cat-trigger-caret" />
+      </div>
+      <!-- Spacer pushes everything that follows to the right side (matches POS.html) -->
+      <div style="flex: 1;"></div>
+
+      <!-- Customer select (right side, like POS.html "Walk-in customer") -->
+      <div
+        role="button"
+        tabindex="0"
+        class="pos-cust-trigger"
+        :class="{ 'is-active': selectedClientId }"
+        :title="$t('Select_Customer')"
+        @click="custDrawerOpen = true"
+        @keydown.enter.prevent="custDrawerOpen = true"
+        @keydown.space.prevent="custDrawerOpen = true"
+      >
+        <span class="pos-cust-trigger-avatar" :style="selectedClientId ? { background: catColor(selectedClientId) } : {}">
+          <span v-if="selectedClientId">{{ catInitial(selectedCustomerLabel) }}</span>
+          <lucide-icon v-else name="user" />
+        </span>
+        <span class="pos-cust-trigger-body">
+          <span class="pos-cust-trigger-eyebrow">{{ $t('Customer') || 'Customer' }}</span>
+          <span class="pos-cust-trigger-label">{{ selectedCustomerLabel }}</span>
+        </span>
+        <lucide-icon name="chevron-down" class="pos-cust-trigger-caret" />
+      </div>
+
+      <!-- Quick add customer -->
+      <button
+        v-if="isQuickAddCustomerEnabled && isOnline"
+        @click="Quick_Add_Client"
+        :title="$t('Quick_Add_Customer')"
+        class="pos-shell-icon-btn"
+        style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #ece9fb; background: #f5f3fd; color: #6f53d9; display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; transition: all 120ms ease;">
+        <lucide-icon name="user-plus" style="font-size: 15px;" />
+      </button>
+
+      <!-- Vertical divider (matches POS.html separator before icon cluster) -->
+      <div style="width: 1px; height: 24px; background: #e6e6ec; margin: 0 4px;"></div>
+
+      <!-- Today's sales -->
+      <button
+        v-if="isOnline"
+        @click="get_today_sales"
+        :title="$t('Today_Sales')"
+        class="pos-shell-icon-btn"
+        style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #e6e6ec; background: #ffffff; color: #54546a; display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; transition: all 120ms ease;">
+        <lucide-icon name="receipt" style="font-size: 15px;" />
+      </button>
+
+      <!-- Product return -->
+      <button
+        v-if="isOnline && currentUserPermissions && currentUserPermissions.includes('Sale_Returns_add')"
+        @click="openReturnModal"
+        :title="$t('POS_Return') || 'Product Return'"
+        class="pos-shell-icon-btn pos-shell-return-btn"
+        style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #e6e6ec; background: #ffffff; color: #54546a; display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; transition: all 120ms ease;">
+        <lucide-icon name="undo" style="font-size: 15px;" />
+      </button>
+
+      <!-- Offline / sync -->
+      <button
+        v-if="!isOnline || offlineSalesCount > 0"
+        @click="syncOfflineSales"
+        :title="offlineStatusTitle"
+        class="pos-shell-icon-btn"
+        :style="{ width: '32px', height: '32px', borderRadius: '8px', border: '1px solid ' + (!isOnline ? '#fecaca' : '#e6e6ec'), background: !isOnline ? '#fef2f2' : '#ffffff', color: !isOnline ? '#a83232' : '#54546a', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, cursor: 'pointer', position: 'relative' }">
+        <lucide-icon name="cloud" style="font-size: 15px;" />
+        <span v-if="offlineSalesCount > 0" style="position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; background: #d64545; color: #fff; font-size: 10px; font-weight: 700; border-radius: 99px; display: inline-flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace;">{{ offlineSalesCount }}</span>
+      </button>
+
+      <!-- POS settings -->
+      <button
+        v-if="currentUserPermissions && currentUserPermissions.includes('pos_settings') && isOnline"
+        type="button"
+        :title="$t('Pos_Settings')"
+        class="pos-shell-icon-btn pos-shell-settings-btn"
+        style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #e6e6ec; background: #ffffff; color: #54546a; display: inline-flex; align-items: center; justify-content: center; padding: 0;"
+        @click="open_pos_settings_modal">
+        <lucide-icon name="settings" style="font-size: 15px;" />
+      </button>
+
+      <!-- Languages -->
+      <b-dropdown
+        v-if="show_language && isOnline"
+        id="lang-dd"
+        right offset="8" boundary="window"
+        toggle-class="dropdown-toggle-no-caret p-0 bg-transparent border-0"
+        menu-class="pos-shell-dropdown-menu"
+        no-caret variant="link">
+        <template #button-content>
+          <span :title="$t('Languages') || 'Languages'" style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #e6e6ec; background: #ffffff; color: #54546a; display: inline-flex; align-items: center; justify-content: center;">
+            <lucide-icon name="globe" style="font-size: 15px;" />
           </span>
-        </button>
-
-        <!-- POS Settings (permission-based) -->
-        <router-link 
-          v-if="currentUserPermissions && currentUserPermissions.includes('pos_settings') && isOnline"
-          class="action-btn-icon btn-pos-settings"
-          to="/app/settings/pos_settings"
-          :title="$t('POS_Settings')"
-        >
-          <i class="i-Gear"></i>
-        </router-link>
-
-        <!-- Languages Dropdown -->
-        <div class="dropdown action-btn-icon" v-if="show_language && isOnline">
-          <b-dropdown id="lang-dd" right offset="8" boundary="window" toggle-class="action-btn-icon dropdown-toggle-no-caret" no-caret>
-            <template #button-content>
-              <a href="#" class="action-btn-icon" @click.prevent>
-                <i class="i-Globe"></i>
-              </a>
-            </template>
-            <div class="menu-icon-grid lang-menu">
-              
-              <button class="lang-item" v-for="lang in languages_available" :key="lang.locale" @click="SetLocal(lang.locale)">
-                <img :src="`/flags/${lang.flag}`" :alt="lang.name" class="flag-icon" />
-                <span class="title-lang">{{ lang.name }}</span>
-              </button>
-            </div>
-          </b-dropdown>
+        </template>
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 8px; min-width: 220px;">
+          <button v-for="lang in languages_available" :key="lang.locale" @click="SetLocal(lang.locale)" style="display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: transparent; border: 0; border-radius: 6px; cursor: pointer; color: #1f1f2c; font-size: 12px; text-align: left;">
+            <img :src="`/flags/${lang.flag}`" :alt="lang.name" style="width: 18px; height: 18px; border-radius: 99px; object-fit: cover;" />
+            <span>{{ lang.name }}</span>
+          </button>
         </div>
+      </b-dropdown>
 
-        <!-- Display screen (right of i-Globe; hidden on mobile where it appears in Register Status) -->
-        <div class="dropdown action-btn-icon display-screen-after-globe">
-          <b-dropdown
-            id="display-screen-dd"
-            right
-            offset="8"
-            boundary="window"
-            toggle-class="action-btn-icon dropdown-toggle-no-caret"
-            no-caret
-          >
-            <template #button-content>
-              <a href="#" class="action-btn-icon" @click.prevent :title="$t('Display')">
-                <i class="i-Monitor"></i>
-              </a>
-            </template>
-            <div class="dropdown-menu-left py-2" style="min-width: 140px;">
-              <button
-                v-for="opt in customerDisplayScreenOptions"
-                :key="opt.value"
-                type="button"
-                class="dropdown-item"
-                :class="{ active: customer_display_screen_id === opt.value }"
-                @click="onCustomerDisplayScreenChange(opt.value)"
-              >
-                {{ opt.label }}
-              </button>
-            </div>
-          </b-dropdown>
+      <!-- Display screen dropdown -->
+      <b-dropdown
+        id="display-screen-dd"
+        right offset="8" boundary="window"
+        toggle-class="dropdown-toggle-no-caret p-0 bg-transparent border-0"
+        menu-class="pos-shell-dropdown-menu"
+        no-caret variant="link">
+        <template #button-content>
+          <span :title="$t('Display')" style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #e6e6ec; background: #ffffff; color: #54546a; display: inline-flex; align-items: center; justify-content: center;">
+            <lucide-icon name="monitor" style="font-size: 15px;" />
+          </span>
+        </template>
+        <div style="padding: 6px; min-width: 160px;">
+          <button
+            v-for="opt in customerDisplayScreenOptions"
+            :key="opt.value"
+            type="button"
+            @click="onCustomerDisplayScreenChange(opt.value)"
+            :style="{ display: 'block', width: '100%', textAlign: 'left', padding: '6px 10px', fontSize: '12px', borderRadius: '6px', background: customer_display_screen_id === opt.value ? '#f5f3fd' : 'transparent', color: customer_display_screen_id === opt.value ? '#6f53d9' : '#1f1f2c', border: 0, cursor: 'pointer' }">
+            {{ opt.label }}
+          </button>
         </div>
+      </b-dropdown>
 
-        <!-- Fullscreen Toggle -->
-        <button class="action-btn-icon btn-fullscreen" @click="handleFullScreen" :title="$t('Fullscreen')">
-          <i class="i-Full-Screen"></i>
-        </button>
+      <!-- Calculator -->
+      <button
+        @click="openCalculator"
+        :title="$t('Calculator') || 'Calculator'"
+        class="pos-shell-icon-btn pos-shell-calc-btn"
+        style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #e6e6ec; background: #ffffff; color: #54546a; display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; transition: all 120ms ease;">
+        <lucide-icon name="calculator" style="font-size: 15px;" />
+      </button>
 
-        <div class="dropdown">
-          <b-dropdown
-            id="user-dd"
-            right
-            toggle-class="dropdown-toggle-no-caret p-0 bg-transparent border-0"
-            no-caret
-            variant="link"
-          >
-            <template #button-content>
-              <img
-                v-if="currentUser && currentUser.avatar"
-                :src="$imgUrl('avatar', currentUser.avatar)"
-                alt="avatar"
-                class="user-profile"
-              />
-              <div v-else class="user-profile">{{ currentUser && currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'U' }}</div>
-            </template>
+      <!-- Fullscreen -->
+      <button
+        @click="handleFullScreen"
+        :title="$t('Fullscreen')"
+        class="pos-shell-icon-btn"
+        style="width: 32px; height: 32px; border-radius: 8px; border: 1px solid #e6e6ec; background: #ffffff; color: #54546a; display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer;">
+        <lucide-icon name="maximize" style="font-size: 15px;" />
+      </button>
 
-            <div class="dropdown-menu-left" aria-labelledby="userDropdown">
-              <div class="dropdown-header">
-                <i class="i-Lock-User mr-1"></i>
-                <span>{{ currentUser && (currentUser.username || currentUser.name) }}</span>
-              </div>
-              <router-link to="/app/profile" class="dropdown-item">{{$t('profil')}}</router-link>
-              <router-link
-                v-if="currentUserPermissions && currentUserPermissions.includes('setting_system')"
-                to="/app/settings/System_settings"
-                class="dropdown-item"
-              >{{$t('Settings')}}</router-link>
-              <a class="dropdown-item" href="#" @click.prevent="logoutUser">{{$t('logout')}}</a>
+      <!-- Vertical divider -->
+      <div style="width: 1px; height: 24px; background: #e6e6ec; margin: 0 4px;"></div>
+
+      <!-- User dropdown -->
+      <div class="pos-shell-user-dd-wrapper" style="display: inline-flex;">
+        <b-dropdown id="user-dd" right toggle-class="dropdown-toggle-no-caret p-0 bg-transparent border-0" no-caret variant="link">
+          <template #button-content>
+            <img v-if="currentUser && currentUser.avatar" :src="'/images/avatar/'+currentUser.avatar" alt="avatar" style="width: 32px; height: 32px; border-radius: 99px; object-fit: cover; display: block;" />
+            <div v-else style="width: 32px; height: 32px; border-radius: 99px; background: linear-gradient(135deg, #6f53d9, #b65cd6); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600;">{{ currentUser && currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'U' }}</div>
+          </template>
+          <div style="padding: 6px; min-width: 200px;">
+            <div style="padding: 8px 10px; font-size: 12px; color: #8d8da0; display: flex; align-items: center; gap: 6px;">
+              <lucide-icon name="lock" />
+              <span>{{ currentUser && (currentUser.username || currentUser.name) }}</span>
             </div>
-          </b-dropdown>
-        </div>
+            <router-link to="/app/profile" style="display: block; padding: 8px 10px; font-size: 13px; color: #1f1f2c; border-radius: 6px; text-decoration: none;">{{$t('profil')}}</router-link>
+            <router-link
+              v-if="currentUserPermissions && currentUserPermissions.includes('setting_system')"
+              to="/app/settings/System_settings"
+              style="display: block; padding: 8px 10px; font-size: 13px; color: #1f1f2c; border-radius: 6px; text-decoration: none;">{{$t('Settings')}}</router-link>
+            <a href="#" @click.prevent="logoutUser" style="display: block; padding: 8px 10px; font-size: 13px; color: #d64545; border-radius: 6px; text-decoration: none;">{{$t('logout')}}</a>
+          </div>
+        </b-dropdown>
       </div>
     </nav>
 
-    <!-- Top Navigation (Mobile ≤480px) -->
-    <nav class="pos-header-mobile" v-if="productsReady">
-      <!-- Row 1: Brand + Icons -->
-      <div class="mobile-row mobile-top">
-        <div class="brand">
-          <div class="brand-icon">
-            <img v-if="currentUser && currentUser.logo" :src="$imgUrl('settings', currentUser.logo)" alt="logo" style="width:100%;height:100%;object-fit:cover;border-radius:12px;" />
-            <span v-else>{{ (currentUser && currentUser.company) ? (currentUser.company[0] || 'S') : 'S' }}</span>
-          </div>
-        </div>
-        <div class="top-icons">
-          <router-link v-if="isOnline" class="action-btn-icon" to="/app/dashboard" :title="$t('pos.Home')">
-            <i class="i-Home"></i>
-          </router-link>
-          <button class="action-btn-icon" :title="$t('Today_Sales')" @click="get_today_sales" v-if="isOnline">
-            <i class="i-Receipt"></i>
-          </button>
-          <!-- Offline / Sync Status -->
-          <button
-            v-if="!isOnline || offlineSalesCount > 0"
-            class="action-btn-icon btn-offline-status"
-            :class="{ 'is-offline': !isOnline }"
-            @click="syncOfflineSales"
-            :title="offlineStatusTitle"
-          >
-            <i class="i-Cloud"></i>
-            <span
-              v-if="offlineSalesCount > 0"
-              class="offline-badge"
-            >
-              {{ offlineSalesCount }}
-            </span>
-          </button>
-          <div class="dropdown action-btn-icon" v-if="show_language && isOnline">
-            <b-dropdown id="lang-dd-mobile" right offset="8" boundary="window" toggle-class="action-btn-icon dropdown-toggle-no-caret" no-caret>
-              <template #button-content>
-                <a href="#" class="action-btn-icon" @click.prevent>
-                  <i class="i-Globe"></i>
-                </a>
-              </template>
-              <div class="menu-icon-grid lang-menu">
-                <button class="lang-item" v-for="lang in languages_available" :key="lang.locale" @click="SetLocal(lang.locale)">
-                  <img :src="`/flags/${lang.flag}`" :alt="lang.name" class="flag-icon" />
-                  <span class="title-lang">{{ lang.name }}</span>
-                </button>
-              </div>
-            </b-dropdown>
-          </div>
-          <router-link 
-            v-if="currentUserPermissions && currentUserPermissions.includes('pos_settings') && isOnline"
-            class="action-btn-icon btn-pos-settings"
-            to="/app/settings/pos_settings"
-            :title="$t('POS_Settings')"
-          >
-            <i class="i-Gear"></i>
-          </router-link>
-          <div class="dropdown">
-            <b-dropdown id="user-dd-mobile" right toggle-class="dropdown-toggle-no-caret p-0 bg-transparent border-0" no-caret variant="link">
-              <template #button-content>
-                <img v-if="currentUser && currentUser.avatar" :src="$imgUrl('avatar', currentUser.avatar)" alt="avatar" class="user-profile" />
-                <div v-else class="user-profile">{{ currentUser && currentUser.name ? currentUser.name.charAt(0).toUpperCase() : 'U' }}</div>
-              </template>
-              <div class="dropdown-menu-left" aria-labelledby="userDropdown">
-                <div class="dropdown-header">
-                  <i class="i-Lock-User mr-1"></i>
-                  <span>{{ currentUser && (currentUser.username || currentUser.name) }}</span>
-                </div>
-                <router-link to="/app/profile" class="dropdown-item">{{$t('profil')}}</router-link>
-                <router-link v-if="currentUserPermissions && currentUserPermissions.includes('setting_system')" to="/app/settings/System_settings" class="dropdown-item">{{$t('Settings')}}</router-link>
-                <a class="dropdown-item" href="#" @click.prevent="logoutUser">{{$t('logout')}}</a>
-              </div>
-            </b-dropdown>
-          </div>
-        </div>
-      </div>
-
-      <!-- Row 2: Register Status + Display screen -->
-      <div class="mobile-row" v-if="registerEnabled && isOnline">
-        <div class="register-status">
-          <button
-            class="register-toggle-icon"
-            @click="(currentRegister && currentRegister.status === 'open') ? $bvModal.show('CloseRegisterModal') : $bvModal.show('OpenRegisterModal')"
-            :title="isOnline
-              ? ((currentRegister && currentRegister.status === 'open') ? $t('Close Register') : $t('Open Register'))
-              : $t('pos.Offline_Mode')"
-          >
-            <span v-if="currentRegister && currentRegister.status === 'open'">🟢</span>
-            <span v-else>🔴</span>
-          </button>
-          <b-button
-            v-if="isOnline"
-            size="sm"
-            class="register-toggle-btn"
-            @click="(currentRegister && currentRegister.status === 'open') ? $bvModal.show('CloseRegisterModal') : $bvModal.show('OpenRegisterModal')"
-          >
-            <span v-if="currentRegister && currentRegister.status === 'open'">{{$t('Close Register')}}</span>
-            <span v-else>{{$t('Open Register')}}</span>
-          </b-button>
-          <!-- Quick Add Customer (mobile/tablet only; stays in header on large screens) -->
-          <button
-            class="action-btn-icon btn-new-customer quick-add-customer--in-register"
-            @click="Quick_Add_Client"
-            :title="$t('Quick_Add_Customer')"
-            v-if="isQuickAddCustomerEnabled && isOnline"
-          >
-            <i class="i-Add-User"></i>
-          </button>
-          <!-- Display screen dropdown (inside register status) -->
-          <div class="dropdown action-btn-icon register-status-display">
-            <b-dropdown
-              id="display-screen-dd-mobile"
-              right
-              offset="8"
-              boundary="window"
-              toggle-class="action-btn-icon dropdown-toggle-no-caret"
-              no-caret
-            >
-              <template #button-content>
-                <a href="#" class="action-btn-icon" @click.prevent :title="$t('Display')">
-                  <i class="i-Monitor"></i>
-                </a>
-              </template>
-              <div class="dropdown-menu-left py-2" style="min-width: 140px;">
-                <button
-                  v-for="opt in customerDisplayScreenOptions"
-                  :key="opt.value"
-                  type="button"
-                  class="dropdown-item"
-                  :class="{ active: customer_display_screen_id === opt.value }"
-                  @click="onCustomerDisplayScreenChange(opt.value)"
-                >
-                  {{ opt.label }}
-                </button>
-              </div>
-            </b-dropdown>
-          </div>
-        </div>
-      </div>
-
-      <!-- Row 3: Warehouse -->
-      <div class="mobile-row">
-        <v-select
-          v-model="sale.warehouse_id"
-          class="warehouse-select"
-          :reduce="label => label.value"
-          :placeholder="$t('Select_Warehouse')"
-          :options="warehouses.map(wh => ({label: wh.name, value: wh.id}))"
-          :clearable="true"
-          @input="Selected_Warehouse(sale.warehouse_id)"
-        />
-      </div>
-
-      <!-- Row 3b: Category (full width, own line) - hidden on mobile when filters shown below search -->
-      <div class="mobile-row mobile-row-category" v-if="pos_settings.show_categories && isOnline">
-        <v-select
-          :value="category_id || null"
-          class="category-select-header"
-          :placeholder="$t('pos.All_Categories')"
-          :options="categories.map(c => ({ label: c.name, value: c.id }))"
-          :reduce="o => o.value"
-          :clearable="true"
-          @input="(val) => { category_id = (val != null) ? val : ''; getProducts(); }"
-        />
-      </div>
-
-      <!-- Row 3c: Brand (full width, own line) - hidden on mobile when filters shown below search -->
-      <div class="mobile-row mobile-row-brand" v-if="pos_settings.show_brands && isOnline">
-        <v-select
-          :value="brand_id || null"
-          class="brand-select-header"
-          :placeholder="$t('pos.All_Brands')"
-          :options="brands.map(b => ({ label: b.name, value: b.id }))"
-          :reduce="o => o.value"
-          :clearable="true"
-          @input="(val) => { brand_id = (val != null) ? val : ''; getProducts(); }"
-        />
-      </div>
-
-      <!-- Row 4: Customer (100%) -->
-      <div class="mobile-row">
-        <v-select
-          v-model="selectedClientId"
-          :class="['customer-select-header', { 'has-selected-customer': selectedClientId }]"
-          :reduce="label => label.value"
-          :placeholder="$t('Select_Customer')"
-          :options="customerOptions"
-          :filterable="true"
-          :filter-by="filterCustomerByPhone"
-          :clearable="true"
-          @input="onClientSelected(selectedClientId)"
-        />
-      </div>
-    </nav>
-    <div v-else class="pos-gate-loader">
-      <div class="text-center">
+    <!-- ============================================================
+         GATE LOADER
+         ============================================================ -->
+    <div v-else style="flex: 1; display: grid; place-items: center; background: #f7f7fb;">
+      <div style="text-align: center;">
         <div class="spinner lg spinner-primary"></div>
-        <div class="mt-2">{{ $t('Loading') }}...</div>
+        <div style="margin-top: 8px; color: #54546a; font-size: 13px;">{{ $t('Loading') }}...</div>
       </div>
     </div>
 
-    <!-- Main Content with Two Main Cards -->
-    <div class="pos-container" v-if="productsReady">
-      <!-- LEFT COLUMN: Summary + Added Products -->
-      <div class="pos-column-left">
-        <!-- CARD: Unified Products & Summary -->
-        <div class="card card-unified-checkout">
-          <div class="card-header">
-            <h3>{{ $t('pos.Checkout') }}</h3>
-            <span v-if="details.length > 0" class="badge-count">{{ details.length }} {{$t('pos.items')}}</span>
+    <!-- ============================================================
+         MAIN GRID  (cart left | products right)
+         ============================================================ -->
+    <div v-if="productsReady" class="pos-shell-main" style="flex: 1 1 auto; display: flex; flex-direction: row; align-items: stretch; min-height: 0; overflow: hidden;">
+
+      <!-- ============ CART (LEFT) ============ -->
+      <aside class="pos-shell-cart-aside" style="display: grid; grid-template-rows: 1fr auto; border-right: 1px solid #e6e6ec; background: #ffffff; min-height: 0; overflow: hidden;">
+
+        <!-- Mobile-only cart header (visual label, matches mockup) -->
+        <div class="pos-shell-mobile-cart-header">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 16px; height: 16px; color: #6f53d9;">
+            <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/>
+          </svg>
+          <span class="pos-shell-mobile-cart-title">{{ $t('pos.Cart') || 'Cart' }} ({{ details.length }} {{ $t('pos.items') || 'items' }})</span>
+        </div>
+
+        <!-- Cart items (scrolls when content exceeds available space) -->
+        <div class="pos-shell-cart-scroll" style="overflow-y: auto; overflow-x: hidden; padding: 8px; min-height: 0; height: 100%;">
+
+          <!-- Sticky header: title + count on the left, total + clear on the right -->
+          <div class="pos-cart-header">
+            <div class="pos-cart-header-left">
+              <span class="pos-cart-header-icon">
+                <lucide-icon name="shopping-cart" />
+              </span>
+              <div class="pos-cart-header-text">
+                <div class="pos-cart-header-title">{{ $t('Current_Cart') || 'Current Cart' }}</div>
+                <div class="pos-cart-header-sub">
+                  {{ details.length }} {{ details.length === 1 ? ($t('item') || 'item') : ($t('items') || 'items') }}
+                </div>
+              </div>
+            </div>
+            <div class="pos-cart-header-right">
+              <div class="pos-cart-header-total">
+                <span class="pos-cart-header-total-label">{{ $t('Total') || 'Total' }}</span>
+                <span class="pos-cart-header-total-value">
+                  {{ formatPriceWithCurrentCurrency(GrandTotal || 0, 2) }}
+                </span>
+              </div>
+              <button
+                type="button"
+                class="pos-cart-header-clear-btn"
+                :class="{ 'is-disabled': !details.length }"
+                :disabled="!details.length"
+                :title="$t('pos.Clear_all_items') || 'Clear cart'"
+                @click="Reset_Pos"
+              >
+                <lucide-icon name="trash-2" />
+              </button>
+            </div>
           </div>
 
-          <!-- Cart Items Section -->
-          <div class="cart-section">
-            <div v-if="details.length === 0" class="empty-state">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <circle cx="9" cy="21" r="1"></circle>
-                <circle cx="20" cy="21" r="1"></circle>
-                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-              </svg>
-              <p>{{ $t('pos.No_items_added') }}</p>
-              <span class="empty-hint">{{ $t('pos.Select_products_from_right_panel') }}</span>
-            </div>
-            <div v-else class="cart-items-grid">
-              <div v-for="(item, index) in details" :key="index" class="cart-item-card">
-                <div class="item-header">
-                  <h4 class="item-name">{{ item.name }}</h4>
-                  <button @mousedown.prevent @click="Modal_Updat_Detail(item)" type="button" class="edit-btn" :title="$t('pos.Edit')"
-                  v-if="currentUserPermissions && currentUserPermissions.includes('edit_product_sale')">
-                    <svg viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 0 0 0-1.42l-2.34-2.34a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.82z"></path>
+          <!-- Empty state — cart icon + 2-line copy (matches POS.html) -->
+          <div v-if="details.length === 0" style="padding: 32px 16px; text-align: center; color: #8d8da0;">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width: 32px; height: 32px; opacity: 0.3; margin: 0 auto 8px;">
+              <path d="M3 4h2l2 9h9l1.5-6H6"/><circle cx="8" cy="16.5" r="1"/><circle cx="15" cy="16.5" r="1"/>
+            </svg>
+            <div style="font-size: 13px; font-weight: 500; margin-bottom: 4px; color: #54546a;">{{ $t('pos.No_items_added') || 'Cart is empty' }}</div>
+            <div style="font-size: 11px; color: #8d8da0;">{{ $t('pos.Select_products_from_right_panel') || 'Scan or click a product to begin' }}</div>
+          </div>
+
+          <!-- Cart items list — 3-col grid: thumb | details | actions/total -->
+          <div v-else style="display: flex; flex-direction: column;">
+            <div
+              v-for="(item, index) in details"
+              :key="index"
+              class="pos-shell-cart-row"
+              style="display: grid; grid-template-columns: 32px 1fr auto; gap: 8px; padding: 6px 8px; border-radius: 8px; margin-bottom: 2px; transition: background 120ms ease;">
+
+              <!-- Thumb: product image when available + setting on, else initials swatch.
+                   Mirrors the product-card behaviour at the grid above so the
+                   cart row reuses the same image source / fallback rules. -->
+              <div
+                style="width: 32px; height: 32px; border-radius: 6px; align-self: center; display: grid; place-items: center; font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 10px; color: rgba(31,31,44,0.55); letter-spacing: 0.02em; text-transform: uppercase;"
+                :style="{
+                  background: (pos_settings.show_product_images && item.image)
+                    ? '#ffffff'
+                    : 'repeating-linear-gradient(135deg, #ece9fb, #ece9fb 6px, #f5f3fd 6px, #f5f3fd 12px)',
+                  backgroundImage: (pos_settings.show_product_images && item.image)
+                    ? 'url(' + resolveProductImage(item.image) + ')'
+                    : null,
+                  backgroundRepeat: 'no-repeat',
+                  backgroundPosition: 'center',
+                  backgroundSize: 'contain',
+                  border: (pos_settings.show_product_images && item.image) ? '1px solid #e6e6ec' : '0'
+                }">
+                <span v-if="!(pos_settings.show_product_images && item.image)">
+                  {{ (item.name || 'P').split(/[ ·]/).filter(Boolean).slice(0,2).map(w => w[0]).join('') }}
+                </span>
+              </div>
+
+              <!-- Details: name (title) → SKU (subtitle) → qty + unit price + price-type.
+                   SKU was previously inline with name (flex-end), which left it
+                   floating awkwardly next to the right column's subtotal and
+                   created blank space between name and SKU when names were
+                   short. Promoted to its own subtitle line so the middle
+                   column reads top-to-bottom as title / subtitle / controls. -->
+              <div style="min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px;">
+                <!-- Name -->
+                <div style="font-size: 13px; font-weight: 600; color: #1f1f2c; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ item.name }}</div>
+
+                <!-- SKU subtitle -->
+                <div v-if="item.code" style="font-size: 10px; color: #8d8da0; font-family: 'JetBrains Mono', monospace; letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">SKU · {{ item.code }}</div>
+
+                <!-- Controls row: qty stepper + unit price + price-type -->
+                <div style="display: flex; align-items: center; gap: 8px; margin-top: 2px;">
+                  <!-- qty stepper -->
+                  <div style="display: inline-flex; align-items: center; border: 1px solid #e6e6ec; border-radius: 5px; height: 24px; background: #ffffff; flex-shrink: 0;">
+                    <button @click="decrement(item, item.detail_id)" :title="$t('pos.Decrease')" style="width: 22px; height: 22px; background: transparent; border: 0; color: #54546a; font-size: 14px; cursor: pointer; padding: 0;">−</button>
+                    <input v-model.number="item.quantity" type="text" @change="Verified_Qty(item, item.detail_id)" style="width: 32px; height: 100%; border: 0; text-align: center; font-size: 12px; font-family: 'JetBrains Mono', monospace; background: transparent; color: #1f1f2c; outline: none; padding: 0;" />
+                    <button @click="increment(item.detail_id)" :title="$t('pos.Increase')" style="width: 22px; height: 22px; background: transparent; border: 0; color: #54546a; font-size: 14px; cursor: pointer; padding: 0;">+</button>
+                  </div>
+                  <!-- × unit price (darker + larger so the per-unit math reads at a glance) -->
+                  <span style="font-size: 12px; color: #54546a; font-weight: 500; font-family: 'JetBrains Mono', monospace; white-space: nowrap;">× {{ formatPriceWithCurrentCurrency(item.Total_price, 2) }}</span>
+                  <!-- Price type (sized to match qty stepper, dark text instead of muted) -->
+                  <select v-model="item.price_type" @change="onChangePriceType(item)" style="height: 24px; padding: 0 6px; font-size: 11px; font-weight: 500; border: 1px solid #d8d8e0; border-radius: 5px; background: #ffffff; color: #1f1f2c; outline: none; cursor: pointer; flex-shrink: 0;">
+                    <option value="retail">{{ $t('Retail Price') }}</option>
+                    <option value="wholesale">{{ $t('Wholesale Price') }}</option>
+                  </select>
+                  <!-- Multi-Pack Selling: per-line pack picker (only when packs exist) -->
+                  <select v-if="item.packs && item.packs.length" v-model="item.product_pack_id" @change="onChangePack(item)" :title="$t('Pack')" style="height: 24px; padding: 0 6px; font-size: 11px; font-weight: 500; border: 1px solid #d8d8e0; border-radius: 5px; background: #ffffff; color: #1f1f2c; outline: none; cursor: pointer; flex-shrink: 0;">
+                    <option v-for="pack in item.packs" :key="'pk-'+item.detail_id+'-'+pack.id" :value="pack.id" :disabled="!isOversellingAllowed && item.product_type !== 'is_service' && Number(pack.multiplier) > 1 && Number(pack.multiplier) > Number(item.current)">{{ pack.name }} (×{{ pack.multiplier }})<template v-if="!isOversellingAllowed && item.product_type !== 'is_service' && Number(pack.multiplier) > 1 && Number(pack.multiplier) > Number(item.current)"> — {{ $t('Out_of_Stock') || 'out of stock' }}</template></option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Right column: edit/remove top, line total bottom -->
+              <div style="display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 4px;">
+                <div style="display: inline-flex; gap: 2px;">
+                  <button
+                    v-if="currentUserPermissions && currentUserPermissions.includes('edit_product_sale')"
+                    type="button"
+                    @mousedown.prevent
+                    @click="Modal_Updat_Detail(item)"
+                    :title="$t('pos.Edit')"
+                    style="background: transparent; border: 0; padding: 4px; border-radius: 4px; cursor: pointer; color: #8d8da0; display: inline-flex; align-items: center; justify-content: center;">
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width: 13px; height: 13px;">
+                      <path d="M14 3l3 3-9 9H5v-3z"/>
                     </svg>
                   </button>
-                  <button @mousedown.prevent @click="delete_Product_Detail(item.detail_id)" type="button" class="remove-btn" :title="$t('pos.Remove')">
-                    <svg viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z"></path>
+                  <button
+                    type="button"
+                    @mousedown.prevent
+                    @click="delete_Product_Detail(item.detail_id)"
+                    :title="$t('pos.Remove')"
+                    style="background: transparent; border: 0; padding: 4px; border-radius: 4px; cursor: pointer; color: #8d8da0; display: inline-flex; align-items: center; justify-content: center;">
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="width: 14px; height: 14px;">
+                      <path d="m5 5 10 10M15 5 5 15"/>
                     </svg>
                   </button>
                 </div>
-                <p class="item-sku">{{ item.code }}</p>
-                <div class="item-qty-section">
-                  <div class="qty-controller">
-                    <button @click="decrement(item, item.detail_id)" class="qty-btn" :title="$t('pos.Decrease')">−</button>
-                    <input v-model.number="item.quantity" type="text" class="qty-input" @change="Verified_Qty(item, item.detail_id)" />
-                    <button @click="increment(item.detail_id)" class="qty-btn" :title="$t('pos.Increase')">+</button>
-                  </div>
-                </div>
-                <div class="item-price">
-                  <div class="d-flex align-items-center justify-content-end pos-price-container">
-                    <span class="mr-2 item-amount">{{ formatPriceWithCurrentCurrency(item.Total_price, 2) }}</span>
-                    <select
-                      class="form-control ml-2 pos-price-select"
-                      v-model="item.price_type"
-                      @change="onChangePriceType(item)"
-                    >
-                      <option value="retail">{{$t('Retail Price')}}</option>
-                      <option value="wholesale">{{$t('Wholesale Price')}}</option>
-                    </select>
-                  </div>
-                  <div class="item-subtotal">
-                    <span class="subtotal-label">{{$t('pos.Subtotal')}}:</span>
-                    <span class="subtotal-value">
-                      {{ formatPriceWithCurrentCurrency(item.subtotal, 2) }}
+                <div style="font-size: 13px; font-weight: 600; font-family: 'JetBrains Mono', monospace; color: #1f1f2c;">{{ formatPriceWithCurrentCurrency(item.subtotal, 2) }}</div>
+              </div>
+
+              <!-- Batches panel (full-width, only for tracked items) -->
+              <div v-if="item.is_batch_tracked" style="grid-column: 1 / -1; margin-top: 6px; padding: 8px; background: #f3f3f7; border-radius: 8px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                  <div style="font-size: 11px; font-weight: 600; color: #54546a; display: inline-flex; align-items: center; gap: 4px;">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+                      <path d="M12 2L2 7v10l10 5 10-5V7L12 2zm0 2.24L19.53 8 12 11.76 4.47 8 12 4.24zM4 9.51l7 3.5V20l-7-3.5V9.51zm16 0V16.5L13 20v-7l7-3.49z"/>
+                    </svg>
+                    <span>{{ $t('Batches') || 'Batches' }}</span>
+                    <span style="font-size: 10px; color: #8d8da0; font-family: 'JetBrains Mono', monospace; font-weight: 400; margin-left: 4px;">
+                      {{ (item.batches || []).length }} {{ $t('items') || 'items' }}
+                      <template v-if="(item.batches || []).length">· {{ formatNumber(batch_total_qty(item), 2) }} / {{ formatNumber(Number(item.quantity) || 0, 2) }}</template>
                     </span>
                   </div>
+                  <button type="button" @click="add_batch_to_detail(item)" style="height: 24px; padding: 0 8px; background: #f5f3fd; color: #6f53d9; border: 0; border-radius: 5px; font-size: 11px; font-weight: 600; cursor: pointer;">+ {{ $t('Add') || 'Add' }}</button>
                 </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Summary Section -->
-          <div class="summary-section">
-            <!-- Charges -->
-            <div class="charges-section">
-              <div class="charges-inline">
-                <div class="charge-col">
-                  <label>{{$t('pos.Tax')}}</label>
-                  <div class="charge-input-group">
-                    <input v-model.number="sale.tax_rate" type="text" placeholder="0" @keyup="keyup_OrderTax" class="flat-input" />
-                    <span class="input-suffix">%</span>
+                <div v-if="item.batches_loading" style="font-size: 11px; color: #8d8da0; padding: 4px 0;">{{ $t('Loading') || 'Loading...' }}</div>
+                <div v-else-if="!(item.available_batches && item.available_batches.length)" style="font-size: 11px; color: #d64545; padding: 4px 0;">{{ $t('No_Batches_Available') || 'No available batches for this product in the selected warehouse' }}</div>
+                <div v-else-if="!item.batches || item.batches.length === 0" style="font-size: 11px; color: #d64545; padding: 4px 0;">{{ $t('Choose_Batch') || 'Choose a batch' }}</div>
+                <div v-else style="display: flex; flex-direction: column; gap: 6px;">
+                  <div v-for="(b, bIdx) in item.batches" :key="'pb-' + item.detail_id + '-' + bIdx" style="display: grid; grid-template-columns: 1fr 80px 24px; gap: 6px; align-items: center;">
+                    <v-select
+                      :value="b.product_batch_id"
+                      :options="item.available_batches.map(ab => ({ label: ab.batch_no + (ab.expiry_date ? ' · ' + ($t('Exp') || 'Exp') + ' ' + ab.expiry_date : '') + ' · ' + ab.qty_available, value: ab.id }))"
+                      :reduce="opt => opt.value"
+                      :placeholder="$t('Choose_Batch') || 'Choose batch'"
+                      :append-to-body="true"
+                      @input="val => on_batch_select(item, bIdx, val)"
+                    />
+                    <input
+                      type="text"
+                      inputmode="decimal"
+                      :value="b.qty"
+                      @input="evt => on_batch_qty_input(b, evt.target.value)"
+                      :placeholder="$t('Quantity')"
+                      style="height: 32px; padding: 0 8px; border-radius: 6px; background: #ffffff; font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #1f1f2c; outline: none; width: 100%;"
+                      :style="{ border: '1px solid ' + ((Number(b.qty) > (Number(b.qty_available) || 0)) ? '#fca5a5' : '#e6e6ec') }"
+                    />
+                    <button type="button" @click="remove_batch_from_detail(item, bIdx)" :title="$t('pos.Remove')" style="width: 24px; height: 24px; background: transparent; border: 0; color: #8d8da0; cursor: pointer; padding: 0; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 16px;">×</button>
                   </div>
                 </div>
-                <div class="charge-col">
-                  <label>{{$t('Discount')}}</label>
-                  <div class="charge-input-group discount-input-group">
-                    <input v-model.number="sale.discount" type="text" placeholder="0" @keyup="keyup_Discount" class="flat-input" />
-                    <button 
-                      type="button"
-                      class="discount-type-toggle"
-                      @click="toggleDiscountType"
-                      :title="sale.discount_Method === '1' ? $t('Switch_to_Fixed') : $t('Switch_to_Percentage')"
-                    >
-                      {{ sale.discount_Method === '1' ? '%' : currentUser.currency }}
-                    </button>
-                  </div>
-                </div>
-                <div class="charge-col">
-                  <label>{{$t('Shipping')}}</label>
-                  <div class="charge-input-group">
-                    <input v-model.number="sale.shipping" type="text" placeholder="0" @keyup="keyup_Shipping" class="flat-input" />
-                    <span class="input-suffix">{{ currentUser.currency }}</span>
-                  </div>
-                </div>
+                <div v-if="!item.batches_loading && batch_line_error(item)" style="margin-top: 6px; font-size: 11px; color: #d64545;">{{ batch_line_error(item) }}</div>
               </div>
 
-              <!-- Available Points with Convert -->
-              <div
-                class="charge-row points-convert-row"
-                :class="{ converted: pointsConverted }"
-                v-if="isOnline && pos_settings.enable_customer_points && clientIsEligible && currentUserPermissions && currentUserPermissions.includes('edit_tax_discount_shipping_sale')"
-              >
-            <div class="points-left">
-              <div class="points-header">
-                <div class="label-line">
-                  <i v-if="pointsConverted" class="i-Yes"></i>
-                  <span>{{ $t('Available_Points') }}</span>
-                </div>
-                <div class="points-value">{{ selectedClientPoints }}</div>
-              </div>
-              <div v-if="discount_from_points > 0" class="discount-hint">
-                ✅ {{ $t('Discount') }} {{ discount_from_points }} {{ currentUser.currency }} {{ $t('pos.will_be_applied') }}
-              </div>
-            </div>
-                <div class="points-actions">
-                  <input
-                    v-model.number="points_to_convert"
-                    @input="onPointsToConvertInput"
-                    type="text"
-                    min="0"
-                    :max="selectedClientPoints"
-                    step="1"
-                    :disabled="selectedClientPoints === 0 || pointsConverted"
-                    inputmode="numeric"
-                    pattern="[0-9]*"
-                    placeholder="0"
-                    class="flat-input mr-2"
-                  />
-                  <button
-                    class="convert-btn"
-                    :class="{ converted: pointsConverted }"
-                    :disabled="selectedClientPoints === 0"
-                    @click="convertPointsToDiscount"
-                  >
-                    <template v-if="!pointsConverted">
-                      <i class="i-Money"></i> {{ $t('Convert') }}
-                    </template>
-                    <template v-else>
-                      <i class="i-Yes"></i> {{ $t('Unconverted') }}
-                    </template>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Totals -->
-            <div class="summary-totals">
-              <div class="total-row">
-          <span class="total-label">{{$t('pos.Subtotal')}}</span>
-                <span class="total-value">{{ formatPriceWithCurrentCurrency(total, 2) }}</span>
-              </div>
-              <div class="total-row">
-          <span class="total-label">{{$t('pos.Tax')}}</span>
-                <span class="total-value">{{ formatPriceWithCurrentCurrency(sale.TaxNet, 2) }}</span>
-              </div>
-              <div class="total-row">
-          <span class="total-label discount-row">{{$t('pos.Discount')}}</span>
-                <span class="total-value discount-value">-{{ formatPriceWithCurrentCurrency(getCurrentSaleDiscountAmount(), 2) }}</span>
-              </div>
-              <div class="total-row">
-          <span class="total-label">{{$t('pos.Shipping')}}</span>
-                <span class="total-value">{{ formatPriceWithCurrentCurrency(sale.shipping, 2) }}</span>
-              </div>
-              <div class="summary-divider"></div>
-              <div class="total-row grand-total">
-          <span class="total-label">{{$t('pos.Grand_Total')}}</span>
-                <span class="total-value gradient-text">{{ formatPriceWithCurrentCurrency(GrandTotal, 2) }}</span>
+              <!-- Serial / IMEI panel (full-width, only for serialized items) -->
+              <div v-if="item.is_imei" style="grid-column: 1 / -1; margin-top: 6px; padding: 8px; background: #f3f3f7; border-radius: 8px;">
+                <serial-numbers-field
+                  mode="select"
+                  v-model="item.serial_numbers"
+                  :required-count="item.quantity"
+                  :product-id="item.product_id"
+                  :product-variant-id="item.product_variant_id"
+                  :warehouse-id="sale.warehouse_id"
+                />
               </div>
             </div>
           </div>
         </div>
+
+        <!-- Totals / charges -->
+        <div class="pos-shell-totals" style="border-top: 1px solid #e6e6ec; padding: 8px 12px; background: #f7f7fb;">
+
+          <!-- Charges row — matches POS.html FieldNum (no uppercase, prefix/suffix inside box without borders) -->
+          <div class="pos-shell-charges-row" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 8px;">
+            <label style="display: block;">
+              <div style="font-size: 9px; font-weight: 700; letter-spacing: 0.08em; color: #8d8da0; margin-bottom: 4px;">{{ $t('pos.Tax') }} %</div>
+              <div style="display: flex; align-items: center; height: 28px; border: 1px solid #e6e6ec; border-radius: 6px; background: #ffffff;">
+                <input v-model.number="sale.tax_rate" type="text" placeholder="0" @keyup="keyup_OrderTax" style="width: 100%; border: 0; padding: 0 8px; background: transparent; font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #1f1f2c; outline: none; min-width: 0;" />
+                <span style="padding-right: 8px; color: #8d8da0; font-size: 12px; font-family: 'JetBrains Mono', monospace;">%</span>
+              </div>
+            </label>
+            <label style="display: block;">
+              <div style="font-size: 9px; font-weight: 700; letter-spacing: 0.08em; color: #8d8da0; margin-bottom: 4px;">{{ $t('Discount') }}</div>
+              <div style="display: flex; align-items: center; height: 28px; border: 1px solid #e6e6ec; border-radius: 6px; background: #ffffff;">
+                <button type="button" @click="toggleDiscountType" :title="sale.discount_Method === '1' ? $t('Switch_to_Fixed') : $t('Switch_to_Percentage')" style="padding-left: 8px; padding-right: 0; background: transparent; border: 0; color: #8d8da0; font-size: 12px; cursor: pointer; font-family: 'JetBrains Mono', monospace;">{{ sale.discount_Method === '1' ? '%' : currentUser.currency }}</button>
+                <input v-model.number="sale.discount" type="text" placeholder="0" @keyup="keyup_Discount" style="width: 100%; border: 0; padding: 0 8px; background: transparent; font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #1f1f2c; outline: none; min-width: 0;" />
+              </div>
+            </label>
+            <label style="display: block;">
+              <div style="font-size: 9px; font-weight: 700; letter-spacing: 0.08em; color: #8d8da0; margin-bottom: 4px;">{{ $t('Shipping') }}</div>
+              <div style="display: flex; align-items: center; height: 28px; border: 1px solid #e6e6ec; border-radius: 6px; background: #ffffff;">
+                <span style="padding-left: 8px; color: #8d8da0; font-size: 12px; font-family: 'JetBrains Mono', monospace;">{{ currentUser.currency }}</span>
+                <input v-model.number="sale.shipping" type="text" placeholder="0" @keyup="keyup_Shipping" style="width: 100%; border: 0; padding: 0 8px; background: transparent; font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #1f1f2c; outline: none; min-width: 0;" />
+              </div>
+            </label>
+          </div>
+
+          <!-- Points convert row -->
+          <div
+            v-if="isOnline && pos_settings.enable_customer_points && clientIsEligible && currentUserPermissions && currentUserPermissions.includes('edit_tax_discount_shipping_sale')"
+            :style="{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '10px', background: pointsConverted ? '#eaf7ef' : '#f5f3fd', borderRadius: '8px', marginBottom: '10px' }">
+            <div style="min-width: 0;">
+              <div style="display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: #54546a;">
+                <lucide-icon name="check" v-if="pointsConverted" />
+                <span>{{ $t('Available_Points') }}</span>
+                <span style="font-size: 14px; font-weight: 700; color: #6f53d9; font-family: 'JetBrains Mono', monospace; margin-left: 4px;">{{ selectedClientPoints }}</span>
+              </div>
+              <div v-if="discount_from_points > 0" style="font-size: 10px; color: #1e7a44; margin-top: 2px;">✅ {{ $t('Discount') }} {{ discount_from_points }} {{ currentUser.currency }} {{ $t('pos.will_be_applied') }}</div>
+            </div>
+            <div style="display: inline-flex; align-items: center; gap: 6px;">
+              <input
+                v-model.number="points_to_convert"
+                @input="onPointsToConvertInput"
+                type="text"
+                min="0"
+                :max="selectedClientPoints"
+                step="1"
+                :disabled="selectedClientPoints === 0 || pointsConverted"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                placeholder="0"
+                style="width: 60px; height: 28px; padding: 0 8px; border: 1px solid #e6e6ec; border-radius: 6px; background: #ffffff; font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #1f1f2c; outline: none; text-align: center;"
+              />
+              <button
+                :disabled="selectedClientPoints === 0"
+                @click="convertPointsToDiscount"
+                :style="{ height: '28px', padding: '0 10px', background: pointsConverted ? '#2fae5e' : '#6f53d9', color: '#fff', border: 0, borderRadius: '6px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }">
+                <template v-if="!pointsConverted"><lucide-icon name="banknote" /> {{ $t('Convert') }}</template>
+                <template v-else><lucide-icon name="check" /> {{ $t('Unconverted') }}</template>
+              </button>
+            </div>
+          </div>
+
+          <!-- Totals — Subtotal + Tax always, Discount + Shipping only when > 0 (matches POS.html) -->
+          <div>
+            <div style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 12px;">
+              <span style="color: #54546a;">{{ $t('pos.Subtotal') }}</span>
+              <span style="color: #1f1f2c; font-family: 'JetBrains Mono', monospace; font-weight: 500;">{{ formatPriceWithCurrentCurrency(total, 2) }}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 12px;">
+              <span style="color: #8d8da0;">{{ $t('pos.Tax') }}</span>
+              <span style="color: #54546a; font-family: 'JetBrains Mono', monospace; font-weight: 500;">{{ formatPriceWithCurrentCurrency(sale.TaxNet, 2) }}</span>
+            </div>
+            <div v-if="getCurrentSaleDiscountAmount() > 0" style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 12px;">
+              <span style="color: #54546a;">{{ $t('pos.Discount') }}</span>
+              <span style="color: #d64545; font-family: 'JetBrains Mono', monospace; font-weight: 500;">−{{ formatPriceWithCurrentCurrency(getCurrentSaleDiscountAmount(), 2) }}</span>
+            </div>
+            <div v-if="Number(promotionDiscount) > 0" style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 12px;">
+              <span style="color: #54546a;">{{ $t('Promotions') || 'Promotions' }}<span v-if="appliedPromotions.length" style="color: #8d8da0; font-weight: 400;"> ({{ appliedPromotions.map(p => p.name).join(', ') }})</span></span>
+              <span style="color: #d64545; font-family: 'JetBrains Mono', monospace; font-weight: 500;">−{{ formatPriceWithCurrentCurrency(promotionDiscount, 2) }}</span>
+            </div>
+            <div v-if="Number(sale.shipping) > 0" style="display: flex; justify-content: space-between; padding: 4px 0; font-size: 12px;">
+              <span style="color: #8d8da0;">{{ $t('pos.Shipping') }}</span>
+              <span style="color: #54546a; font-family: 'JetBrains Mono', monospace; font-weight: 500;">{{ formatPriceWithCurrentCurrency(sale.shipping, 2) }}</span>
+            </div>
+          </div>
+
+          <!-- Promo code input -->
+          <div style="margin-top: 6px;">
+            <div style="font-size: 9px; font-weight: 700; letter-spacing: 0.08em; color: #8d8da0; margin-bottom: 4px;">{{ $t('PromoCode') || 'Promo code' }}</div>
+            <div style="display: flex; gap: 6px; align-items: center;">
+              <input
+                v-model="promotionCode"
+                type="text"
+                :placeholder="$t('EnterCode') || 'Enter code'"
+                @keyup.enter="Apply_Promotion_Code"
+                style="flex: 1; height: 28px; padding: 0 8px; border: 1px solid #e6e6ec; border-radius: 6px; background: #ffffff; font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #1f1f2c; outline: none;"
+              />
+              <button
+                type="button"
+                @click="Apply_Promotion_Code"
+                style="height: 28px; padding: 0 10px; background: #6f53d9; color: #fff; border: 0; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer;"
+              >{{ $t('Apply') || 'Apply' }}</button>
+              <button
+                v-if="promotionCode"
+                type="button"
+                @click="Clear_Promotion_Code"
+                style="height: 28px; padding: 0 8px; background: transparent; color: #8d8da0; border: 1px solid #e6e6ec; border-radius: 6px; font-size: 11px; cursor: pointer;"
+              >×</button>
+            </div>
+            <div v-if="promotionCodeStatus" :style="{ marginTop: '4px', fontSize: '10px', color: promotionCodeStatus === 'ok' ? '#1e7a44' : '#d64545' }">
+              {{ promotionCodeMessage }}
+            </div>
+          </div>
+
+          <!-- Mobile-only Pay Now (matches mockup; desktop has its own pay bar at the bottom of the page) -->
+          <button
+            class="pos-shell-mobile-pay-btn"
+            @click="openModernPaymentModal"
+            :disabled="paymentProcessing || details.length === 0 || payNowBatchGate.blocked"
+            :title="payNowBatchGate.blocked ? payNowBatchGate.reason : $t('pos.Complete_and_process_payment')">
+            <svg viewBox="0 0 24 24" fill="currentColor" style="width: 18px; height: 18px;">
+              <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/>
+            </svg>
+            <span class="pos-shell-mobile-pay-btn-label">{{ paymentProcessing ? $t('pos.Processing') : $t('pos.Pay_Now') }}</span>
+            <span class="pos-shell-mobile-pay-btn-amount">{{ formatPriceWithCurrentCurrency(GrandTotal, 2) }}</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- ============ PRODUCTS (RIGHT) ============ -->
+      <section class="pos-shell-section" style="flex: 1 1 auto; min-width: 0; display: grid; grid-template-rows: auto 1fr auto; min-height: 0; background: #ffffff; overflow: hidden;">
+
+        <!-- Search row (search input + Scanner button) -->
+        <div class="pos-shell-search-row" style="padding: 4px 6px; display: flex; gap: 8px; align-items: center;">
+          <div class="pos-shell-search-wrap" style="flex: 1; position: relative;">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: #8d8da0; pointer-events: none;">
+              <path d="M3 7V4h3M14 4h3v3M17 13v3h-3M6 16H3v-3"/><path d="M5 10h10"/>
+            </svg>
+            <input
+              type="text"
+              :placeholder="$t('Scan_Search_Product_by_Code_Name')"
+              v-model="search_input"
+              @keyup="search"
+              class="pos-shell-search-input"
+              style="width: 100%; height: 36px; padding: 0 12px 0 38px; background: #ffffff; border: 1px solid #e6e6ec; border-radius: 8px; font-size: 13px; color: #1f1f2c; outline: none; font-family: inherit; transition: border-color 120ms ease, box-shadow 120ms ease;"
+            />
+            <ul v-if="product_filter && product_filter.length" style="position: absolute; top: calc(100% + 4px); left: 0; right: 0; margin: 0; padding: 4px; list-style: none; background: #ffffff; border: 1px solid #e6e6ec; border-radius: 10px; box-shadow: 0 8px 24px rgba(20,20,40,0.08); max-height: 280px; overflow: auto; z-index: 10;">
+              <li
+                v-for="product_fil in product_filter"
+                :key="product_fil.id"
+                @mousedown="SearchProduct(product_fil)"
+                class="pos-shell-autocomplete-item"
+                style="padding: 8px 12px; font-size: 13px; color: #1f1f2c; cursor: pointer; border-radius: 6px;">
+                {{ getResultValue(product_fil) }}
+              </li>
+            </ul>
+          </div>
+          <!-- Scanner button (matches POS.html ghost lg button) -->
+          <button @click="showModal" :title="$t('Scan')" class="pos-shell-action-btn" style="height: 36px; padding: 0 12px; background: transparent; color: #1f1f2c; border: 1px solid #e6e6ec; border-radius: 8px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; transition: all 120ms ease;">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="width: 16px; height: 16px;">
+              <path d="M3 7V4h3M14 4h3v3M17 13v3h-3M6 16H3v-3"/><path d="M5 10h10"/>
+            </svg>
+            <span>{{ $t('Scan') }}</span>
+          </button>
+        </div>
+
+
+
+        <!-- Products grid -->
+        <div
+          class="pos-shell-products-scroll"
+          :style="{ overflowY: 'auto', overflowX: 'hidden', padding: '0px 6px', minHeight: 0, height: '100%', position: 'relative', opacity: productsLoading ? 0.6 : 1 }"
+          @touchstart.passive="onProductsTouchStart"
+          @touchmove.passive="onProductsTouchMove"
+          @touchend="onProductsTouchEnd"
+          @touchcancel="onProductsTouchEnd">
+          <!-- Empty state -->
+          <div v-if="paginated_Products.length === 0" style="padding: 48px 16px; text-align: center; color: #8d8da0;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width: 40px; height: 40px; opacity: 0.3; margin: 0 auto 8px;">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="m21 21-4.35-4.35"></path>
+            </svg>
+            <div style="font-size: 13px; color: #54546a;">{{ $t('pos.No_products_found') }}</div>
+          </div>
+
+          <div v-else class="pos-shell-products-grid">
+            <button
+              v-for="product in paginated_Products"
+              :key="product.product_variant_id ? (product.id + '-' + product.product_variant_id) : product.id"
+              type="button"
+              class="pos-shell-product-card"
+              @click="handleProductClick(product)"
+              style="background: #ffffff; border: 1px solid #e6e6ec; border-radius: 12px; padding: 10px; text-align: left; cursor: pointer; position: relative; transition: all 120ms ease; font-family: inherit;">
+
+              <div v-if="uiLoadingProductId === (product.product_variant_id ? (product.id + '-' + product.product_variant_id) : product.id)" style="position: absolute; inset: 0; background: rgba(255,255,255,0.7); border-radius: 12px; display: grid; place-items: center; z-index: 2;">
+                <div class="spinner sm spinner-primary"></div>
+              </div>
+
+              <!-- Image / swatch area (matches POS.html ProductSwatch) -->
+              <div style="margin: -10px -10px 8px; position: relative;">
+                <div
+                  :style="{
+                    width: '100%',
+                    height: '58px',
+                    borderRadius: '12px 12px 0 0',
+                    overflow: 'hidden',
+                    position: 'relative',
+                    background: (pos_settings.show_product_images && product.image)
+                      ? '#ffffff'
+                      : 'repeating-linear-gradient(135deg, #ece9fb, #ece9fb 8px, #f5f3fd 8px, #f5f3fd 16px)',
+                    backgroundImage: (pos_settings.show_product_images && product.image)
+                      ? 'url(' + resolveProductImage(product.image) + ')'
+                      : null,
+                    backgroundRepeat: 'no-repeat',
+                    backgroundPosition: 'center',
+                    backgroundSize: 'contain'
+                  }">
+                  <span v-if="!(pos_settings.show_product_images && product.image)" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 16px; color: rgba(31,31,44,0.6); letter-spacing: 0.02em; text-transform: uppercase;">
+                    {{ (product.name || 'P').split(/[ ·]/).filter(Boolean).slice(0,2).map(w => w[0]).join('') }}
+                  </span>
+                </div>
+                <!-- Discount % badge (top-left) -->
+                <div v-if="product.discount" style="position: absolute; top: 6px; left: 6px; background: rgba(255,255,255,0.9); border-radius: 6px; padding: 2px 6px; color: #d64545; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700;">-{{ product.discount }}%</div>
+              </div>
+
+              <!-- Name (single 13px line) -->
+              <div style="font-size: 13px; font-weight: 500; margin-bottom: 2px; line-height: 1.2; color: #1f1f2c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ product.name }}</div>
+
+              <!-- SKU · X in stock -->
+              <div style="font-size: 10px; color: #8d8da0; font-family: 'JetBrains Mono', monospace; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                <span v-if="product.code">SKU {{ product.code }}</span>
+                <span
+                  v-if="product.product_type !== 'is_service' && pos_settings.show_stock_quantity"
+                  class="pos-shell-card-stock">
+                  <span v-if="product.code"> · </span>{{ formatNumber(product.qte_sale, 2) }} {{ product.unitSale }}
+                </span>
+              </div>
+
+              <!-- Price + plus button row -->
+              <div style="display: flex; align-items: center; justify-content: space-between;">
+                <div style="font-size: 14px; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: #6f53d9; letter-spacing: -0.01em;">{{ formatPriceWithCurrentCurrency(product.Net_price, 2) }}</div>
+                <span
+                  class="pos-shell-add-btn"
+                  :style="{ width: '24px', height: '24px', background: '#f0ecfb', color: '#6f53d9', borderRadius: '6px', display: 'grid', placeItems: 'center', opacity: (!isOversellingAllowed && product.product_type !== 'is_service' && product.qte_sale <= 0) ? 0.4 : 1 }">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="width: 14px; height: 14px;">
+                    <path d="M10 4v12M4 10h12"/>
+                  </svg>
+                </span>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Mobile-only pagination dots (matches mockup) -->
+        <div v-if="paginated_Products.length > 0 && product_lastPage > 1" class="pos-shell-mobile-pagination-dots">
+          <button
+            v-for="page in product_lastPage"
+            :key="'pdot-' + page"
+            type="button"
+            class="pos-shell-mobile-page-dot"
+            :class="{ 'pos-shell-mobile-page-dot-active': page === product_currentPage }"
+            :aria-label="($t('pos.Page') || 'Page') + ' ' + page"
+            @click="Product_onPageChanged(page)"></button>
+        </div>
+
+        <!-- Pagination -->
+        <div v-if="paginated_Products.length > 0" class="pos-shell-pagination" style="padding: 0px 16px; border-top: 1px solid rgb(230, 230, 236); background: rgb(255, 255, 255); display: flex; align-items: center; justify-content: space-between; gap: 7px; font-size: 11px; color: rgb(141, 141, 160); min-height: 30px;">
+          <button
+            @click="Product_onPageChanged(product_currentPage - 1)"
+            :disabled="product_currentPage === 1"
+            :title="$t('pos.Previous_Page')"
+            style="width: 28px; height: 28px; border-radius: 6px; border: 1px solid #e6e6ec; background: #ffffff; color: #54546a; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          </button>
+          <div style="display: inline-flex; flex-direction: column; align-items: center; font-size: 11px; color: #8d8da0;">
+            <span style="font-family: 'JetBrains Mono', monospace; color: #54546a;">{{ $t('pos.Page') }} {{ product_currentPage }}</span>
+            <span>{{ product_totalRows }} {{ $t('pos.products') }}</span>
+          </div>
+          <div style="display: inline-flex; gap: 4px;">
+            <button
+              v-for="(item, idx) in product_visiblePageItems"
+              :key="`pp-${idx}-${item}`"
+              :disabled="item === '…'"
+              @click="onProductPageItemClick(item)"
+              :title="item === '…' ? '' : `${$t('pos.Go_to_page')} ${item}`"
+              :style="{ width: '28px', height: '28px', borderRadius: '6px', border: item === '…' ? 0 : '1px solid #e6e6ec', background: item === product_currentPage ? '#6f53d9' : (item === '…' ? 'transparent' : '#ffffff'), color: item === product_currentPage ? '#fff' : '#54546a', fontSize: '12px', cursor: item === '…' ? 'default' : 'pointer', fontWeight: item === product_currentPage ? 600 : 400, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }">
+              {{ item }}
+            </button>
+          </div>
+          <button
+            @click="Product_onPageChanged(product_currentPage + 1)"
+            :disabled="product_currentPage === product_lastPage"
+            :title="$t('pos.Next_Page')"
+            style="width: 28px; height: 28px; border-radius: 6px; border: 1px solid #e6e6ec; background: #ffffff; color: #54546a; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- ============================================================
+         BOTTOM PAY BAR
+         ============================================================ -->
+    <div v-if="productsReady" class="pos-shell-pay-bar" style="display: flex; background: rgb(255, 255, 255); align-items: center; gap: 8px; padding: 8px 16px 8px 20px; flex-shrink: 0; flex-grow: 0; border-top: 1px solid rgb(230, 230, 236);">
+
+      <!-- Online indicator -->
+      <div :style="{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 500, color: isOnline ? '#1e7a44' : '#a83232' }" :title="offlineStatusTitle">
+        <span :style="{ width: '6px', height: '6px', borderRadius: '99px', background: isOnline ? '#2fae5e' : '#d64545' }"></span>
+        <span v-if="isOnline">{{ $t('Online') || 'Online' }} <span v-if="lastProductsSyncAt" style="opacity: 0.7;">· {{ $t('pos.Synced') || 'synced' }}</span></span>
+        <span v-else>{{ $t('pos.Offline_Mode') }}<span v-if="offlineSalesCount > 0" style="opacity: 0.7;"> · {{ offlineSalesCount }} {{ $t('pos.Pending') || 'pending' }}</span></span>
       </div>
 
-      <!-- RIGHT COLUMN: Products Grid -->
-      <div class="card card-products" :class="{ 'is-loading': productsLoading }">
-        <div class="card-header">
-          <div class="products-search-wrapper">
-            <div class="search-wrapper">
-              <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <circle cx="11" cy="11" r="8"></circle>
-                <path d="m21 21-4.35-4.35"></path>
-              </svg>
-              <input
-                type="text"
-                :placeholder="$t('Scan_Search_Product_by_Code_Name')"
-                class="search-input"
-                v-model="search_input"
-                @keyup="search"
-              />
-              <button class="action-btn-icon" @click="showModal" :title="$t('Scan')">
-                <i class="i-QR-Code"></i>
-              </button>
-              <ul v-if="product_filter && product_filter.length" class="pos-autocomplete-results">
-                <li
-                  class="pos-autocomplete-item"
-                  v-for="product_fil in product_filter"
-                  :key="product_fil.id"
-                  @mousedown="SearchProduct(product_fil)"
-                >
-                  {{ getResultValue(product_fil) }}
-                </li>
-              </ul>
-            </div>
-          </div>
-          <!-- Mobile only: category & brand below search -->
-          <div class="card-products-mobile-filters" v-if="(pos_settings.show_categories || pos_settings.show_brands) && isOnline">
-            <v-select
-              v-if="pos_settings.show_categories"
-              :value="category_id || null"
-              class="category-select-header"
-              :placeholder="$t('pos.All_Categories')"
-              :options="categories.map(c => ({ label: c.name, value: c.id }))"
-              :reduce="o => o.value"
-              :clearable="true"
-              @input="(val) => { category_id = (val != null) ? val : ''; getProducts(); }"
-            />
-            <v-select
-              v-if="pos_settings.show_brands"
-              :value="brand_id || null"
-              class="brand-select-header"
-              :placeholder="$t('pos.All_Brands')"
-              :options="brands.map(b => ({ label: b.name, value: b.id }))"
-              :reduce="o => o.value"
-              :clearable="true"
-              @input="(val) => { brand_id = (val != null) ? val : ''; getProducts(); }"
-            />
-          </div>
-        </div>
+      <div style="width: 1px; height: 24px; background: #e6e6ec; margin: 0 8px;"></div>
 
-  <!-- Functional Modals (non-intrusive to main layout) -->
+      <!-- Action buttons -->
+      <router-link v-if="isOnline" to="/app/dashboard" :title="$t('pos.Home')" class="pos-shell-action-btn" style="height: 36px; padding: 0 14px; background: transparent; color: #1f1f2c; border: 1px solid #e6e6ec; border-radius: 8px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; text-decoration: none; transition: all 120ms ease;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
+          <path d="M3 11l9-8 9 8"></path>
+          <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"></path>
+        </svg>
+        <span>{{ $t('pos.Home') }}</span>
+      </router-link>
+
+      <button v-if="isOnline" @click="Reset_Pos" :title="$t('pos.Clear_all_items')" class="pos-shell-action-btn" style="height: 36px; padding: 0 14px; background: transparent; color: #1f1f2c; border: 1px solid #e6e6ec; border-radius: 8px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: all 120ms ease;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
+          <path d="M1 4v6h6"></path>
+          <path d="M23 20v-6h-6"></path>
+          <path d="M20.49 9A9 9 0 0 0 5.64 5.64"></path>
+          <path d="M3.51 15A9 9 0 0 0 18.36 18.36"></path>
+        </svg>
+        <span>{{ $t('pos.Reset') }}</span>
+      </button>
+
+      <button v-if="isOnline" @click="Show_Draft_Sales" :title="$t('pos.Drafts_list')" class="pos-shell-action-btn" style="height: 36px; padding: 0 14px; background: transparent; color: #1f1f2c; border: 1px solid #e6e6ec; border-radius: 8px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: all 120ms ease;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
+          <rect x="3" y="4" width="18" height="14" rx="2" ry="2"></rect>
+          <path d="M7 8h10M7 12h8"></path>
+        </svg>
+        <span>{{ $t('pos.Recent_Drafts') }}</span>
+        <span v-if="totalRows_draft_sales > 0" style="background: #f3f3f7; color: #54546a; padding: 1px 7px; border-radius: 99px; font-size: 11px; font-family: 'JetBrains Mono', monospace; font-weight: 600; margin-left: 2px;">{{ totalRows_draft_sales }}</span>
+      </button>
+
+      <button
+        v-if="pos_settings.enable_hold_sales && isOnline"
+        @click="Submit_Draft"
+        :disabled="DraftProcessing"
+        :title="$t('pos.Hold_this_sale')"
+        class="pos-shell-action-btn"
+        style="height: 36px; padding: 0 14px; background: transparent; color: #1f1f2c; border: 1px solid #e6e6ec; border-radius: 8px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: all 120ms ease;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="M10 9v6"></path>
+          <path d="M14 9v6"></path>
+        </svg>
+        <span>{{ DraftProcessing ? $t('pos.Saving') : $t('pos.Hold') }}</span>
+      </button>
+
+      <div style="flex: 1;"></div>
+
+      <!-- Total payable -->
+      <div style="display: flex; flex-direction: column; align-items: flex-end; text-align: right; margin-right: 12px;">
+        <span style="font-size: 10px; color: #8d8da0; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;">{{ $t('pos.Total_Payable') }}</span>
+        <span style="font-size: 20px; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: #1f1f2c; letter-spacing: -0.01em;">{{ formatPriceWithCurrentCurrency(GrandTotal, 2) }}</span>
+      </div>
+
+      <!-- Pay now -->
+      <button
+        @click="openModernPaymentModal"
+        :disabled="paymentProcessing || details.length === 0 || payNowBatchGate.blocked"
+        :title="payNowBatchGate.blocked ? payNowBatchGate.reason : $t('pos.Complete_and_process_payment')"
+        class="pos-shell-pay-btn"
+        :style="{ height: '48px', padding: '0 28px', background: '#6f53d9', color: '#fff', border: 0, borderRadius: '10px', fontSize: '15px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '10px', cursor: (paymentProcessing || details.length === 0 || payNowBatchGate.blocked) ? 'not-allowed' : 'pointer', opacity: (paymentProcessing || details.length === 0 || payNowBatchGate.blocked) ? 0.5 : 1, boxShadow: '0 4px 14px rgba(111,83,217,0.32)', transition: 'all 120ms ease' }">
+        <svg viewBox="0 0 24 24" fill="currentColor" style="width: 18px; height: 18px;">
+          <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"></path>
+        </svg>
+        <span>{{ paymentProcessing ? $t('pos.Processing') : $t('pos.Pay_Now') }}</span>
+      </button>
+    </div>
+
+    <!-- ============================================================
+         MOBILE BOTTOM TAB BAR (matches mockup)
+         ============================================================ -->
+    <nav v-if="productsReady" class="pos-shell-mobile-tabbar">
+      <button
+        type="button"
+        class="pos-shell-mobile-tab"
+        :class="{ 'pos-shell-mobile-tab-active': mobileActiveTab === 'home' }"
+        @click="goToMobileTab('home')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 22px; height: 22px;">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
+        </svg>
+        <span>{{ $t('pos.Home') || 'Home' }}</span>
+      </button>
+      <button
+        type="button"
+        class="pos-shell-mobile-tab"
+        :class="{ 'pos-shell-mobile-tab-active': mobileActiveTab === 'cart' }"
+        @click="goToMobileTab('cart')">
+        <span class="pos-shell-mobile-tab-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 22px; height: 22px;">
+            <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/>
+          </svg>
+          <span v-if="details.length > 0" class="pos-shell-mobile-tab-badge">{{ details.length }}</span>
+        </span>
+        <span>{{ $t('pos.Cart') || 'Cart' }}</span>
+      </button>
+      <button
+        v-if="pos_settings.enable_hold_sales && isOnline"
+        type="button"
+        class="pos-shell-mobile-tab"
+        :class="{ 'pos-shell-mobile-tab-active': mobileActiveTab === 'hold' }"
+        :disabled="DraftProcessing || details.length === 0"
+        @click="mobileActiveTab = 'hold'; Submit_Draft();">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 22px; height: 22px;">
+          <circle cx="12" cy="12" r="10"/><path d="M10 9v6"/><path d="M14 9v6"/>
+        </svg>
+        <span>{{ $t('pos.Hold') || 'Hold' }}</span>
+      </button>
+      <button
+        v-if="isOnline"
+        type="button"
+        class="pos-shell-mobile-tab"
+        :class="{ 'pos-shell-mobile-tab-active': mobileActiveTab === 'recent' }"
+        @click="mobileActiveTab = 'recent'; Show_Draft_Sales();">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 22px; height: 22px;">
+          <rect x="3" y="4" width="18" height="14" rx="2" ry="2"/><path d="M7 8h10M7 12h8"/>
+        </svg>
+        <span>{{ $t('pos.Recent') || 'Recent' }}</span>
+      </button>
+      <b-dropdown
+        dropup right no-caret variant="link"
+        toggle-class="pos-shell-mobile-tab-toggle"
+        menu-class="pos-shell-mobile-tab-menu">
+        <template #button-content>
+          <span class="pos-shell-mobile-tab" :class="{ 'pos-shell-mobile-tab-active': mobileActiveTab === 'more' }">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 22px; height: 22px;">
+              <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+            <span>{{ $t('pos.More') || 'More' }}</span>
+          </span>
+        </template>
+        <router-link to="/app/dashboard" class="dropdown-item">{{ $t('pos.Home') || 'Home' }}</router-link>
+        <button type="button" class="dropdown-item" @click="Reset_Pos">{{ $t('pos.Reset') || 'Reset' }}</button>
+        <button type="button" class="dropdown-item" @click="handleFullScreen">{{ $t('Fullscreen') || 'Fullscreen' }}</button>
+        <a href="#" class="dropdown-item" @click.prevent="logoutUser">{{ $t('logout') || 'Logout' }}</a>
+      </b-dropdown>
+    </nav>
+
+    <!-- ============================================================
+         MODALS (preserved verbatim from original; teleport to body)
+         ============================================================ -->
+  <!-- Calculator -->
+  <b-modal id="pos_calculator" hide-footer size="sm" :title="$t('Calculator') || 'Calculator'">
+    <div class="pos-calc">
+      <div class="pos-calc-display">
+        <div class="pos-calc-expr">{{ calc.expression || ' ' }}</div>
+        <div class="pos-calc-result">{{ calc.display }}</div>
+      </div>
+      <div class="pos-calc-grid">
+        <button type="button" class="pos-calc-key pos-calc-key-fn" @click="calcClear">C</button>
+        <button type="button" class="pos-calc-key pos-calc-key-fn" @click="calcBackspace">&#9003;</button>
+        <button type="button" class="pos-calc-key pos-calc-key-fn" @click="calcPercent">%</button>
+        <button type="button" class="pos-calc-key pos-calc-key-op" @click="calcOperator('/')">&divide;</button>
+
+        <button type="button" class="pos-calc-key" @click="calcDigit('7')">7</button>
+        <button type="button" class="pos-calc-key" @click="calcDigit('8')">8</button>
+        <button type="button" class="pos-calc-key" @click="calcDigit('9')">9</button>
+        <button type="button" class="pos-calc-key pos-calc-key-op" @click="calcOperator('*')">&times;</button>
+
+        <button type="button" class="pos-calc-key" @click="calcDigit('4')">4</button>
+        <button type="button" class="pos-calc-key" @click="calcDigit('5')">5</button>
+        <button type="button" class="pos-calc-key" @click="calcDigit('6')">6</button>
+        <button type="button" class="pos-calc-key pos-calc-key-op" @click="calcOperator('-')">&minus;</button>
+
+        <button type="button" class="pos-calc-key" @click="calcDigit('1')">1</button>
+        <button type="button" class="pos-calc-key" @click="calcDigit('2')">2</button>
+        <button type="button" class="pos-calc-key" @click="calcDigit('3')">3</button>
+        <button type="button" class="pos-calc-key pos-calc-key-op" @click="calcOperator('+')">+</button>
+
+        <button type="button" class="pos-calc-key pos-calc-key-zero" @click="calcDigit('0')">0</button>
+        <button type="button" class="pos-calc-key" @click="calcDot">.</button>
+        <button type="button" class="pos-calc-key pos-calc-key-eq" @click="calcEquals">=</button>
+      </div>
+    </div>
+  </b-modal>
+
   <b-modal id="open_scan" hide-footer :title="$t('Scan')">
     <qrcode-scanner
       :qrbox="250"
@@ -692,10 +1024,19 @@
     :client-credit-limit="selectedClientCreditLimit"
     :client-net-balance="selectedClientNetBalance"
     :is-online="isOnline"
+    :promotion-context="promotionContextForCheckout"
     @payment-success="onModernPaymentSuccess"
   />
 
-  <b-modal hide-footer size="sm" scrollable id="Show_invoice" :title="$t('Invoice_POS')" @shown="renderZatcaQrPos">
+  <!-- POS Product Return Modal -->
+  <pos-return-modal
+    ref="posReturnModal"
+    :warehouse-id="sale.warehouse_id"
+    :currency="currentUser.currency"
+    @return-success="onReturnSuccess"
+  />
+
+  <b-modal hide-footer size="sm" scrollable id="Show_invoice" :title="$t('Invoice_POS')" @shown="onInvoiceModalShown">
         <div id="invoice-POS">
           <div style="max-width:400px;margin:0px auto">
             <!-- Layout 1 - Standard (existing layout) -->
@@ -725,7 +1066,11 @@
                       <br v-show="detail_invoice.is_imei && detail_invoice.imei_number !==null">
                       <span v-show="detail_invoice.is_imei && detail_invoice.imei_number !==null ">{{$t('IMEI_SN')}} : {{detail_invoice.imei_number}}</span>
                       <br>
-                      <span>{{formatNumber(detail_invoice.quantity,2)}} {{detail_invoice.unit_sale}} x {{ formatPriceDisplay(detail_invoice.total/detail_invoice.quantity,2) }}</span>
+                      <span>{{formatNumber(detail_invoice.quantity,2)}} {{ packLineUnit(detail_invoice) }} x {{ formatPriceDisplay(detail_invoice.total/detail_invoice.quantity,2) }}</span>
+                      <br v-if="detail_invoice.pack_name && Number(detail_invoice.pack_multiplier) > 1">
+                      <small v-if="detail_invoice.pack_name && Number(detail_invoice.pack_multiplier) > 1" style="color:#666;">(×{{ detail_invoice.pack_multiplier }}) = {{ formatNumber(detail_invoice.quantity * detail_invoice.pack_multiplier, 2) }} {{ detail_invoice.unit_sale || ($t('Pcs') || 'pcs') }}</small>
+                      <br v-if="pos_settings.show_product_discount !== 0 && Number(detail_invoice.DiscountNet || 0) > 0">
+                      <small v-if="pos_settings.show_product_discount !== 0 && Number(detail_invoice.DiscountNet || 0) > 0" style="color:#888;font-style:italic;">{{$t('Discount')}}: -{{ formatPriceDisplay(Number(detail_invoice.DiscountNet) * Number(detail_invoice.quantity), 2) }}</small>
                     </td>
                     <td style="text-align:right;vertical-align:bottom">
                       {{ formatPriceDisplay(detail_invoice.total,2) }}
@@ -763,6 +1108,20 @@
                     <td colspan="3" class="total">{{$t('Discount_from_Points')}}</td>
                     <td style="text-align:right;" class="total">
                       {{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.discount_from_points ,2) }}
+                    </td>
+                  </tr>
+                  <template v-if="invoicePromotions.length > 0">
+                    <tr v-for="(promo, idx) in invoicePromotions" :key="'promo-a-' + idx + '-' + promo.id">
+                      <td colspan="3" class="total">{{ $t('Promotions') || 'Promotions' }} — {{ promo.name }}<span v-if="promo.code"> ({{ promo.code }})</span></td>
+                      <td style="text-align:right;" class="total">
+                        −{{ formatPriceWithSymbol(invoice_pos.symbol, promo.amount, 2) }}
+                      </td>
+                    </tr>
+                  </template>
+                  <tr v-else-if="Number(invoice_pos.sale.promotion_discount || 0) > 0">
+                    <td colspan="3" class="total">{{ $t('Promotions') || 'Promotions' }}<span v-if="invoice_pos.sale.promotion_code"> ({{ invoice_pos.sale.promotion_code }})</span></td>
+                    <td style="text-align:right;" class="total">
+                      −{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.promotion_discount, 2) }}
                     </td>
                   </tr>
 
@@ -810,39 +1169,42 @@
                 </thead>
 
                 <tbody>
-                  <tr v-for="payment_pos in payments">
-                    <td style="text-align: left;" colspan="1">{{payment_pos.payment_method?payment_pos.payment_method.name:'---'}}</td>
-                    <td style="text-align: center;" colspan="2">
-                      {{ formatPriceDisplay(payment_pos.montant ,2) }}
-                    </td>
-                    <td style="text-align: right;" colspan="1">
-                      {{ formatPriceDisplay(payment_pos.change ,2) }}
-                    </td>
-                  </tr>
+                  <template v-for="payment_pos in payments">
+                    <tr :key="'pay-' + payment_pos.id">
+                      <td style="text-align: left;" colspan="1">{{payment_pos.payment_method?payment_pos.payment_method.name:'---'}}</td>
+                      <td style="text-align: center;" colspan="2">
+                        {{ formatPriceDisplay(payment_pos.montant ,2) }}
+                      </td>
+                      <td style="text-align: right;" colspan="1">
+                        {{ formatPriceDisplay(payment_pos.change ,2) }}
+                      </td>
+                    </tr>
+                    <tr v-if="payment_pos.notes" :key="'pay-note-' + payment_pos.id">
+                      <td colspan="4" style="font-size:9px;font-style:italic;padding-bottom:4px;white-space:pre-line;">
+                        {{$t('Payment_note')}}: {{payment_pos.notes}}
+                      </td>
+                    </tr>
+                  </template>
                 </tbody>
               </table>
 
               <div id="legalcopy" class="ml-2">
-                <p class="legal" v-show="pos_settings.show_note">
+                <p v-if="invoice_pos.sale && invoice_pos.sale.notes" style="font-size:9px;font-style:italic;padding-bottom:4px;white-space:pre-line;margin:0;">
+                  {{$t('sale_note')}}: {{invoice_pos.sale.notes}}
+                </p>
+                <p class="legal" v-show="pos_settings.show_note" style="white-space:pre-line;">
                   <strong>{{pos_settings.note_customer}}</strong>
                 </p>
-                <!-- ZATCA (Fatoorah) QR Code -->
-                <div v-if="invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0" class="mt-2 text-center">
-                  <div class="zatca-qr">
-                    <div class="zatca-qr-title">ZATCA</div>
-                    <div ref="zatcaQrcodePos"></div>
+                <!-- Receipt QR codes (ZATCA + Invoice URL) -->
+                <div v-if="(invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0) || (pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref)" class="receipt-qr-row mt-2">
+                  <div v-if="invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0" class="receipt-qr-block">
+                    <div class="receipt-qr-title">ZATCA QR</div>
+                    <div class="receipt-qr-canvas" ref="zatcaQrcodePos"></div>
                   </div>
-                </div>
-                <!-- Barcode from Ref -->
-                <div v-if="pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref" class="mt-2 text-center">
-                  <barcode
-                    :value="invoice_pos.sale.Ref"
-                    :format="barcodeFormat"
-                    textmargin="0"
-                    fontSize="12"
-                    height="40"
-                    width="1"
-                  ></barcode>
+                  <div v-if="pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref" class="receipt-qr-block">
+                    <div class="receipt-qr-title">Invoice QR</div>
+                    <div class="receipt-qr-canvas" ref="invoiceUrlQr"></div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -891,22 +1253,34 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="detail_invoice in invoice_pos.details">
-                    <td>
-                      {{detail_invoice.name}}
-                      <br v-show="detail_invoice.is_imei && detail_invoice.imei_number !==null">
-                      <small v-show="detail_invoice.is_imei && detail_invoice.imei_number !==null ">{{$t('IMEI_SN')}} : {{detail_invoice.imei_number}}</small>
-                    </td>
-                    <td style="text-align:center">
-                      {{formatNumber(detail_invoice.quantity,2)}} {{detail_invoice.unit_sale}}
-                    </td>
-                    <td style="text-align:right">
-                      {{formatNumber(detail_invoice.total/detail_invoice.quantity,2)}}
-                    </td>
-                    <td style="text-align:right">
-                      {{formatNumber(detail_invoice.total,2)}}
-                    </td>
-                  </tr>
+                  <template v-for="detail_invoice in invoice_pos.details">
+                    <tr :key="'l2-item-' + detail_invoice.detail_id">
+                      <td>
+                        {{detail_invoice.name}}
+                        <br v-show="detail_invoice.is_imei && detail_invoice.imei_number !==null">
+                        <small v-show="detail_invoice.is_imei && detail_invoice.imei_number !==null ">{{$t('IMEI_SN')}} : {{detail_invoice.imei_number}}</small>
+                        <br v-if="detail_invoice.pack_name && Number(detail_invoice.pack_multiplier) > 1">
+                        <small v-if="detail_invoice.pack_name && Number(detail_invoice.pack_multiplier) > 1" style="color:#666;">(×{{ detail_invoice.pack_multiplier }}) = {{ formatNumber(detail_invoice.quantity * detail_invoice.pack_multiplier, 2) }} {{ detail_invoice.unit_sale || ($t('Pcs') || 'pcs') }}</small>
+                      </td>
+                      <td style="text-align:center">
+                        {{formatNumber(detail_invoice.quantity,2)}} {{ packLineUnit(detail_invoice) }}
+                      </td>
+                      <td style="text-align:right">
+                        {{formatNumber(detail_invoice.total/detail_invoice.quantity,2)}}
+                      </td>
+                      <td style="text-align:right">
+                        {{formatNumber(detail_invoice.total,2)}}
+                      </td>
+                    </tr>
+                    <tr
+                      v-if="pos_settings.show_product_discount !== 0 && Number(detail_invoice.DiscountNet || 0) > 0"
+                      :key="'l2-disc-' + detail_invoice.detail_id"
+                    >
+                      <td colspan="4" style="color:#888;font-style:italic;font-size:10px;padding-left:8px;">
+                        {{$t('Discount')}}: -{{ formatPriceDisplay(Number(detail_invoice.DiscountNet) * Number(detail_invoice.quantity), 2) }}
+                      </td>
+                    </tr>
+                  </template>
                 </tbody>
               </table>
 
@@ -940,6 +1314,20 @@
                     <td class="total">{{$t('Discount_from_Points')}}</td>
                     <td style="text-align:right" class="total">
                       {{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.discount_from_points ,2) }}
+                    </td>
+                  </tr>
+                  <template v-if="invoicePromotions.length > 0">
+                    <tr v-for="(promo, idx) in invoicePromotions" :key="'promo-b-' + idx + '-' + promo.id">
+                      <td class="total">{{ $t('Promotions') || 'Promotions' }} — {{ promo.name }}<span v-if="promo.code"> ({{ promo.code }})</span></td>
+                      <td style="text-align:right" class="total">
+                        −{{ formatPriceWithSymbol(invoice_pos.symbol, promo.amount, 2) }}
+                      </td>
+                    </tr>
+                  </template>
+                  <tr v-else-if="Number(invoice_pos.sale.promotion_discount || 0) > 0">
+                    <td class="total">{{ $t('Promotions') || 'Promotions' }}<span v-if="invoice_pos.sale.promotion_code"> ({{ invoice_pos.sale.promotion_code }})</span></td>
+                    <td style="text-align:right" class="total">
+                      −{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.promotion_discount, 2) }}
                     </td>
                   </tr>
                   <tr v-show="pos_settings.show_shipping">
@@ -982,44 +1370,48 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr v-for="payment_pos in payments">
-                    <td style="text-align: left;" colspan="1">{{payment_pos.payment_method?payment_pos.payment_method.name:'---'}}</td>
-                    <td style="text-align: center;" colspan="2">
-                      {{formatNumber(payment_pos.montant ,2)}}
-                    </td>
-                    <td style="text-align: right;" colspan="1">
-                      {{formatNumber(payment_pos.change ,2)}}
-                    </td>
-                  </tr>
+                  <template v-for="payment_pos in payments">
+                    <tr :key="'pay2-' + payment_pos.id">
+                      <td style="text-align: left;" colspan="1">{{payment_pos.payment_method?payment_pos.payment_method.name:'---'}}</td>
+                      <td style="text-align: center;" colspan="2">
+                        {{formatNumber(payment_pos.montant ,2)}}
+                      </td>
+                      <td style="text-align: right;" colspan="1">
+                        {{formatNumber(payment_pos.change ,2)}}
+                      </td>
+                    </tr>
+                    <tr v-if="payment_pos.notes" :key="'pay2-note-' + payment_pos.id">
+                      <td colspan="4" style="font-size:9px;font-style:italic;padding-bottom:4px;white-space:pre-line;">
+                        {{$t('Payment_note')}}: {{payment_pos.notes}}
+                      </td>
+                    </tr>
+                  </template>
                 </tbody>
               </table>
 
               <div id="legalcopy" class="ml-2">
-                <p class="legal" v-show="pos_settings.show_note">
+                <p v-if="invoice_pos.sale && invoice_pos.sale.notes" style="font-size:9px;font-style:italic;padding-bottom:4px;white-space:pre-line;margin:0;">
+                  {{$t('sale_note')}}: {{invoice_pos.sale.notes}}
+                </p>
+                <p class="legal" v-show="pos_settings.show_note" style="white-space:pre-line;">
                   <strong>{{pos_settings.note_customer}}</strong>
                 </p>
-                <div v-if="invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0" class="mt-2 text-center">
-                  <div class="zatca-qr">
-                    <div class="zatca-qr-title">ZATCA</div>
-                    <div ref="zatcaQrcodePos"></div>
+                <!-- Receipt QR codes (ZATCA + Invoice URL) -->
+                <div v-if="(invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0) || (pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref)" class="receipt-qr-row mt-2">
+                  <div v-if="invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0" class="receipt-qr-block">
+                    <div class="receipt-qr-title">ZATCA QR</div>
+                    <div class="receipt-qr-canvas" ref="zatcaQrcodePos"></div>
                   </div>
-                </div>
-                <!-- Barcode from Ref -->
-                <div v-if="pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref" class="mt-2 text-center">
-                  <barcode
-                    :value="invoice_pos.sale.Ref"
-                    :format="barcodeFormat"
-                    textmargin="0"
-                    fontSize="12"
-                    height="40"
-                    width="1"
-                  ></barcode>
+                  <div v-if="pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref" class="receipt-qr-block">
+                    <div class="receipt-qr-title">Invoice QR</div>
+                    <div class="receipt-qr-canvas" ref="invoiceUrlQr"></div>
+                  </div>
                 </div>
               </div>
             </div>
 
             <!-- Layout 3 - Detailed -->
-            <div v-else>
+            <div v-else-if="currentReceiptLayout === 3">
               <div class="info mb-2">
                 <div class="d-flex justify-content-between">
                   <div>
@@ -1061,7 +1453,11 @@
                       <br v-show="detail_invoice.is_imei && detail_invoice.imei_number !==null">
                       <span v-show="detail_invoice.is_imei && detail_invoice.imei_number !==null ">{{$t('IMEI_SN')}} : {{detail_invoice.imei_number}}</span>
                       <br>
-                      <small>{{formatNumber(detail_invoice.quantity,2)}} {{detail_invoice.unit_sale}} x {{ formatPriceDisplay(detail_invoice.total/detail_invoice.quantity,2) }}</small>
+                      <small>{{formatNumber(detail_invoice.quantity,2)}} {{ packLineUnit(detail_invoice) }} x {{ formatPriceDisplay(detail_invoice.total/detail_invoice.quantity,2) }}</small>
+                      <br v-if="detail_invoice.pack_name && Number(detail_invoice.pack_multiplier) > 1">
+                      <small v-if="detail_invoice.pack_name && Number(detail_invoice.pack_multiplier) > 1" style="color:#666;">(×{{ detail_invoice.pack_multiplier }}) = {{ formatNumber(detail_invoice.quantity * detail_invoice.pack_multiplier, 2) }} {{ detail_invoice.unit_sale || ($t('Pcs') || 'pcs') }}</small>
+                      <br v-if="pos_settings.show_product_discount !== 0 && Number(detail_invoice.DiscountNet || 0) > 0">
+                      <small v-if="pos_settings.show_product_discount !== 0 && Number(detail_invoice.DiscountNet || 0) > 0" style="color:#888;font-style:italic;">{{$t('Discount')}}: -{{ formatPriceDisplay(Number(detail_invoice.DiscountNet) * Number(detail_invoice.quantity), 2) }}</small>
                     </td>
                     <td style="text-align:right;vertical-align:bottom">
                       {{ formatPriceWithSymbol(invoice_pos.symbol, detail_invoice.total, 2) }}
@@ -1100,6 +1496,20 @@
                     <td class="total">{{$t('Discount_from_Points')}}</td>
                     <td style="text-align:right;" class="total">
                       {{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.discount_from_points ,2) }}
+                    </td>
+                  </tr>
+                  <template v-if="invoicePromotions.length > 0">
+                    <tr v-for="(promo, idx) in invoicePromotions" :key="'promo-c-' + idx + '-' + promo.id">
+                      <td class="total">{{ $t('Promotions') || 'Promotions' }} — {{ promo.name }}<span v-if="promo.code"> ({{ promo.code }})</span></td>
+                      <td style="text-align:right;" class="total">
+                        −{{ formatPriceWithSymbol(invoice_pos.symbol, promo.amount, 2) }}
+                      </td>
+                    </tr>
+                  </template>
+                  <tr v-else-if="Number(invoice_pos.sale.promotion_discount || 0) > 0">
+                    <td class="total">{{ $t('Promotions') || 'Promotions' }}<span v-if="invoice_pos.sale.promotion_code"> ({{ invoice_pos.sale.promotion_code }})</span></td>
+                    <td style="text-align:right;" class="total">
+                      −{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.promotion_discount, 2) }}
                     </td>
                   </tr>
                   <tr v-show="pos_settings.show_shipping">
@@ -1143,45 +1553,390 @@
                 </thead>
 
                 <tbody>
-                  <tr v-for="payment_pos in payments">
-                    <td style="text-align: left;" colspan="1">{{payment_pos.payment_method?payment_pos.payment_method.name:'---'}}</td>
-                    <td style="text-align: center;" colspan="2">
-                      {{formatNumber(payment_pos.montant ,2)}}
-                    </td>
-                    <td style="text-align: right;" colspan="1">
-                      {{formatNumber(payment_pos.change ,2)}}
-                    </td>
-                  </tr>
+                  <template v-for="payment_pos in payments">
+                    <tr :key="'pay3-' + payment_pos.id">
+                      <td style="text-align: left;" colspan="1">{{payment_pos.payment_method?payment_pos.payment_method.name:'---'}}</td>
+                      <td style="text-align: center;" colspan="2">
+                        {{formatNumber(payment_pos.montant ,2)}}
+                      </td>
+                      <td style="text-align: right;" colspan="1">
+                        {{formatNumber(payment_pos.change ,2)}}
+                      </td>
+                    </tr>
+                    <tr v-if="payment_pos.notes" :key="'pay3-note-' + payment_pos.id">
+                      <td colspan="4" style="font-size:9px;font-style:italic;padding-bottom:4px;white-space:pre-line;">
+                        {{$t('Payment_note')}}: {{payment_pos.notes}}
+                      </td>
+                    </tr>
+                  </template>
                 </tbody>
               </table>
 
               <div id="legalcopy" class="ml-2">
-                <p class="legal" v-show="pos_settings.show_note">
+                <p v-if="invoice_pos.sale && invoice_pos.sale.notes" style="font-size:9px;font-style:italic;padding-bottom:4px;white-space:pre-line;margin:0;">
+                  {{$t('sale_note')}}: {{invoice_pos.sale.notes}}
+                </p>
+                <p class="legal" v-show="pos_settings.show_note" style="white-space:pre-line;">
                   <strong>{{pos_settings.note_customer}}</strong>
                 </p>
-                <div v-if="invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0" class="mt-2 text-center">
-                  <div class="zatca-qr">
-                    <div class="zatca-qr-title">ZATCA</div>
-                    <div ref="zatcaQrcodePos"></div>
+                <!-- Receipt QR codes (ZATCA + Invoice URL) -->
+                <div v-if="(invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0) || (pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref)" class="receipt-qr-row mt-2">
+                  <div v-if="invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0" class="receipt-qr-block">
+                    <div class="receipt-qr-title">ZATCA QR</div>
+                    <div class="receipt-qr-canvas" ref="zatcaQrcodePos"></div>
                   </div>
-                </div>
-                <!-- Barcode from Ref -->
-                <div v-if="pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref" class="mt-2 text-center">
-                  <barcode
-                    :value="invoice_pos.sale.Ref"
-                    :format="barcodeFormat"
-                    textmargin="0"
-                    fontSize="12"
-                    height="40"
-                    width="1"
-                  ></barcode>
+                  <div v-if="pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref" class="receipt-qr-block">
+                    <div class="receipt-qr-title">Invoice QR</div>
+                    <div class="receipt-qr-canvas" ref="invoiceUrlQr"></div>
+                  </div>
                 </div>
               </div>
             </div>
+
+            <!-- Layout 4 - Bilingual (Arabic + English) -->
+            <div v-else-if="currentReceiptLayout === 4" class="receipt-layout-4">
+              <div class="info text-center">
+                <div class="invoice_logo mb-2" v-show="pos_settings.show_logo !== 0">
+                  <img :src="$imgUrl('settings', invoice_pos.setting.logo)" alt :width="pos_settings.logo_size || 60" :height="pos_settings.logo_size || 60">
+                </div>
+                <div>
+                  <strong style="font-size:13px;">{{invoice_pos.setting.company_name_ar}}</strong><br>
+                  <strong style="font-size:12px;">{{invoice_pos.setting.CompanyName}}</strong>
+                </div>
+                <div v-if="invoice_pos.setting.CompanyAdress" style="font-size:10px;margin-top:2px;">{{invoice_pos.setting.CompanyAdress}}</div>
+                <div v-if="invoice_pos.setting.CompanyPhone" style="font-size:10px;">{{invoice_pos.setting.CompanyPhone}}</div>
+                <div v-if="invoice_pos.setting.email" v-show="pos_settings.show_email" style="font-size:10px;">{{invoice_pos.setting.email}}</div>
+                <div v-if="invoice_pos.setting.vat_number" style="font-size:11px;font-weight:bold;margin-top:4px;">
+                  الرقم الضريبي / TRN : {{invoice_pos.setting.vat_number}}
+                </div>
+                <div class="mt-2 mb-2" style="border-top:1px dashed #000;border-bottom:1px dashed #000;padding:4px 0;">
+                  <strong>فاتورة ضريبية مبسطة</strong><br>
+                  <strong>Simplified Tax Invoice</strong>
+                </div>
+              </div>
+
+              <div style="font-size:10px;">
+                <div v-if="invoice_pos.sale && invoice_pos.sale.Ref && pos_settings.show_reference !== 0" style="display:flex;justify-content:space-between;">
+                  <span>Invoice No</span>
+                  <span>{{invoice_pos.sale.Ref}}</span>
+                  <span>رقم الفاتورة</span>
+                </div>
+                <div v-show="pos_settings.show_date !== 0" style="display:flex;justify-content:space-between;">
+                  <span>Date</span>
+                  <span>{{invoice_pos.sale.date}}</span>
+                  <span>تاريخ</span>
+                </div>
+                <div v-show="pos_settings.show_seller !== 0" style="display:flex;justify-content:space-between;">
+                  <span>Seller</span>
+                  <span>{{invoice_pos.sale.seller_name}}</span>
+                  <span>البائع</span>
+                </div>
+                <div v-show="pos_settings.show_customer" style="display:flex;justify-content:space-between;">
+                  <span>Customer</span>
+                  <span>{{invoice_pos.sale.client_name}}</span>
+                  <span>العميل</span>
+                </div>
+                <div v-show="pos_settings.show_Warehouse" style="display:flex;justify-content:space-between;">
+                  <span>Warehouse</span>
+                  <span>{{invoice_pos.sale.warehouse_name}}</span>
+                  <span>المستودع</span>
+                </div>
+              </div>
+
+              <table style="width:100%;margin-top:8px;font-size:10px;border-top:1px dashed #000;">
+                <thead>
+                  <tr>
+                    <th style="text-align:left;padding:4px 0;">Product<br>المنتج</th>
+                    <th style="text-align:center;padding:4px 0;">Qty<br>كمية</th>
+                    <th style="text-align:center;padding:4px 0;">Rate<br>معدل</th>
+                    <th style="text-align:right;padding:4px 0;">Amount<br>مجموع</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="detail_invoice in invoice_pos.details" style="border-bottom:1px dashed #eee;">
+                    <td>
+                      {{detail_invoice.name}}
+                      <br v-if="Number(detail_invoice.tax_percent || detail_invoice.tax_rate || 0) > 0">
+                      <small v-if="Number(detail_invoice.tax_percent || detail_invoice.tax_rate || 0) > 0">VAT @ {{ formatNumber(Number(detail_invoice.tax_percent || detail_invoice.tax_rate || 0),2) }}% ({{ formatPriceDisplay(detail_invoice.total * Number(detail_invoice.tax_percent || detail_invoice.tax_rate || 0) / 100, 2) }})</small>
+                      <br v-if="pos_settings.show_product_discount !== 0 && Number(detail_invoice.DiscountNet || 0) > 0">
+                      <small v-if="pos_settings.show_product_discount !== 0 && Number(detail_invoice.DiscountNet || 0) > 0" style="color:#666;font-style:italic;">Discount / تخفيض: -{{ formatPriceDisplay(Number(detail_invoice.DiscountNet) * Number(detail_invoice.quantity), 2) }}</small>
+                      <br v-show="detail_invoice.is_imei && detail_invoice.imei_number !==null">
+                      <span v-show="detail_invoice.is_imei && detail_invoice.imei_number !==null ">IMEI/SN الرقم التسلسلي : {{detail_invoice.imei_number}}</span>
+                      <br v-if="detail_invoice.pack_name && Number(detail_invoice.pack_multiplier) > 1">
+                      <small v-if="detail_invoice.pack_name && Number(detail_invoice.pack_multiplier) > 1" style="color:#666;">(×{{ detail_invoice.pack_multiplier }}) = {{ formatNumber(detail_invoice.quantity * detail_invoice.pack_multiplier, 2) }} {{ detail_invoice.unit_sale || ($t('Pcs') || 'pcs') }}</small>
+                    </td>
+                    <td style="text-align:center">{{formatNumber(detail_invoice.quantity,2)}} {{ packLineUnit(detail_invoice) }}</td>
+                    <td style="text-align:center">{{ formatPriceDisplay(detail_invoice.total/detail_invoice.quantity,2) }}</td>
+                    <td style="text-align:right">{{ formatPriceDisplay(detail_invoice.total,2) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <table style="width:100%;font-size:10px;border-top:1px dashed #000;margin-top:4px;">
+                <colgroup><col style="width:35%"><col style="width:5%"><col style="width:25%"><col style="width:35%"></colgroup>
+                <tbody>
+                  <tr>
+                    <td style="text-align:left" class="total">Sub Total</td>
+                    <td class="total">:</td>
+                    <td style="text-align:center" class="total">{{ formatPriceWithSymbol(invoice_pos.symbol, invoiceSubtotal - invoiceDetailsTaxTotal, 2) }}</td>
+                    <td style="text-align:right" class="total">المجموع الفرعي</td>
+                  </tr>
+                  <tr v-show="pos_settings.show_discount">
+                    <td style="text-align:left" class="total">Discount</td>
+                    <td class="total">:</td>
+                    <td style="text-align:center" class="total">
+                      <template v-if="String(invoice_pos.sale.discount_Method || '2') === '1'">
+                        {{ formatNumber(invoice_pos.sale.discount, 2) }}% ({{ formatPriceWithSymbol(invoice_pos.symbol, calculatedManualDiscountAmount ,2) }})
+                      </template>
+                      <template v-else>
+                        {{ formatPriceWithSymbol(invoice_pos.symbol, calculatedManualDiscountAmount ,2) }}
+                      </template>
+                    </td>
+                    <td style="text-align:right" class="total">تخفيض</td>
+                  </tr>
+                  <tr v-show="pos_settings.show_discount && invoice_pos.sale.discount_from_points && Number(invoice_pos.sale.discount_from_points) > 0">
+                    <td style="text-align:left" class="total">Discount from Points</td>
+                    <td class="total">:</td>
+                    <td style="text-align:center" class="total">{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.discount_from_points ,2) }}</td>
+                    <td style="text-align:right" class="total">خصم من النقاط</td>
+                  </tr>
+                  <tr v-show="pos_settings.show_tax && Number(invoice_pos.sale.taxe || 0) > 0">
+                    <td style="text-align:left" class="total">VAT @ Total</td>
+                    <td class="total">:</td>
+                    <td style="text-align:center" class="total">{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.taxe ,2) }}</td>
+                    <td style="text-align:right" class="total">قيمة الضريبة</td>
+                  </tr>
+                  <tr v-show="pos_settings.show_shipping">
+                    <td style="text-align:left" class="total">Shipping</td>
+                    <td class="total">:</td>
+                    <td style="text-align:center" class="total">{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.shipping ,2) }}</td>
+                    <td style="text-align:right" class="total">الشحن</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <table style="width:100%;font-size:10px;font-weight:bold;border-top:1px dashed #000;border-bottom:1px dashed #000;margin-top:4px;padding:4px 0;">
+                <colgroup><col style="width:35%"><col style="width:5%"><col style="width:25%"><col style="width:35%"></colgroup>
+                <tbody>
+                  <tr>
+                    <td style="text-align:left">Grand Total</td>
+                    <td>:</td>
+                    <td style="text-align:center">{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.GrandTotal ,2) }}</td>
+                    <td style="text-align:right">المبلغ الإجمالي</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <table style="width:100%;font-size:10px;margin-top:4px;">
+                <colgroup><col style="width:35%"><col style="width:5%"><col style="width:25%"><col style="width:35%"></colgroup>
+                <tbody>
+                  <tr v-show="pos_settings.show_paid !== 0">
+                    <td style="text-align:left"><strong>Paid Amount</strong></td>
+                    <td><strong>:</strong></td>
+                    <td style="text-align:center">{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.paid_amount ,2) }}</td>
+                    <td style="text-align:right"><strong>المبلغ المدفوع</strong></td>
+                  </tr>
+                  <tr v-show="pos_settings.show_due !== 0">
+                    <td style="text-align:left"><strong>Balance</strong></td>
+                    <td><strong>:</strong></td>
+                    <td style="text-align:center">{{ formatPriceWithSymbol(invoice_pos.symbol, (invoice_pos.sale.GrandTotal - invoice_pos.sale.paid_amount), 2) }}</td>
+                    <td style="text-align:right"><strong>الرصيد</strong></td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <table class="change mt-3" style="font-size:10px;width:100%;" v-show="pos_settings.show_payments !== 0 && invoice_pos.sale.paid_amount > 0">
+                <thead>
+                  <tr style="background:#eee;">
+                    <th style="text-align:left;" colspan="1">Paid By / طريقة الدفع:</th>
+                    <th style="text-align:center;" colspan="2">Amount / المبلغ:</th>
+                    <th style="text-align:right;" colspan="1">Change / الباقي:</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template v-for="payment_pos in payments">
+                    <tr :key="'pay4-' + payment_pos.id">
+                      <td style="text-align:left;" colspan="1">{{payment_pos.payment_method?payment_pos.payment_method.name:'---'}}</td>
+                      <td style="text-align:center;" colspan="2">{{ formatPriceDisplay(payment_pos.montant ,2) }}</td>
+                      <td style="text-align:right;" colspan="1">{{ formatPriceDisplay(payment_pos.change ,2) }}</td>
+                    </tr>
+                    <tr v-if="payment_pos.notes" :key="'pay4-note-' + payment_pos.id">
+                      <td colspan="4" style="font-size:9px;font-style:italic;padding-bottom:4px;white-space:pre-line;">
+                        {{$t('Payment_note')}} / ملاحظة الدفع: {{payment_pos.notes}}
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+
+              <div id="legalcopy" class="ml-2">
+                <div v-if="invoice_pos.sale && invoice_pos.sale.notes" style="font-size:9px;font-style:italic;padding-bottom:4px;white-space:pre-line;">
+                  {{$t('sale_note')}} / ملاحظة البيع: {{invoice_pos.sale.notes}}
+                </div>
+                <div v-show="pos_settings.show_note && pos_settings.note_customer" class="mt-3" style="border-top:1px dashed #000;padding-top:6px;font-size:9px;line-height:1.5;text-align:center;white-space:pre-line;">
+                  <strong>{{pos_settings.note_customer}}</strong>
+                </div>
+                <!-- Receipt QR codes (ZATCA + Invoice URL) -->
+                <div v-if="(invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0) || (pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref)" class="receipt-qr-row mt-2">
+                  <div v-if="invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0" class="receipt-qr-block">
+                    <div class="receipt-qr-title">ZATCA QR</div>
+                    <div class="receipt-qr-canvas" ref="zatcaQrcodePos"></div>
+                  </div>
+                  <div v-if="pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref" class="receipt-qr-block">
+                    <div class="receipt-qr-title">Invoice QR</div>
+                    <div class="receipt-qr-canvas" ref="invoiceUrlQr"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Layout 5 - Minimal -->
+            <div v-else-if="currentReceiptLayout === 5" class="receipt-layout-5">
+              <div class="info text-center mb-2">
+                <div class="invoice_logo mb-2" v-show="pos_settings.show_logo !== 0">
+                  <img :src="$imgUrl('settings', invoice_pos.setting.logo)" alt :width="pos_settings.logo_size || 60" :height="pos_settings.logo_size || 60">
+                </div>
+                <div class="minimal-store-name" v-show="pos_settings.show_store_name !== 0">{{invoice_pos.setting.CompanyName}}</div>
+                <div class="minimal-contact" v-if="invoice_pos.setting.CompanyAdress || invoice_pos.setting.CompanyPhone">
+                  <span v-show="pos_settings.show_address">{{invoice_pos.setting.CompanyAdress}}</span>
+                  <span v-show="pos_settings.show_address && pos_settings.show_phone"> &middot; </span>
+                  <span v-show="pos_settings.show_phone">{{invoice_pos.setting.CompanyPhone}}</span>
+                </div>
+                <div class="minimal-contact" v-show="pos_settings.show_email" v-if="invoice_pos.setting.email">{{invoice_pos.setting.email}}</div>
+              </div>
+
+              <div class="minimal-divider"></div>
+
+              <div class="minimal-meta">
+                <div v-if="invoice_pos.sale && invoice_pos.sale.Ref && pos_settings.show_reference !== 0" class="minimal-meta-row">
+                  <span>{{$t('Reference')}}</span><span>{{invoice_pos.sale.Ref}}</span>
+                </div>
+                <div v-show="pos_settings.show_date !== 0" class="minimal-meta-row">
+                  <span>{{$t('date')}}</span><span>{{invoice_pos.sale.date}}</span>
+                </div>
+                <div v-show="pos_settings.show_seller !== 0" class="minimal-meta-row">
+                  <span>{{$t('Seller')}}</span><span>{{invoice_pos.sale.seller_name}}</span>
+                </div>
+                <div v-show="pos_settings.show_customer" class="minimal-meta-row">
+                  <span>{{$t('Customer')}}</span><span>{{invoice_pos.sale.client_name}}</span>
+                </div>
+                <div v-show="pos_settings.show_Warehouse" class="minimal-meta-row">
+                  <span>{{$t('warehouse')}}</span><span>{{invoice_pos.sale.warehouse_name}}</span>
+                </div>
+              </div>
+
+              <div class="minimal-divider"></div>
+
+              <table class="minimal-items">
+                <tbody>
+                  <tr v-for="detail_invoice in invoice_pos.details" :key="'min-item-' + detail_invoice.id">
+                    <td>
+                      <div class="minimal-item-name">{{detail_invoice.name}}</div>
+                      <div class="minimal-item-qty">{{formatNumber(detail_invoice.quantity,2)}} {{ packLineUnit(detail_invoice) }} &times; {{ formatPriceDisplay(detail_invoice.total/detail_invoice.quantity,2) }}</div>
+                      <div class="minimal-item-qty" v-if="detail_invoice.pack_name && Number(detail_invoice.pack_multiplier) > 1">(×{{ detail_invoice.pack_multiplier }}) = {{ formatNumber(detail_invoice.quantity * detail_invoice.pack_multiplier, 2) }} {{ detail_invoice.unit_sale || ($t('Pcs') || 'pcs') }}</div>
+                      <div class="minimal-item-discount" v-if="pos_settings.show_product_discount !== 0 && Number(detail_invoice.DiscountNet || 0) > 0">{{$t('Discount')}} &minus;{{ formatPriceDisplay(Number(detail_invoice.DiscountNet) * Number(detail_invoice.quantity), 2) }}</div>
+                      <div class="minimal-item-qty" v-show="detail_invoice.is_imei && detail_invoice.imei_number !== null">IMEI/SN: {{detail_invoice.imei_number}}</div>
+                    </td>
+                    <td class="minimal-item-total">{{ formatPriceDisplay(detail_invoice.total,2) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div class="minimal-divider"></div>
+
+              <table class="minimal-totals">
+                <tbody>
+                  <tr>
+                    <td>{{$t('Subtotal')}}</td>
+                    <td>{{ formatPriceWithSymbol(invoice_pos.symbol, invoiceSubtotal - invoiceDetailsTaxTotal, 2) }}</td>
+                  </tr>
+                  <tr v-show="pos_settings.show_tax && Number(invoice_pos.sale.taxe || 0) > 0">
+                    <td>{{$t('Tax')}}</td>
+                    <td>{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.taxe, 2) }}</td>
+                  </tr>
+                  <tr v-show="pos_settings.show_discount">
+                    <td>{{$t('Discount')}}</td>
+                    <td>
+                      <template v-if="String(invoice_pos.sale.discount_Method || '2') === '1'">
+                        {{ formatNumber(invoice_pos.sale.discount, 2) }}%
+                      </template>
+                      <template v-else>
+                        {{ formatPriceWithSymbol(invoice_pos.symbol, calculatedManualDiscountAmount, 2) }}
+                      </template>
+                    </td>
+                  </tr>
+                  <tr v-show="pos_settings.show_discount && invoice_pos.sale.discount_from_points && Number(invoice_pos.sale.discount_from_points) > 0">
+                    <td>{{$t('Discount_from_Points')}}</td>
+                    <td>{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.discount_from_points, 2) }}</td>
+                  </tr>
+                  <template v-if="invoicePromotions.length > 0">
+                    <tr v-for="(promo, idx) in invoicePromotions" :key="'promo-e-' + idx + '-' + promo.id">
+                      <td>{{ $t('Promotions') || 'Promotions' }} — {{ promo.name }}<span v-if="promo.code"> ({{ promo.code }})</span></td>
+                      <td>−{{ formatPriceWithSymbol(invoice_pos.symbol, promo.amount, 2) }}</td>
+                    </tr>
+                  </template>
+                  <tr v-else-if="Number(invoice_pos.sale.promotion_discount || 0) > 0">
+                    <td>{{ $t('Promotions') || 'Promotions' }}<span v-if="invoice_pos.sale.promotion_code"> ({{ invoice_pos.sale.promotion_code }})</span></td>
+                    <td>−{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.promotion_discount, 2) }}</td>
+                  </tr>
+                  <tr v-show="pos_settings.show_shipping">
+                    <td>{{$t('Shipping')}}</td>
+                    <td>{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.shipping, 2) }}</td>
+                  </tr>
+                  <tr class="minimal-grand">
+                    <td>{{$t('Total')}}</td>
+                    <td>{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.GrandTotal, 2) }}</td>
+                  </tr>
+                  <tr v-show="pos_settings.show_paid !== 0">
+                    <td>{{$t('Paid')}}</td>
+                    <td>{{ formatPriceWithSymbol(invoice_pos.symbol, invoice_pos.sale.paid_amount, 2) }}</td>
+                  </tr>
+                  <tr v-show="pos_settings.show_due !== 0">
+                    <td>{{$t('Due')}}</td>
+                    <td>{{ formatPriceWithSymbol(invoice_pos.symbol, (invoice_pos.sale.GrandTotal - invoice_pos.sale.paid_amount), 2) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <table class="minimal-payments" v-show="pos_settings.show_payments !== 0 && invoice_pos.sale.paid_amount > 0">
+                <thead>
+                  <tr>
+                    <th>{{$t('PayeBy')}}</th>
+                    <th>{{$t('Amount')}}</th>
+                    <th>{{$t('Change')}}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template v-for="payment_pos in payments">
+                    <tr :key="'pay5-' + payment_pos.id">
+                      <td>{{payment_pos.payment_method?payment_pos.payment_method.name:'---'}}</td>
+                      <td>{{ formatPriceDisplay(payment_pos.montant, 2) }}</td>
+                      <td>{{ formatPriceDisplay(payment_pos.change, 2) }}</td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+
+              <p class="minimal-note" v-show="pos_settings.show_note && pos_settings.note_customer" style="white-space:pre-line;">
+                {{pos_settings.note_customer}}
+              </p>
+
+              <div v-if="(invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0) || (pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref)" class="receipt-qr-row mt-2">
+                <div v-if="invoice_pos.setting && invoice_pos.setting.zatca_enabled && invoice_pos.zatca_qr && pos_settings.show_zatca_qr !== 0" class="receipt-qr-block">
+                  <div class="receipt-qr-title">ZATCA QR</div>
+                  <div class="receipt-qr-canvas" ref="zatcaQrcodePos"></div>
+                </div>
+                <div v-if="pos_settings.show_barcode !== 0 && invoice_pos.sale && invoice_pos.sale.Ref" class="receipt-qr-block">
+                  <div class="receipt-qr-title">Invoice QR</div>
+                  <div class="receipt-qr-canvas" ref="invoiceUrlQr"></div>
+                </div>
+              </div>
+            </div>
+
           </div>
         </div>
           <button @click="print_pos()" class="btn btn-outline-primary">
-            <i class="i-Billing"></i>
+            <lucide-icon name="receipt" />
             {{$t('print')}}
           </button>
         </b-modal>
@@ -1213,11 +1968,11 @@
                   <span class="spinner sm spinner-primary"></span>
                 </template>
                 <template v-else>
-                  <i class="i-Arrow-Right"></i>
+                  <lucide-icon name="arrow-right" />
                 </template>
               </b-button>
               <b-button size="sm" variant="outline-danger" @click="Remove_Draft_Sale(d.id)" :title="$t('Delete')">
-                <i class="i-Remove"></i>
+                <lucide-icon name="trash-2" />
               </b-button>
             </td>
           </tr>
@@ -1384,16 +2139,7 @@
 
          
 
-          <!-- Imei or serial numbers -->
-          <b-col lg="12" md="12" sm="12" v-show="detail.is_imei && !detailLoading">
-            <b-form-group :label="$t('Add_product_IMEI_Serial_number')">
-              <b-form-input
-                label="Add_product_IMEI_Serial_number"
-                v-model="detail.imei_number"
-                :placeholder="$t('Add_product_IMEI_Serial_number')"
-              ></b-form-input>
-            </b-form-group>
-          </b-col>
+          <!-- Serial / IMEI numbers are selected inline in the cart (serial panel). -->
 
           <b-col md="12">
             <b-form-group>
@@ -1591,137 +2337,367 @@
     </b-modal>
   </validation-observer>
 
-  <b-modal id="modal_today_sales" hide-footer size="lg" :title="$t('Today_Sales')">
-    <div class="today-sales-grid">
-      <div class="ts-card">
-        <div class="ts-icon primary"><i class="i-Money-2"></i></div>
-        <div class="ts-content">
-          <div class="ts-label">{{ $t('Total_Sales') }}</div>
-          <div class="ts-value">{{ formatPriceWithCurrentCurrency(today_sales.total_sales_amount || 0, 2) }}</div>
-        </div>
-      </div>
+  <b-modal
+    id="modal_today_sales"
+    hide-footer
+    hide-header
+    size="lg"
+    modal-class="ts-modal-modern"
+    body-class="ts-modal-body-wrap"
+    :title="$t('Today_Sales')"
+  >
+    <div class="ts-modal-body">
+      <!-- Hero / summary -->
+      <div class="ts-hero">
+        <button
+          type="button"
+          class="ts-close"
+          :aria-label="$t('Close')"
+          @click="$bvModal.hide('modal_today_sales')"
+        >
+          <lucide-icon name="x" />
+        </button>
 
-      <div class="ts-card">
-        <div class="ts-icon success"><i class="i-Yes"></i></div>
-        <div class="ts-content">
-          <div class="ts-label">{{ $t('Total_Amount_Paid') }}</div>
-          <div class="ts-value">{{ formatPriceWithCurrentCurrency(today_sales.total_amount_paid || 0, 2) }}</div>
-        </div>
-      </div>
-
-      <!-- Dynamic list of all payment methods for today's sales -->
-      <div
-        class="ts-card"
-        v-for="method in (today_sales.payment_methods || [])"
-        :key="method.id"
-      >
-        <div class="ts-icon info"><i class="i-Credit-Card"></i></div>
-        <div class="ts-content">
-          <div class="ts-label">{{ method.name }}</div>
-          <div class="ts-value">
-            {{ formatPriceWithCurrentCurrency(method.total || 0, 2) }}
+        <div class="ts-hero-top">
+          <div class="ts-hero-title">
+            <div class="ts-hero-eyebrow">
+              <lucide-icon name="calendar" />
+              <span>{{ today_sales.today || $t('Today') }}</span>
+            </div>
+            <div class="ts-hero-heading">{{ $t('Today_Sales') }}</div>
           </div>
         </div>
-      </div>
-    </div>
-  </b-modal>
 
-        <!-- Products Grid -->
-        <div class="products-container">
-          <div v-if="paginated_Products.length === 0" class="empty-state">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <circle cx="11" cy="11" r="8"></circle>
-              <path d="m21 21-4.35-4.35"></path>
-            </svg>
-            <p>{{ $t('pos.No_products_found') }}</p>
+        <div class="ts-hero-amount-wrap">
+          <div class="ts-hero-label">{{ $t('Total_Sales') }}</div>
+          <div class="ts-hero-amount">
+            {{ formatPriceWithCurrentCurrency(today_sales.total_sales_amount || 0, 2) }}
           </div>
-          <div v-else class="products-grid">
-            <div 
-              v-for="product in paginated_Products" 
-              :key="product.product_variant_id ? (product.id + '-' + product.product_variant_id) : product.id"
-              class="product-card"
-              @click="handleProductClick(product)"
-            >
-              <div v-if="uiLoadingProductId === (product.product_variant_id ? (product.id + '-' + product.product_variant_id) : product.id)" class="card-loading-overlay">
-                <div class="spinner sm spinner-primary"></div>
+        </div>
+
+        <div class="ts-hero-stats">
+          <div class="ts-hero-stat">
+            <div class="ts-hero-stat-icon paid"><lucide-icon name="check-circle" /></div>
+            <div class="ts-hero-stat-info">
+              <div class="ts-hero-stat-label">{{ $t('Total_Amount_Paid') }}</div>
+              <div class="ts-hero-stat-val">
+                {{ formatPriceWithCurrentCurrency(today_sales.total_amount_paid || 0, 2) }}
               </div>
-              <div class="product-image-wrapper" v-if="pos_settings.show_product_images">
-                <img
-                  v-if="product.image"
-                  :src="resolveProductImage(product.image)"
-                  :alt="product.name"
-                  class="product-image"
-                  @error="product.image = null"
-                />
-                <div v-else class="product-image-placeholder">{{ product.category ? product.category[0] : 'P' }}</div>
-                <div v-if="product.discount" class="discount-badge">-{{ product.discount }}%</div>
-              </div>
-              <div class="product-details">
-                <h4 class="product-name">{{ product.name }}</h4>
-                <p class="product-brand">{{ product.code }}</p>
-                <p class="product-stock" v-if="product.product_type !== 'is_service' && pos_settings.show_stock_quantity">
-                  {{ formatNumber(product.qte_sale, 2) }} {{ product.unitSale }}
-                </p>
-                <div class="product-footer">
-                  <span class="product-price">{{ formatPriceWithCurrentCurrency(product.Net_price, 2) }}</span>
-                  <button class="add-to-cart-btn" @click.stop="handleProductClick(product)" :disabled="product.product_type !== 'is_service' && product.qte_sale <= 0" :title="$t('pos.Add_to_cart')">
-                    <svg viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"></path>
-                    </svg>
-                  </button>
-                </div>
+            </div>
+          </div>
+          <div class="ts-hero-divider"></div>
+          <div class="ts-hero-stat">
+            <div class="ts-hero-stat-icon due"><lucide-icon name="clock" /></div>
+            <div class="ts-hero-stat-info">
+              <div class="ts-hero-stat-label">{{ $t('Due') || 'Due' }}</div>
+              <div class="ts-hero-stat-val">
+                {{ formatPriceWithCurrentCurrency(Math.max(0, (Number(today_sales.total_sales_amount) || 0) - (Number(today_sales.total_amount_paid) || 0)), 2) }}
               </div>
             </div>
           </div>
         </div>
+      </div>
 
-        <!-- Pagination Footer -->
-        <div v-if="paginated_Products.length > 0" class="pagination-footer">
-          <button 
-            class="pagination-btn"
-            @click="Product_onPageChanged(product_currentPage - 1)"
-            :disabled="product_currentPage === 1"
-            :title="$t('pos.Previous_Page')"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="15 18 9 12 15 6"></polyline>
-            </svg>
-          </button>
-
-          <div class="pagination-info">
-            <span class="page-number">{{$t('pos.Page')}} {{ product_currentPage }}</span>
-            <span class="products-count">{{ product_totalRows }} {{$t('pos.products')}}</span>
+      <!-- Payment methods breakdown -->
+      <div class="ts-section" v-if="(today_sales.payment_methods || []).length">
+        <div class="ts-section-head">
+          <div class="ts-section-title">
+            <lucide-icon name="credit-card" />
+            <span>{{ $t('Payment_Methods') || 'Payment Methods' }}</span>
           </div>
-
-          <div class="pagination-dots">
-            <button
-              v-for="(item, idx) in product_visiblePageItems"
-              :key="`pp-${idx}-${item}`"
-              class="pagination-dot"
-              :class="{ active: item === product_currentPage, ellipsis: item === '…' }"
-              :disabled="item === '…'"
-              @click="onProductPageItemClick(item)"
-              :title="item === '…' ? '' : `${$t('pos.Go_to_page')} ${item}`"
-            >
-              {{ item }}
-            </button>
+          <div class="ts-section-sub">
+            {{ formatPriceWithCurrentCurrency(today_sales.total_amount_paid || 0, 2) }}
           </div>
+        </div>
 
-          <button 
-            class="pagination-btn"
-            @click="Product_onPageChanged(product_currentPage + 1)"
-            :disabled="product_currentPage === product_lastPage"
-            :title="$t('pos.Next_Page')"
+        <div class="ts-methods">
+          <div
+            class="ts-method"
+            v-for="method in (today_sales.payment_methods || [])"
+            :key="method.id"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="9 18 15 12 9 6"></polyline>
-            </svg>
-          </button>
+            <div class="ts-method-icon"><lucide-icon name="credit-card" /></div>
+            <div class="ts-method-body">
+              <div class="ts-method-row">
+                <div class="ts-method-name">{{ method.name }}</div>
+                <div class="ts-method-amount">
+                  {{ formatPriceWithCurrentCurrency(method.total || 0, 2) }}
+                </div>
+              </div>
+              <div class="ts-method-bar-wrap">
+                <div
+                  class="ts-method-bar"
+                  :style="{ width: ((Number(method.total) || 0) / Math.max(1, Number(today_sales.total_amount_paid) || 0) * 100) + '%' }"
+                ></div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
 
-    <!-- Open Register Modal -->
+      <div class="ts-empty" v-else>
+        <div class="ts-empty-icon"><lucide-icon name="inbox" /></div>
+        <div class="ts-empty-text">{{ $t('No_Payment_Methods') || 'No payments recorded yet today' }}</div>
+      </div>
+    </div>
+  </b-modal>
+
+  <!-- ============ POS Settings modal ============ -->
+  <b-modal
+    id="modal_pos_settings"
+    hide-footer
+    hide-header
+    size="lg"
+    modal-class="ps-modal-modern"
+    body-class="ps-modal-body-wrap"
+    :title="$t('POS_Settings')"
+  >
+    <div class="ps-modal-body">
+      <!-- Hero -->
+      <div class="ps-hero">
+        <button
+          type="button"
+          class="ps-close"
+          :aria-label="$t('Close')"
+          @click="$bvModal.hide('modal_pos_settings')"
+        >
+          <lucide-icon name="x" />
+        </button>
+        <div class="ps-hero-eyebrow">
+          <lucide-icon name="settings" />
+          <span>{{ $t('Settings') || 'Settings' }}</span>
+        </div>
+        <div class="ps-hero-heading">{{ $t('POS_Settings') }}</div>
+        <div class="ps-hero-sub">
+          {{ $t('Pos_Settings_Modal_Sub') || 'Configure POS behavior, display, and printing — changes apply immediately.' }}
+        </div>
+      </div>
+
+      <div class="ps-loading" v-if="ps_loading">
+        <div class="spinner spinner-primary"></div>
+      </div>
+
+      <validation-observer ref="Submit_Pos_Settings_Modal" v-else>
+        <b-form @submit.prevent="Submit_Pos_Settings_Modal">
+
+          <!-- Behavior section -->
+          <div class="ps-section">
+            <div class="ps-section-title">
+              <lucide-icon name="zap" />
+              <span>{{ $t('Behavior') || 'Behavior' }}</span>
+            </div>
+            <div class="ps-grid">
+              <label class="ps-toggle">
+                <div class="ps-toggle-info">
+                  <div class="ps-toggle-label">{{$t('Quick_Add_Customer')}}</div>
+                  <div class="ps-toggle-help">{{$t('Enable_Quick_Add_Customer_popup_in_POS')}}</div>
+                </div>
+                <span class="ps-switch">
+                  <input type="checkbox" v-model="pos_settings.quick_add_customer">
+                  <span class="ps-switch-slider"></span>
+                </span>
+              </label>
+
+              <label class="ps-toggle">
+                <div class="ps-toggle-info">
+                  <div class="ps-toggle-label">{{$t('Barcode_Scanning_Sound')}}</div>
+                  <div class="ps-toggle-help">{{$t('Enable_sound_when_scanning_barcodes_in_POS')}}</div>
+                </div>
+                <span class="ps-switch">
+                  <input type="checkbox" v-model="pos_settings.barcode_scanning_sound">
+                  <span class="ps-switch-slider"></span>
+                </span>
+              </label>
+
+              <label class="ps-toggle">
+                <div class="ps-toggle-info">
+                  <div class="ps-toggle-label">{{$t('Enable_Hold_Sales')}}</div>
+                  <div class="ps-toggle-help">{{$t('Enable_disable_Hold_Sales_feature_in_POS')}}</div>
+                </div>
+                <span class="ps-switch">
+                  <input type="checkbox" v-model="pos_settings.enable_hold_sales">
+                  <span class="ps-switch-slider"></span>
+                </span>
+              </label>
+
+              <label class="ps-toggle">
+                <div class="ps-toggle-info">
+                  <div class="ps-toggle-label">{{$t('Enable_Customer_Points_in_POS')}}</div>
+                  <div class="ps-toggle-help">{{$t('Enable_disable_customer_points_system_in_POS')}}</div>
+                </div>
+                <span class="ps-switch">
+                  <input type="checkbox" v-model="pos_settings.enable_customer_points">
+                  <span class="ps-switch-slider"></span>
+                </span>
+              </label>
+
+              <label class="ps-toggle">
+                <div class="ps-toggle-info">
+                  <div class="ps-toggle-label">{{$t('Allow_overselling') || 'Allow Overselling'}}</div>
+                  <div class="ps-toggle-help">{{$t('Allow_overselling_help') || 'Allow selling products even when stock is zero or negative.'}}</div>
+                </div>
+                <span class="ps-switch">
+                  <input type="checkbox" v-model="pos_settings.allow_overselling">
+                  <span class="ps-switch-slider"></span>
+                </span>
+              </label>
+
+              <label class="ps-toggle">
+                <div class="ps-toggle-info">
+                  <div class="ps-toggle-label">{{$t('Enable_Print_Invoice')}}</div>
+                  <div class="ps-toggle-help">{{ $t('Enable_Print_Invoice_Help') || 'Auto-print receipt after each sale.' }}</div>
+                </div>
+                <span class="ps-switch">
+                  <input type="checkbox" v-model="pos_settings.is_printable" :true-value="1" :false-value="0">
+                  <span class="ps-switch-slider"></span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Display section -->
+          <div class="ps-section">
+            <div class="ps-section-title">
+              <lucide-icon name="eye" />
+              <span>{{ $t('Display') || 'Display' }}</span>
+            </div>
+            <div class="ps-grid">
+              <label class="ps-toggle">
+                <div class="ps-toggle-info">
+                  <div class="ps-toggle-label">{{$t('Show_Product_Images_in_POS')}}</div>
+                  <div class="ps-toggle-help">{{$t('Show_hide_product_images_in_POS_product_listing')}}</div>
+                </div>
+                <span class="ps-switch">
+                  <input type="checkbox" v-model="pos_settings.show_product_images">
+                  <span class="ps-switch-slider"></span>
+                </span>
+              </label>
+
+              <label class="ps-toggle">
+                <div class="ps-toggle-info">
+                  <div class="ps-toggle-label">{{$t('Show_Stock_Quantity_in_POS')}}</div>
+                  <div class="ps-toggle-help">{{$t('Show_hide_stock_quantity_in_POS')}}</div>
+                </div>
+                <span class="ps-switch">
+                  <input type="checkbox" v-model="pos_settings.show_stock_quantity">
+                  <span class="ps-switch-slider"></span>
+                </span>
+              </label>
+
+              <label class="ps-toggle">
+                <div class="ps-toggle-info">
+                  <div class="ps-toggle-label">{{$t('Show_Categories_in_POS')}}</div>
+                  <div class="ps-toggle-help">{{$t('Show_hide_categories_in_POS')}}</div>
+                </div>
+                <span class="ps-switch">
+                  <input type="checkbox" v-model="pos_settings.show_categories">
+                  <span class="ps-switch-slider"></span>
+                </span>
+              </label>
+
+              <label class="ps-toggle">
+                <div class="ps-toggle-info">
+                  <div class="ps-toggle-label">{{$t('Show_Brands_in_POS')}}</div>
+                  <div class="ps-toggle-help">{{$t('Show_hide_brands_in_POS')}}</div>
+                </div>
+                <span class="ps-switch">
+                  <input type="checkbox" v-model="pos_settings.show_brands">
+                  <span class="ps-switch-slider"></span>
+                </span>
+              </label>
+            </div>
+
+            <div class="ps-field">
+              <validation-provider
+                name="products_per_page"
+                :rules="{ required: true }"
+                v-slot="validationContext"
+              >
+                <label class="ps-field-label">{{ $t('How_many_items_to_display_in_POS') || 'How many items do you want to display in POS' }} *</label>
+                <b-form-input
+                  :state="getValidationState(validationContext)"
+                  v-model="pos_settings.products_per_page"
+                  type="text"
+                  class="ps-input"
+                />
+                <b-form-invalid-feedback>{{ validationContext.errors[0] }}</b-form-invalid-feedback>
+              </validation-provider>
+            </div>
+          </div>
+
+          <!-- Cash drawer section -->
+          <div class="ps-section">
+            <div class="ps-section-title">
+              <lucide-icon name="banknote" />
+              <span>{{ $t('Cash_Drawer_Settings') }}</span>
+            </div>
+            <div class="ps-help-banner">{{ $t('Cash_Drawer_Auto_Open_Help') }}</div>
+            <div class="ps-grid">
+              <label class="ps-toggle">
+                <div class="ps-toggle-info">
+                  <div class="ps-toggle-label">{{ $t('Cash_Drawer_Auto_Open') }}</div>
+                </div>
+                <span class="ps-switch">
+                  <input type="checkbox" v-model="pos_settings.cash_drawer_auto_open" :true-value="true" :false-value="false">
+                  <span class="ps-switch-slider"></span>
+                </span>
+              </label>
+            </div>
+
+            <div class="ps-field">
+              <label class="ps-field-label">{{ $t('Cash_Drawer_Printer_Name') }}</label>
+              <b-form-input
+                v-model="pos_settings.cash_drawer_printer_name"
+                :placeholder="$t('Leave_blank_for_default_receipt_printer')"
+                maxlength="192"
+                class="ps-input"
+              />
+              <small class="ps-field-help">{{ $t('Cash_Drawer_Printer_Name_Help') }}</small>
+            </div>
+          </div>
+
+          <!-- Receipt section -->
+          <div class="ps-section">
+            <div class="ps-section-title">
+              <lucide-icon name="receipt" />
+              <span>{{ $t('Receipt') || 'Receipt' }}</span>
+            </div>
+            <div class="ps-field">
+              <label class="ps-field-label">{{ $t('Invoice_Format') }}</label>
+              <b-form-radio-group
+                v-model="invoice_format"
+                :options="ps_invoiceFormatOptions.map(opt => ({ value: opt.value, text: $t(opt.textKey) }))"
+                buttons
+                button-variant="outline-primary"
+                size="sm"
+              />
+              <small class="ps-field-help d-block mt-1">{{ $t('Invoice_Format_help') }}</small>
+            </div>
+          </div>
+
+          <!-- Footer -->
+          <div class="ps-footer">
+            <button
+              type="button"
+              class="ps-btn ps-btn-secondary"
+              @click="$bvModal.hide('modal_pos_settings')"
+            >
+              {{ $t('Cancel') || 'Cancel' }}
+            </button>
+            <button
+              type="submit"
+              class="ps-btn ps-btn-primary"
+              :disabled="ps_saving"
+            >
+              <lucide-icon name="check" v-if="!ps_saving" />
+              <span>{{ ps_saving ? ($t('Saving') || 'Saving…') : ($t('submit') || 'Save') }}</span>
+            </button>
+          </div>
+        </b-form>
+      </validation-observer>
+    </div>
+  </b-modal>
+
     <b-modal id="OpenRegisterModal" :title="$t('Open Register')" hide-footer>
       <div class="form-group">
         <label>{{$t('warehouse')}}</label>
@@ -1781,86 +2757,460 @@
         </b-button>
       </div>
     </b-modal>
-    <!-- FIXED FOOTER BAR -->
-    <div class="pos-footer-bar" v-if="productsReady">
-      <!-- Left: Online / Offline indicator (non-clickable) -->
-      <div
-        class="footer-status-indicator"
-        :class="{ 'is-offline': !isOnline }"
-        :title="offlineStatusTitle"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path
-            v-if="isOnline"
-            d="M5 12l4 4 10-10"
-          ></path>
-          <g v-else>
-            <circle cx="12" cy="12" r="9"></circle>
-            <line x1="8" y1="8" x2="16" y2="16"></line>
-          </g>
-        </svg>
-        <span class="status-text">
-          {{ isOnline ? ($t('Online') || 'Online') : $t('pos.Offline_Mode') }}
-        </span>
+    <!-- Keyboard Shortcuts Help Modal (opt-in feature, opened with Shift + ?) -->
+    <b-modal
+      id="pos-keyboard-shortcuts-help"
+      size="lg"
+      scrollable
+      hide-footer
+      :title="$t('Keyboard_Shortcuts') || 'Keyboard Shortcuts'"
+    >
+      <div class="pos-shortcuts-help">
+        <p class="text-muted small mb-3">
+          {{ $t('Keyboard_Shortcuts_Help_Intro') || 'Speed up checkout with these shortcuts. Enable or disable them in POS Settings.' }}
+        </p>
+        <table class="table table-sm table-hover">
+          <thead>
+            <tr>
+              <th style="width: 40%">{{ $t('Shortcut') || 'Shortcut' }}</th>
+              <th>{{ $t('Action') || 'Action' }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="s in posShortcutsList" :key="s.id">
+              <td>
+                <kbd class="pos-shortcut-key">{{ s.keys }}</kbd>
+              </td>
+              <td>{{ $t(s.descriptionKey) !== s.descriptionKey ? $t(s.descriptionKey) : s.descriptionFallback }}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
+    </b-modal>
 
-      <!-- Center/Right: actions -->
-      <div class="footer-main-group">
-        <router-link v-if="isOnline" class="action-btn action-btn-secondary" to="/app/dashboard" :title="$t('pos.Home')">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M3 11l9-8 9 8"></path>
-            <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"></path>
-          </svg>
-          <span>{{ $t('pos.Home') }}</span>
-        </router-link>
-
-        <button
-          v-if="isOnline"
-          class="action-btn action-btn-secondary"
-          @click="Reset_Pos"
-          :title="$t('pos.Clear_all_items')"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M1 4v6h6"></path>
-            <path d="M23 20v-6h-6"></path>
-            <path d="M20.49 9A9 9 0 0 0 5.64 5.64"></path>
-            <path d="M3.51 15A9 9 0 0 0 18.36 18.36"></path>
-          </svg>
-          <span>{{ $t('pos.Reset') }}</span>
-        </button>
-
-        <button class="action-btn action-btn-secondary" @click="Show_Draft_Sales" :title="$t('pos.Drafts_list')" v-if="isOnline">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="3" y="4" width="18" height="14" rx="2" ry="2"></rect>
-            <path d="M7 8h10M7 12h8"></path>
-          </svg>
-          <span>{{ $t('pos.Recent_Drafts') }}</span>
-        </button>
-
-        <button class="action-btn action-btn-secondary" @click="Submit_Draft" :disabled="DraftProcessing" :title="$t('pos.Hold_this_sale')" v-if="pos_settings.enable_hold_sales && isOnline">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="10"></circle>
-            <path d="M10 9v6"></path>
-            <path d="M14 9v6"></path>
-          </svg>
-          <span>{{ DraftProcessing ? $t('pos.Saving') : $t('pos.Hold') }}</span>
-        </button>
-
-        <div class="footer-space"></div>
-
-        <div class="total-payable-section">
-          <span class="payable-label">{{ $t('pos.Total_Payable') }}</span>
-          <span class="payable-amount">{{ formatPriceWithCurrentCurrency(GrandTotal, 2) }}</span>
+    <!-- Clear-cart confirmation (opened by ESC shortcut). Two outcomes:
+         "Yes, Clear It" wipes the cart, "Draft / Hold" stashes it as a
+         draft instead. ESC / backdrop click cancels. -->
+    <b-modal
+      id="pos-confirm-clear-cart"
+      hide-footer
+      hide-header
+      centered
+      size="sm"
+      modal-class="pos-confirm-clear-modal"
+      body-class="pos-confirm-clear-body"
+    >
+      <div class="pos-confirm-clear">
+        <div class="pos-confirm-clear-icon" aria-hidden="true">
+          <lucide-icon name="alert-triangle" />
         </div>
-
-        <button class="action-btn action-btn-primary" @click="openModernPaymentModal" :disabled="paymentProcessing || details.length === 0" :title="$t('pos.Complete_and_process_payment')">
-          <svg viewBox="0 0 24 24" fill="currentColor">
-            <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"></path>
-          </svg>
-          <span>{{ paymentProcessing ? $t('pos.Processing') : $t('pos.Pay_Now') }}</span>
-        </button>
+        <h3 class="pos-confirm-clear-title">
+          {{ $t('Confirm_Clear_Cart_Title') || 'Are you sure you want to remove all items?' }}
+        </h3>
+        <p class="pos-confirm-clear-msg">
+          {{ $t('Confirm_Clear_Cart_Subtitle') || 'You can clear the cart, or save it as a draft to recall later.' }}
+        </p>
+        <div class="pos-confirm-clear-actions">
+          <button
+            type="button"
+            class="pos-confirm-btn pos-confirm-btn-secondary"
+            @click="$bvModal.hide('pos-confirm-clear-cart'); Submit_Draft();">
+            <lucide-icon name="bookmark" />
+            <span>{{ $t('Draft_Hold') || 'Draft / Hold' }}</span>
+          </button>
+          <button
+            type="button"
+            class="pos-confirm-btn pos-confirm-btn-danger"
+            @click="$bvModal.hide('pos-confirm-clear-cart'); Reset_Pos();">
+            <lucide-icon name="trash-2" />
+            <span>{{ $t('Yes_Clear_It') || 'Yes, Clear It' }}</span>
+          </button>
+        </div>
       </div>
-    </div>
+    </b-modal>
+
+    <!-- ============ Categories drawer ============ -->
+    <transition name="cat-drawer">
+      <div
+        v-if="catDrawerOpen"
+        class="cat-drawer-backdrop"
+        @click.self="catDrawerOpen = false"
+        @keydown.esc="catDrawerOpen = false"
+      >
+        <aside class="cat-drawer" role="dialog" :aria-label="$t('Categories') || 'Categories'">
+          <header class="cat-drawer-header">
+            <div class="cat-drawer-title">
+              <span class="cat-drawer-title-icon"><lucide-icon name="folder" /></span>
+              <div>
+                <div class="cat-drawer-title-text">{{ $t('Categories') || 'Categories' }}</div>
+                <div class="cat-drawer-title-sub">{{ categories.length }} {{ ((categories.length === 1) ? ($t('category') || 'category') : ($t('categories') || 'categories')) }}</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="cat-drawer-close"
+              :aria-label="$t('Close')"
+              @click="catDrawerOpen = false"
+            >
+              <lucide-icon name="x" />
+            </button>
+          </header>
+
+          <div class="cat-drawer-search">
+            <lucide-icon name="search" />
+            <input
+              v-model="catDrawerSearch"
+              type="text"
+              :placeholder="$t('Search_Categories') || 'Search categories…'"
+            />
+            <button
+              v-if="catDrawerSearch"
+              type="button"
+              class="cat-drawer-search-clear"
+              @click="catDrawerSearch = ''"
+              :aria-label="$t('Clear')"
+            >
+              <lucide-icon name="x" />
+            </button>
+          </div>
+
+          <div class="cat-drawer-list">
+            <button
+              type="button"
+              class="cat-drawer-item all"
+              :class="{ active: !category_id }"
+              @click="selectCategory(null)"
+            >
+              <span class="cat-drawer-item-icon all"><lucide-icon name="list" /></span>
+              <span class="cat-drawer-item-name">{{ $t('pos.All_Categories') || 'All Categories' }}</span>
+              <lucide-icon v-if="!category_id" name="check-circle" class="cat-drawer-item-check" />
+            </button>
+
+            <button
+              type="button"
+              class="cat-drawer-item"
+              :class="{ active: category_id === c.id }"
+              v-for="c in filteredCategories"
+              :key="c.id"
+              @click="selectCategory(c.id)"
+            >
+              <span class="cat-drawer-item-icon" :style="{ background: catColor(c.id), color: '#fff' }">{{ catInitial(c.name) }}</span>
+              <span class="cat-drawer-item-name">{{ c.name }}</span>
+              <lucide-icon v-if="category_id === c.id" name="check-circle" class="cat-drawer-item-check" />
+            </button>
+
+            <div class="cat-drawer-empty" v-if="!filteredCategories.length && catDrawerSearch">
+              <div class="cat-drawer-empty-icon"><lucide-icon name="search" /></div>
+              <div class="cat-drawer-empty-text">{{ $t('No_results') || 'No results' }}</div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </transition>
+
+    <!-- ============ Brands drawer ============ -->
+    <transition name="cat-drawer">
+      <div
+        v-if="brandDrawerOpen"
+        class="cat-drawer-backdrop"
+        @click.self="brandDrawerOpen = false"
+        @keydown.esc="brandDrawerOpen = false"
+      >
+        <aside class="cat-drawer" role="dialog" :aria-label="$t('Brands') || 'Brands'">
+          <header class="cat-drawer-header">
+            <div class="cat-drawer-title">
+              <span class="cat-drawer-title-icon"><lucide-icon name="tag" /></span>
+              <div>
+                <div class="cat-drawer-title-text">{{ $t('Brands') || 'Brands' }}</div>
+                <div class="cat-drawer-title-sub">{{ brands.length }} {{ ((brands.length === 1) ? ($t('brand') || 'brand') : ($t('brands') || 'brands')) }}</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="cat-drawer-close"
+              :aria-label="$t('Close')"
+              @click="brandDrawerOpen = false"
+            >
+              <lucide-icon name="x" />
+            </button>
+          </header>
+
+          <div class="cat-drawer-search">
+            <lucide-icon name="search" />
+            <input
+              v-model="brandDrawerSearch"
+              type="text"
+              :placeholder="$t('Search_Brands') || 'Search brands…'"
+            />
+            <button
+              v-if="brandDrawerSearch"
+              type="button"
+              class="cat-drawer-search-clear"
+              @click="brandDrawerSearch = ''"
+              :aria-label="$t('Clear')"
+            >
+              <lucide-icon name="x" />
+            </button>
+          </div>
+
+          <div class="cat-drawer-list">
+            <button
+              type="button"
+              class="cat-drawer-item all"
+              :class="{ active: !brand_id }"
+              @click="selectBrand(null)"
+            >
+              <span class="cat-drawer-item-icon all"><lucide-icon name="list" /></span>
+              <span class="cat-drawer-item-name">{{ $t('pos.All_Brands') || 'All Brands' }}</span>
+              <lucide-icon v-if="!brand_id" name="check-circle" class="cat-drawer-item-check" />
+            </button>
+
+            <button
+              type="button"
+              class="cat-drawer-item"
+              :class="{ active: brand_id === b.id }"
+              v-for="b in filteredBrands"
+              :key="b.id"
+              @click="selectBrand(b.id)"
+            >
+              <span class="cat-drawer-item-icon" :style="{ background: catColor(b.id), color: '#fff' }">{{ catInitial(b.name) }}</span>
+              <span class="cat-drawer-item-name">{{ b.name }}</span>
+              <lucide-icon v-if="brand_id === b.id" name="check-circle" class="cat-drawer-item-check" />
+            </button>
+
+            <div class="cat-drawer-empty" v-if="!filteredBrands.length && brandDrawerSearch">
+              <div class="cat-drawer-empty-icon"><lucide-icon name="search" /></div>
+              <div class="cat-drawer-empty-text">{{ $t('No_results') || 'No results' }}</div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </transition>
+
+    <!-- ============ Warehouses drawer (right side, distinct theme) ============ -->
+    <transition name="wh-drawer">
+      <div
+        v-if="whDrawerOpen"
+        class="wh-drawer-backdrop"
+        @click.self="whDrawerOpen = false"
+        @keydown.esc="whDrawerOpen = false"
+      >
+        <aside class="wh-drawer" role="dialog" :aria-label="$t('Warehouses') || 'Warehouses'">
+          <header class="wh-drawer-header">
+            <button
+              type="button"
+              class="wh-drawer-close"
+              :aria-label="$t('Close')"
+              @click="whDrawerOpen = false"
+            >
+              <lucide-icon name="x" />
+            </button>
+            <div class="wh-drawer-hero-icon">
+              <lucide-icon name="warehouse" />
+            </div>
+            <div class="wh-drawer-hero-text">
+              <div class="wh-drawer-hero-eyebrow">{{ $t('Locations') || 'Locations' }}</div>
+              <div class="wh-drawer-hero-title">{{ $t('Warehouses') || 'Warehouses' }}</div>
+              <div class="wh-drawer-hero-sub">
+                {{ warehouses.length }} {{ ((warehouses.length === 1) ? ($t('warehouse') || 'warehouse') : ($t('warehouses') || 'warehouses')) }}<span v-if="sale.warehouse_id"> · {{ $t('Currently_Active') || '1 active' }}</span>
+              </div>
+            </div>
+          </header>
+
+          <div class="wh-drawer-search">
+            <lucide-icon name="search" />
+            <input
+              v-model="whDrawerSearch"
+              type="text"
+              :placeholder="$t('Search_Warehouses') || 'Search warehouses…'"
+            />
+            <button
+              v-if="whDrawerSearch"
+              type="button"
+              class="wh-drawer-search-clear"
+              @click="whDrawerSearch = ''"
+              :aria-label="$t('Clear')"
+            >
+              <lucide-icon name="x" />
+            </button>
+          </div>
+
+          <div class="wh-drawer-list">
+            <button
+              type="button"
+              class="wh-drawer-card wh-drawer-card-clear"
+              :class="{ active: !sale.warehouse_id }"
+              @click="selectWarehouse(null)"
+            >
+              <div class="wh-drawer-card-icon clear">
+                <lucide-icon name="x-circle" />
+              </div>
+              <div class="wh-drawer-card-body">
+                <div class="wh-drawer-card-name">{{ $t('No_Warehouse') || 'No warehouse' }}</div>
+                <div class="wh-drawer-card-meta">
+                  <span class="wh-drawer-card-hint">{{ $t('Clear_Selection') || 'Clear selection' }}</span>
+                </div>
+              </div>
+              <div class="wh-drawer-card-arrow">
+                <lucide-icon v-if="!sale.warehouse_id" name="check-circle" />
+                <lucide-icon v-else name="chevron-right" />
+              </div>
+            </button>
+
+            <button
+              type="button"
+              class="wh-drawer-card"
+              :class="{ active: sale.warehouse_id === wh.id }"
+              v-for="wh in filteredWarehouses"
+              :key="wh.id"
+              @click="selectWarehouse(wh.id)"
+            >
+              <div class="wh-drawer-card-icon">
+                <lucide-icon name="warehouse" />
+              </div>
+              <div class="wh-drawer-card-body">
+                <div class="wh-drawer-card-name">{{ wh.name }}</div>
+                <div class="wh-drawer-card-meta">
+                  <span class="wh-drawer-card-id">#{{ wh.id }}</span>
+                  <span v-if="sale.warehouse_id === wh.id" class="wh-drawer-card-active-pill">
+                    <span class="wh-drawer-card-active-dot"></span>
+                    {{ $t('Active') || 'Active' }}
+                  </span>
+                </div>
+              </div>
+              <div class="wh-drawer-card-arrow">
+                <lucide-icon v-if="sale.warehouse_id === wh.id" name="check-circle" />
+                <lucide-icon v-else name="chevron-right" />
+              </div>
+            </button>
+
+            <div class="wh-drawer-empty" v-if="!filteredWarehouses.length && whDrawerSearch">
+              <div class="wh-drawer-empty-icon"><lucide-icon name="search" /></div>
+              <div class="wh-drawer-empty-text">{{ $t('No_results') || 'No results' }}</div>
+            </div>
+            <div class="wh-drawer-empty" v-else-if="!warehouses.length">
+              <div class="wh-drawer-empty-icon"><lucide-icon name="warehouse" /></div>
+              <div class="wh-drawer-empty-text">{{ $t('No_Warehouses') || 'No warehouses available' }}</div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </transition>
+
+    <!-- ============ Customers picker (center modal, distinct theme) ============ -->
+    <transition name="cust-drawer">
+      <div
+        v-if="custDrawerOpen"
+        class="cust-drawer-backdrop"
+        @click.self="custDrawerOpen = false"
+        @keydown.esc="custDrawerOpen = false"
+      >
+        <section class="cust-drawer" role="dialog" :aria-label="$t('Select_Customer') || 'Select customer'">
+          <button
+            type="button"
+            class="cust-drawer-close"
+            :aria-label="$t('Close')"
+            @click="custDrawerOpen = false"
+          >
+            <lucide-icon name="x" />
+          </button>
+
+          <header class="cust-drawer-header">
+            <div class="cust-drawer-hero-icon">
+              <lucide-icon name="users" />
+            </div>
+            <div class="cust-drawer-hero-text">
+              <div class="cust-drawer-hero-eyebrow">{{ $t('Customer') || 'Customer' }}</div>
+              <div class="cust-drawer-hero-title">{{ $t('Select_Customer') || 'Select Customer' }}</div>
+              <div class="cust-drawer-hero-sub">
+                {{ filteredCustomers.length }} / {{ clients.length }}
+              </div>
+            </div>
+            <button
+              v-if="isQuickAddCustomerEnabled && isOnline"
+              type="button"
+              class="cust-drawer-quick-add"
+              @click="custDrawerOpen = false; Quick_Add_Client()"
+            >
+              <lucide-icon name="user-plus" />
+              <span>{{ $t('Quick_Add_Customer') || 'Quick add' }}</span>
+            </button>
+          </header>
+
+          <div class="cust-drawer-search">
+            <lucide-icon name="search" />
+            <input
+              v-model="custDrawerSearch"
+              type="text"
+              :placeholder="$t('Search_Customers') || 'Search by name or phone…'"
+              ref="custDrawerSearchInput"
+            />
+            <button
+              v-if="custDrawerSearch"
+              type="button"
+              class="cust-drawer-search-clear"
+              @click="custDrawerSearch = ''"
+              :aria-label="$t('Clear')"
+            >
+              <lucide-icon name="x" />
+            </button>
+          </div>
+
+          <div class="cust-drawer-list">
+            <button
+              type="button"
+              class="cust-drawer-card cust-drawer-card-clear"
+              :class="{ active: !selectedClientId }"
+              @click="selectCustomer(null)"
+            >
+              <span class="cust-drawer-card-avatar clear">
+                <lucide-icon name="x-circle" />
+              </span>
+              <span class="cust-drawer-card-body">
+                <span class="cust-drawer-card-name">{{ $t('No_Customer') || 'No customer' }}</span>
+                <span class="cust-drawer-card-meta">
+                  <span>{{ $t('Clear_Selection') || 'Clear selection' }}</span>
+                </span>
+              </span>
+              <span v-if="!selectedClientId" class="cust-drawer-card-check">
+                <lucide-icon name="check" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              class="cust-drawer-card"
+              :class="{ active: selectedClientId === c.value }"
+              v-for="c in filteredCustomers"
+              :key="c.value"
+              @click="selectCustomer(c.value)"
+            >
+              <span class="cust-drawer-card-avatar" :style="{ background: catColor(c.value) }">
+                {{ catInitial(c.name || c.label) }}
+              </span>
+              <span class="cust-drawer-card-body">
+                <span class="cust-drawer-card-name">{{ c.name || c.label }}</span>
+                <span class="cust-drawer-card-meta" v-if="c.phone">
+                  <lucide-icon name="phone" />
+                  <span>{{ c.phone }}</span>
+                </span>
+              </span>
+              <span v-if="selectedClientId === c.value" class="cust-drawer-card-check">
+                <lucide-icon name="check" />
+              </span>
+            </button>
+
+            <div class="cust-drawer-empty" v-if="!filteredCustomers.length">
+              <div class="cust-drawer-empty-icon"><lucide-icon name="users" /></div>
+              <div class="cust-drawer-empty-text">
+                {{ custDrawerSearch ? ($t('No_results') || 'No results') : ($t('No_Customers') || 'No customers') }}
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </transition>
+
   </div>
 </template>
 
@@ -1870,25 +3220,40 @@ import { mapActions, mapGetters } from "vuex";
 import vueEasyPrint from "vue-easy-print";
 import VueBarcode from "vue-barcode";
 import Util from "../../../utils";
-import { formatPriceDisplay, getPriceFormatSetting } from "../../../utils/priceFormat";
+import { formatPriceDisplay, getPriceFormatSetting, getPriceDecimals } from "../../../utils/priceFormat";
 import { openCashDrawer } from "../../../utils/cashDrawerQz";
 import { loadStripe } from "@stripe/stripe-js";
 import ModernPaymentModal from "../components/ModernPaymentModal.vue";
+import PosReturnModal from "../components/PosReturnModal.vue";
 import CustomFieldsForm from "../../../components/CustomFieldsForm.vue";
+import posKeyboardShortcutsMixin, { POS_SHORTCUTS } from "../../../mixins/posKeyboardShortcuts";
 
 export default {
   components: {
     vueEasyPrint,
     barcode: VueBarcode,
     ModernPaymentModal,
+    PosReturnModal,
     CustomFieldsForm,
   },
+  mixins: [posKeyboardShortcutsMixin],
   metaInfo: {
     title: "POS"
   },
   data() {
     return {
-     
+      // ===== Mobile UI state (drives the phone layout) =====
+      mobileActiveTab: 'home', // home | cart | hold | recent | more
+
+      // Calculator widget state
+      calc: {
+        display: '0',     // current operand shown big
+        expression: '',   // running expression shown small
+        operator: null,   // pending operator
+        operand: null,    // stored left-hand operand
+        waiting: false,   // true right after an operator was pressed
+      },
+
       sendEmail: false,
       sendSMS: false,
       stripe: {},
@@ -1965,6 +3330,13 @@ export default {
       accounts: [],
       default_account_id: null,
       default_payment_method_id: null,
+      // Promotions (auto-applied at checkout based on cart context).
+      promotionDiscount: 0,
+      appliedPromotions: [],
+      promotionCode: "",
+      promotionCodeStatus: null, // 'ok' | 'error' | null
+      promotionCodeMessage: "",
+      _promotionRefreshTimer: null,
       pos_settings:{
         quick_add_customer: false,
         barcode_scanning_sound: true,
@@ -1974,11 +3346,29 @@ export default {
         enable_customer_points: true,
         show_categories: true,
         show_brands: true,
+        allow_overselling: false,
         receipt_paper_size: 80,
+        direct_network_printing: false,
+        network_printer_ip: "",
+        network_printer_port: 9100,
       },
+      ps_loading: false,
+      ps_saving: false,
+      ps_invoiceFormatOptions: [
+        { value: "thermal", textKey: "Invoice_Thermal" },
+        { value: "a4", textKey: "Invoice_A4" },
+      ],
+      catDrawerOpen: false,
+      catDrawerSearch: "",
+      brandDrawerOpen: false,
+      brandDrawerSearch: "",
+      whDrawerOpen: false,
+      whDrawerSearch: "",
+      custDrawerOpen: false,
+      custDrawerSearch: "",
       product_currentPage: 1,
       paginated_Products: [],
-      product_perPage: 12,
+      product_perPage: 10,
       product_totalRows: 0,
       productsLoading: false,
       paginated_Brands: "",
@@ -2011,7 +3401,10 @@ export default {
           tax_rate: "",
           shipping: "",
           GrandTotal: "",
-          paid_amount: ""
+          paid_amount: "",
+          promotion_discount: "0.00",
+          promotion_code: null,
+          promotions: []
         },
         details: [],
         setting: {
@@ -2031,6 +3424,10 @@ export default {
       selectedClientPoints: 0,
       showPointsSection: false,
       points_to_convert: 0,
+      // Most recent completed sale id — used by the F9 "print last
+      // receipt" shortcut to re-open the receipt modal after the user
+      // has dismissed it.
+      last_sale_id: null,
       discount_from_points: 0,
       used_points: 0,
       clientIsEligible: false,
@@ -2039,6 +3436,7 @@ export default {
       selectedClientNetBalance: 0,
       point_to_amount_rate: 0,
       zatcaRenderedPos: false,
+      public_invoice_url: '',
       sale: {
         warehouse_id: "",
         client_id: "",
@@ -2099,6 +3497,12 @@ export default {
         product_variant_id: "",
         is_imei: "",
         imei_number:"",
+        serial_numbers: [],
+        is_batch_tracked: false,
+        packs: [],
+        product_pack_id: null,
+        pack_multiplier: 1,
+        pack_name: null,
       },
       sound: "/audio/Beep.wav",
       audio: new Audio("/audio/Beep.wav"),
@@ -2118,6 +3522,10 @@ export default {
       detailLoading: false,
       // --- Offline & sync state ---
       isOnline: true,
+      // Whether the POS is allowed to operate without internet. When false, the
+      // offline UI / sale queueing is bypassed and the POS always treats itself
+      // as online. Loaded from System Settings (settings.offline_sync_enabled).
+      offlineSyncEnabled: true,
       offlineSyncInProgress: false,
       offlineSalesCount: 0,
       offlineLastSyncError: null,
@@ -2130,11 +3538,61 @@ export default {
       onlineReloadAfterSale: false,
       // When internet comes back and the cart is empty, we auto-sync offline
       // sales and then reload the page once sync succeeds.
-      reloadAfterOfflineSync: false
+      reloadAfterOfflineSync: false,
+      // Server timestamp returned by the last full products fetch / delta
+      // sync / sale. Used as the `since` value for incremental stock delta
+      // polling so we avoid re-downloading the whole catalog after each sale
+      // while still picking up changes made by other cashiers.
+      lastProductsSyncAt: null
     };
   },
   computed: {
     ...mapGetters(["currentUser", "currentUserPermissions","show_language"]),
+
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    // Reads from the Vuex store, falling back to the localStorage cache for offline POS.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
+
+    // Static list of POS keyboard shortcuts used by the help modal.
+    posShortcutsList() {
+      return POS_SHORTCUTS;
+    },
+
+    // Overselling Control: when ON, all POS stock checks are bypassed and
+    // sales are allowed even with zero/negative stock. Default OFF preserves
+    // the historical strict stock-check behavior for existing installs.
+    isOversellingAllowed() {
+      return !!(this.pos_settings && this.pos_settings.allow_overselling);
+    },
+
+    // Batch validation: when any cart line has a batch problem, Pay Now is blocked.
+    // Returns { blocked: bool, reason: string | null } so the button can show a tooltip.
+    payNowBatchGate() {
+      const details = Array.isArray(this.details) ? this.details : [];
+      for (const d of details) {
+        if (!d || !d.is_batch_tracked) continue;
+        // Loading — defer; don't block, but don't pass either (button stays disabled).
+        if (d.batches_loading) {
+          return { blocked: true, reason: this.$t('Loading') || 'Loading...' };
+        }
+        const err = this.batch_line_error ? this.batch_line_error(d) : null;
+        if (err) {
+          const name = d.name ? d.name : '';
+          return { blocked: true, reason: name ? `${name}: ${err}` : err };
+        }
+      }
+      // Serial / IMEI: a serialized line must have exactly quantity-many serials.
+      for (const d of details) {
+        if (this.serialCountMismatch(d)) {
+          const name = d && d.name ? d.name : '';
+          const reason = this.$t('Serials_Count_Mismatch');
+          return { blocked: true, reason: name ? `${name}: ${reason}` : reason };
+        }
+      }
+      return { blocked: false, reason: null };
+    },
 
     // Receipt subtotal (sum of invoice detail totals; before order tax/discount/shipping)
     invoiceSubtotal() {
@@ -2149,13 +3607,49 @@ export default {
       }
     },
 
-    // Normalize POS receipt layout selection (1, 2, or 3)
+    // Per-promotion lines for the receipt (one row per applied promotion).
+    // Falls back to an empty array for old sales that have no breakdown.
+    invoicePromotions() {
+      const sale = this.invoice_pos && this.invoice_pos.sale;
+      if (!sale || !Array.isArray(sale.promotions)) return [];
+      return sale.promotions.filter(p => Number(p && p.amount) > 0);
+    },
+
+    // Forwarded to ModernPaymentModal so it can include the same promotion
+    // fields the legacy Submit_Payment path sent — otherwise the backend
+    // never sees a promotion context and no PromotionUsage rows are created.
+    promotionContextForCheckout() {
+      return {
+        promotion_code: this.promotionCode || null,
+        promotion_subtotal: Number(this.total || 0),
+        promotion_item_count: (this.details || []).reduce((n, d) => n + Number(d.quantity || 0), 0),
+        promotion_product_ids: (this.details || []).map(d => Number(d.product_id)).filter(Boolean),
+        promotion_product_subtotals: this.buildPromotionProductSubtotals(),
+      };
+    },
+
+    // Signed public URL for barcode so scanning opens the invoice (no login required)
+    invoiceBarcodeUrl() {
+      return this.public_invoice_url || '';
+    },
+
+    // Sum of per-product VAT (total * tax_percent / 100)
+    invoiceDetailsTaxTotal() {
+      const details = (this.invoice_pos && Array.isArray(this.invoice_pos.details)) ? this.invoice_pos.details : [];
+      return details.reduce((sum, d) => {
+        const total = Number(d.total || 0);
+        const rate = Number(d.tax_percent || d.tax_rate || 0);
+        return sum + (total * rate / 100);
+      }, 0);
+    },
+
+    // Normalize POS receipt layout selection (1, 2, 3, 4, or 5)
     currentReceiptLayout() {
       const raw = this.pos_settings && this.pos_settings.receipt_layout != null
         ? this.pos_settings.receipt_layout
         : 1;
       const n = Number(raw) || 1;
-      return [1, 2, 3].includes(n) ? n : 1;
+      return [1, 2, 3, 4, 5].includes(n) ? n : 1;
     },
 
     // Normalize receipt paper size (58mm, 80mm, 88mm)
@@ -2202,6 +3696,70 @@ export default {
       return value === true || value === 'true' || value === '1';
     },
 
+    // Label shown on the categories trigger button — falls back to "All Categories"
+    selectedCategoryLabel() {
+      if (!this.category_id) return this.$t('pos.All_Categories') || 'All Categories';
+      const c = (this.categories || []).find(x => x.id === this.category_id);
+      return c ? c.name : (this.$t('pos.All_Categories') || 'All Categories');
+    },
+
+    // Categories filtered by the drawer's search box
+    filteredCategories() {
+      const q = (this.catDrawerSearch || '').trim().toLowerCase();
+      const list = this.categories || [];
+      if (!q) return list;
+      return list.filter(c => (c.name || '').toLowerCase().includes(q));
+    },
+
+    // Label shown on the brands trigger button — falls back to "All Brands"
+    selectedBrandLabel() {
+      if (!this.brand_id) return this.$t('pos.All_Brands') || 'All Brands';
+      const b = (this.brands || []).find(x => x.id === this.brand_id);
+      return b ? b.name : (this.$t('pos.All_Brands') || 'All Brands');
+    },
+
+    // Brands filtered by the drawer's search box
+    filteredBrands() {
+      const q = (this.brandDrawerSearch || '').trim().toLowerCase();
+      const list = this.brands || [];
+      if (!q) return list;
+      return list.filter(b => (b.name || '').toLowerCase().includes(q));
+    },
+
+    // Label shown on the warehouse trigger
+    selectedWarehouseLabel() {
+      if (!this.sale.warehouse_id) return this.$t('Select_Warehouse') || 'Select warehouse';
+      const wh = (this.warehouses || []).find(x => x.id === this.sale.warehouse_id);
+      return wh ? wh.name : (this.$t('Select_Warehouse') || 'Select warehouse');
+    },
+
+    // Warehouses filtered by the drawer's search box
+    filteredWarehouses() {
+      const q = (this.whDrawerSearch || '').trim().toLowerCase();
+      const list = this.warehouses || [];
+      if (!q) return list;
+      return list.filter(wh => (wh.name || '').toLowerCase().includes(q));
+    },
+
+    // Label shown on the customer trigger button
+    selectedCustomerLabel() {
+      if (!this.selectedClientId) return this.$t('Select_Customer') || 'Select customer';
+      const c = (this.clients || []).find(x => x.id === this.selectedClientId);
+      return c ? c.name : (this.$t('Select_Customer') || 'Select customer');
+    },
+
+    // Customers filtered by the drawer's search box (matches name OR phone)
+    filteredCustomers() {
+      const q = (this.custDrawerSearch || '').trim().toLowerCase();
+      const list = this.customerOptions || [];
+      if (!q) return list;
+      return list.filter(c => {
+        const name = (c.name || c.label || '').toLowerCase();
+        const phone = (c.phone || '').toLowerCase();
+        return name.includes(q) || phone.includes(q);
+      });
+    },
+
     // Total pages for product list
     product_lastPage() {
       const total = Number(this.product_totalRows || 0);
@@ -2237,7 +3795,7 @@ export default {
 
      // Sum of all entered payment lines
     totalPaid() {
-      return this.paymentLines.reduce((sum, p) => sum + Number(p.amount || 0), 0).toFixed(2);
+      return this.paymentLines.reduce((sum, p) => sum + Number(p.amount || 0), 0).toFixed(this.priceDecimals);
     },
     
     // Calculate manual discount amount only (excluding points) for receipt display
@@ -2251,10 +3809,10 @@ export default {
         
         if (discountMethod === '1') {
           // Percentage discount on subtotal (manual discount only, no points)
-          return parseFloat((subtotal * (discountValue / 100)).toFixed(2));
+          return parseFloat((subtotal * (discountValue / 100)).toFixed(this.priceDecimals));
         } else {
           // Fixed discount (manual discount only, no points)
-          return parseFloat(Math.min(discountValue, subtotal).toFixed(2));
+          return parseFloat(Math.min(discountValue, subtotal).toFixed(this.priceDecimals));
         }
       } catch (e) {
         return 0;
@@ -2279,19 +3837,19 @@ export default {
         
         if (discountMethod === '1') {
           // Percentage discount on subtotal
-          const percentAmount = parseFloat((subtotal * (discountValue / 100)).toFixed(2));
+          const percentAmount = parseFloat((subtotal * (discountValue / 100)).toFixed(this.priceDecimals));
           // Points-based discount is always a fixed amount; apply it in addition, but never exceed remaining subtotal
           const remainingAfterPercent = Math.max(subtotal - percentAmount, 0);
           const pointsAmount = parseFloat(
-            Math.min(pointsDiscount, remainingAfterPercent).toFixed(2)
+            Math.min(pointsDiscount, remainingAfterPercent).toFixed(this.priceDecimals)
           );
           return percentAmount + pointsAmount;
         } else {
           // Fixed discount: apply both manual discount and points discount separately
-          const manualDiscount = parseFloat(Math.min(discountValue, subtotal).toFixed(2));
+          const manualDiscount = parseFloat(Math.min(discountValue, subtotal).toFixed(this.priceDecimals));
           const remainingAfterManual = Math.max(subtotal - manualDiscount, 0);
           const pointsAmount = parseFloat(
-            Math.min(pointsDiscount, remainingAfterManual).toFixed(2)
+            Math.min(pointsDiscount, remainingAfterManual).toFixed(this.priceDecimals)
           );
           return manualDiscount + pointsAmount;
         }
@@ -2302,12 +3860,12 @@ export default {
     // What's still due (never negative)
     balance() {
       const b = this.GrandTotal - this.totalPaid;
-      return (b > 0 ? b : 0).toFixed(2);
+      return (b > 0 ? b : 0).toFixed(this.priceDecimals);
     },
     // How much to return if over-paid
     changeReturn() {
       const c = this.totalPaid - this.GrandTotal;
-      return (c > 0 ? c : 0).toFixed(2);
+      return (c > 0 ? c : 0).toFixed(this.priceDecimals);
     },
 
     brand_totalRows() {
@@ -2330,24 +3888,6 @@ export default {
       } catch (e) {
         return 'POS';
       }
-    },
-
-    filteredCategories() {
-      if (this.search_category.trim() === '') {
-        return this.paginated_Category;
-      }
-      return this.paginated_Category.filter(category =>
-        category.name.toLowerCase().includes(this.search_category.toLowerCase())
-      );
-    },
-
-    filteredBrands() {
-      if (this.search_brand.trim() === '') {
-        return this.paginated_Brands;
-      }
-      return this.paginated_Brands.filter(brand =>
-        brand.name.toLowerCase().includes(this.search_brand.toLowerCase())
-      );
     },
 
     displaySavedPaymentMethods() {
@@ -2413,8 +3953,8 @@ export default {
           label: this.$t("Action"),
           field: "actions",
           html: true,
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
      
@@ -2429,6 +3969,9 @@ export default {
     // When the warehouse changes (including being cleared), clear the current
     // checkout so we never mix products/stock from different warehouses.
     'sale.warehouse_id'(newVal, oldVal) {
+      // Promotions are warehouse-scoped, so re-evaluate on every change.
+      this.Schedule_Refresh_Promotions && this.Schedule_Refresh_Promotions();
+
       // Only react when there was a previously selected warehouse and it
       // actually changed.
       if (!oldVal || oldVal === newVal) {
@@ -2453,19 +3996,54 @@ export default {
         }, true);
       } catch (e) {}
     },
-  },
-  watch: {
     'invoice_pos.zatca_qr'(val){
       if(val){
-        this.$nextTick(() => this.renderZatcaQrPos());
+        this.$nextTick(() => { this.renderZatcaQrPos(); this.renderInvoiceUrlQr(); });
       }
-    }
+    },
+    // Per-customer promotion caps depend on the selected client, so re-evaluate
+    // promotions when the cashier changes the customer on an active cart.
+    selectedClientId(newVal, oldVal) {
+      if (newVal !== oldVal) {
+        this.Schedule_Refresh_Promotions && this.Schedule_Refresh_Promotions();
+      }
+    },
   },
   mounted() {
     this.changeSidebarProperties();
     this.paginate_products(this.product_perPage, 0);
+    // Marker class so the global :fullscreen rules at the bottom of this
+    // file only fire while POS is the active page. Without it, clicking
+    // the topnav fullscreen button on a non-POS page applies POS-only
+    // overrides (hiding .main-header / .side-content-wrap and zeroing
+    // .main-content-wrap padding) and the layout — including the
+    // footer — shifts.
+    try {
+      if (typeof document !== 'undefined' && document.documentElement) {
+        document.documentElement.classList.add('pos-active');
+      }
+    } catch (e) {}
   },
   methods: {
+    goToMobileTab(tab) {
+      if (tab === 'home') {
+        if (this.$route && this.$route.path !== '/') {
+          this.$router.push('/').catch(() => {});
+        }
+        return;
+      }
+      this.mobileActiveTab = tab;
+      this.$nextTick(() => {
+        try {
+          if (tab === 'cart') {
+            const el = document.querySelector('.pos-shell-cart-aside');
+            if (el && typeof el.scrollIntoView === 'function') {
+              el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          }
+        } catch (e) { /* ignore scroll errors */ }
+      });
+    },
     async pingBackend() {
       // De-dupe concurrent pings.
       if (this._posPingInFlight) return this._posPingInFlight;
@@ -2522,11 +4100,14 @@ export default {
           try { return !window.navigator || window.navigator.onLine !== false; } catch (e) { return true; }
         })();
         if (!browserOnline || this.isOnline === false) return;
+        // Fire-and-forget: this is a background, non-navigational call.
+        // Opt out of the global auth/error redirect so a failed broadcast
+        // (e.g. a 404) never bounces the whole POS to the NotFound page.
         window.axios && window.axios.post('pos/customer-display/broadcast', {
           cart: payload,
           completed,
           screen_id: screenId
-        });
+        }, { meta: { skipErrorRedirect: true, skipAuthRedirect: true } }).catch(() => {});
       } catch (e) { /* ignore */ }
     },
     _cd_queue_broadcast() {
@@ -2599,7 +4180,10 @@ export default {
       if (!imagePath) return '';
       if (/^https?:\/\//i.test(imagePath)) return imagePath;
       const clean = String(imagePath).replace(/^\/+/, '');
-      return this.$imgUrl('products', clean);
+      const encoded = clean.split('/').map(seg =>
+        encodeURIComponent(seg).replace(/[()'"!*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase())
+      ).join('/');
+      return this.$imgUrl('products', encoded);
     },
     getResultValue(result) {
       return result.code + " (" + result.name + ")";
@@ -2769,9 +4353,11 @@ export default {
       this.cardElement.mount("#card-element");
     },
 
-    SetLocal(locale) {
+    async SetLocal(locale) {
       this.$i18n.locale = locale;
-      this.$store.dispatch("setLanguage", locale);
+      // Await so the locale cookie (sync-locale) is written before the reload
+      // aborts in-flight requests. setLanguage swallows its own errors.
+      await this.$store.dispatch("setLanguage", locale);
       Fire.$emit("ChangeLanguage");
       window.location.reload();
     },
@@ -2806,6 +4392,47 @@ export default {
       // do not refetch since we already hold the full filtered list.
       this.product_currentPage = page;
       this.paginate_products(this.product_perPage, page - 1);
+    },
+    onProductsTouchStart(e) {
+      // Mobile-only: enable swipe-paginate when the mobile layout is active.
+      if (typeof window === 'undefined' || window.innerWidth > 768) return;
+      if (!e.touches || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      this._swipeStartX = t.clientX;
+      this._swipeStartY = t.clientY;
+      this._swipeActive = true;
+    },
+    onProductsTouchMove(e) {
+      if (!this._swipeActive || !e.touches || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = t.clientX - this._swipeStartX;
+      const dy = t.clientY - this._swipeStartY;
+      // Cancel if the gesture is clearly vertical — let the user scroll.
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
+        this._swipeActive = false;
+      }
+    },
+    onProductsTouchEnd(e) {
+      if (!this._swipeActive) return;
+      this._swipeActive = false;
+      const t = (e.changedTouches && e.changedTouches[0]);
+      if (!t) return;
+      const dx = t.clientX - this._swipeStartX;
+      const dy = t.clientY - this._swipeStartY;
+      const absX = Math.abs(dx);
+      const absY = Math.abs(dy);
+      // Require a clear horizontal swipe: at least 60px and dominantly horizontal.
+      if (absX < 60 || absX < absY * 1.5) return;
+      if (this.product_lastPage <= 1) return;
+      if (dx < 0) {
+        if (this.product_currentPage < this.product_lastPage) {
+          this.Product_onPageChanged(this.product_currentPage + 1);
+        }
+      } else {
+        if (this.product_currentPage > 1) {
+          this.Product_onPageChanged(this.product_currentPage - 1);
+        }
+      }
     },
     BrandpaginatePerPage() {
       this.paginate_Brands(this.brand_perPage, 0);
@@ -2880,6 +4507,13 @@ export default {
           this.$t("Failed")
         );
         return false;
+      } else if (this.has_batch_validation_errors()) {
+        this.makeToast(
+          "danger",
+          this.$t("Total_batch_qty_mismatch") || "Batch quantities are invalid",
+          this.$t("Failed")
+        );
+        return false;
       }
       return true;
     },
@@ -2899,7 +4533,7 @@ export default {
           discount_Method: String(this.sale.discount_Method || '2'), // Ensure it's always a string: '1' for percentage, '2' for fixed
           shipping: this.sale.shipping?this.sale.shipping:0,
           notes: this.sale.notes,
-          details: this.details,
+          details: this.buildSubmitDetails(),
           GrandTotal: this.GrandTotal,
         })
         .then(response => {
@@ -2927,7 +4561,7 @@ export default {
       NProgress.set(0.1);
 
       const total    = parseFloat(this.totalPaid);
-      const due      = parseFloat(this.GrandTotal.toFixed(2));
+      const due      = parseFloat(this.GrandTotal.toFixed(this.priceDecimals));
       const multi    = this.paymentLines.length > 1;
 
       if (multi && total > due) {
@@ -2960,7 +4594,7 @@ export default {
       // Only applies when this sale is adding new credit (paid amount < sale total)
       if (this.selectedClientId && this.selectedClientCreditLimit > 0) {
         const total = parseFloat(this.totalPaid);
-        const due = parseFloat(this.GrandTotal.toFixed(2));
+        const due = parseFloat(this.GrandTotal.toFixed(this.priceDecimals));
 
         if (total < due) {
           // Calculate the new due amount after this sale
@@ -3011,7 +4645,7 @@ export default {
             discount_Method: String(this.sale.discount_Method || '2'), // Ensure it's always a string: '1' for percentage, '2' for fixed
             shipping: this.sale.shipping?this.sale.shipping:0,
             notes: this.sale.notes,
-            details: this.details,
+            details: this.buildSubmitDetails(),
             GrandTotal: this.GrandTotal,
             payments: this.paymentLines,
             send_email: this.sendEmail,
@@ -3024,6 +4658,11 @@ export default {
             discount_from_points: this.discount_from_points,
             used_points: this.used_points,
             draft_sale_id: this.draft_sale_id || undefined,
+            promotion_code: this.promotionCode || null,
+            promotion_subtotal: Number(this.total || 0),
+            promotion_item_count: this.details.reduce((n, d) => n + Number(d.quantity || 0), 0),
+            promotion_product_ids: this.details.map(d => Number(d.product_id)).filter(Boolean),
+            promotion_product_subtotals: this.buildPromotionProductSubtotals(),
           })
           .then(response => {
             if (response.data.success === true) {
@@ -3031,7 +4670,14 @@ export default {
               this.paymentProcessing = false;
               const saleId = response.data.id;
               const draftId = this.draft_sale_id;
+              // Patch in-memory stock with the server-authoritative values
+              // for the items we just sold so the grid updates without a
+              // full product reload.
+              try {
+                this.applyStockUpdate(response.data.updated_stock, response.data.server_time);
+              } catch (e) {}
               const afterCleanup = () => {
+                this.last_sale_id = saleId;
                 this.Invoice_POS(saleId);
                 this.$bvModal.hide("Add_Payment");
                 this.Reset_Pos();
@@ -3089,7 +4735,7 @@ export default {
             TaxNet: this.sale.TaxNet ? this.sale.TaxNet : 0,
             discount: this.sale.discount ? this.sale.discount : 0,
             shipping: this.sale.shipping ? this.sale.shipping : 0,
-            details: this.details,
+            details: this.buildSubmitDetails(),
             GrandTotal: this.GrandTotal,
             notes: this.sale.notes,
             payments: paymentsWithMethod,
@@ -3103,6 +4749,11 @@ export default {
             discount_from_points: this.discount_from_points,
             used_points: this.used_points,
             draft_sale_id: this.draft_sale_id || undefined,
+            promotion_code: this.promotionCode || null,
+            promotion_subtotal: Number(this.total || 0),
+            promotion_item_count: this.details.reduce((n, d) => n + Number(d.quantity || 0), 0),
+            promotion_product_ids: this.details.map(d => Number(d.product_id)).filter(Boolean),
+            promotion_product_subtotals: this.buildPromotionProductSubtotals(),
           })
           .then(response => {
             this.paymentProcessing = false;
@@ -3110,7 +4761,11 @@ export default {
               NProgress.done();
               const saleId = response.data.id;
               const draftId = this.draft_sale_id;
+              try {
+                this.applyStockUpdate(response.data.updated_stock, response.data.server_time);
+              } catch (e) {}
               const afterCleanup = () => {
+                this.last_sale_id = saleId;
                 this.Invoice_POS(saleId);
                 this.$bvModal.hide("Add_Payment");
                 this.Reset_Pos();
@@ -3165,7 +4820,10 @@ export default {
     // to the existing formatNumber helper to preserve current behavior.
     formatPriceDisplay(number, dec) {
       try {
-        const decimals = Number.isInteger(dec) ? dec : 0;
+        // This is the money formatter, so always honour the configured price
+        // precision (2 or 3) regardless of any legacy `dec` argument passed by
+        // templates. Quantity/percentage formatting uses formatNumber instead.
+        const decimals = this.priceDecimals;
         // Prefer cached key, otherwise read from helpers/localStorage
         const key = this.price_format_key || getPriceFormatSetting({ store: this.$store });
         if (key) {
@@ -3215,25 +4873,28 @@ export default {
       
       if (discountMethod === '1') {
         // Percentage discount on subtotal
-        const percentAmount = parseFloat((this.total * (discountValue / 100)).toFixed(2));
+        const percentAmount = parseFloat((this.total * (discountValue / 100)).toFixed(this.priceDecimals));
         // Points-based discount is always a fixed amount; apply it in addition, but never exceed remaining subtotal
         const remainingAfterPercent = Math.max(this.total - percentAmount, 0);
         const pointsAmount = parseFloat(
-          Math.min(Number(this.discount_from_points || 0), remainingAfterPercent).toFixed(2)
+          Math.min(Number(this.discount_from_points || 0), remainingAfterPercent).toFixed(this.priceDecimals)
         );
         discountAmount = percentAmount + pointsAmount;
       } else {
         // Fixed discount: apply both manual discount and points discount separately
-        const manualDiscount = parseFloat(Math.min(discountValue, this.total).toFixed(2));
+        const manualDiscount = parseFloat(Math.min(discountValue, this.total).toFixed(this.priceDecimals));
         const remainingAfterManual = Math.max(this.total - manualDiscount, 0);
         const pointsDiscount = parseFloat(
-          Math.min(Number(this.discount_from_points || 0), remainingAfterManual).toFixed(2)
+          Math.min(Number(this.discount_from_points || 0), remainingAfterManual).toFixed(this.priceDecimals)
         );
         discountAmount = manualDiscount + pointsDiscount;
       }
-      
+
+      // Subtract auto-applied promotions on top of the manual discount, capped to
+      // the cart subtotal so the line can never go negative.
+      const promoDiscount = Math.min(Number(this.promotionDiscount || 0), Math.max(this.total - discountAmount, 0));
       const total_without_discount = parseFloat(
-        (this.total - discountAmount).toFixed(2)
+        (this.total - discountAmount - promoDiscount).toFixed(this.priceDecimals)
       );
       this.sale.TaxNet = parseFloat(
         (total_without_discount * this.sale.tax_rate) / 100
@@ -3241,9 +4902,142 @@ export default {
       this.GrandTotal = parseFloat(
         total_without_discount + this.sale.TaxNet + this.sale.shipping
       );
-    var grand_total =  this.GrandTotal.toFixed(2);
+    var grand_total =  this.GrandTotal.toFixed(this.priceDecimals);
     this.GrandTotal = parseFloat(grand_total);
     try { this._cd_queue_broadcast && this._cd_queue_broadcast(); } catch(e) {}
+    // Re-fetch applicable promotions when the cart changes — unless this
+    // CalculTotal was itself triggered by a fresh promotion result (avoids
+    // an extra round-trip per user action).
+    if (!this.CalculTotal_skipPromoRefresh) {
+      this.Schedule_Refresh_Promotions();
+    }
+    },
+
+    // ----------------- Promotions (auto-applied) -----------------
+
+    buildPromotionProductSubtotals() {
+      // Per-line subtotals so the backend can scope specific-product promotions
+      // to the eligible lines instead of discounting the full cart total.
+      const out = [];
+      if (!this.details || !this.details.length) return out;
+      for (let i = 0; i < this.details.length; i++) {
+        const d = this.details[i];
+        if (!d || !d.product_id) continue;
+        const lineSubtotal = Number(
+          d.subtotal != null
+            ? d.subtotal
+            : ((Number(d.Net_price) || 0) + (Number(d.taxe) || 0)) * (Number(d.quantity) || 0)
+        ) || 0;
+        out.push({ product_id: Number(d.product_id), subtotal: lineSubtotal });
+      }
+      return out;
+    },
+
+    Schedule_Refresh_Promotions() {
+      if (this._promotionRefreshTimer) {
+        clearTimeout(this._promotionRefreshTimer);
+      }
+      this._promotionRefreshTimer = setTimeout(() => {
+        this.Refresh_Promotions();
+      }, 250);
+    },
+
+    Refresh_Promotions() {
+      // No warehouse / empty cart → nothing to evaluate.
+      if (!this.sale.warehouse_id || !this.details || this.details.length === 0) {
+        if (this.promotionDiscount !== 0 || this.appliedPromotions.length > 0) {
+          this.promotionDiscount = 0;
+          this.appliedPromotions = [];
+          this.$nextTick(() => this.CalculTotal && this.CalculTotal());
+        }
+        return;
+      }
+
+      const productIds = [];
+      let itemCount = 0;
+      for (let i = 0; i < this.details.length; i++) {
+        const d = this.details[i];
+        if (d && d.product_id) productIds.push(Number(d.product_id));
+        itemCount += Number(d.quantity || 0);
+      }
+
+      const payload = {
+        warehouse_id: this.sale.warehouse_id,
+        subtotal: Number(this.total || 0),
+        item_count: itemCount,
+        product_ids: productIds,
+        product_subtotals: this.buildPromotionProductSubtotals(),
+        code: this.promotionCode || null,
+        client_id: this.selectedClientId || null,
+      };
+
+      axios
+        .post("promotions/applicable", payload)
+        .then(response => {
+          const data = response && response.data ? response.data : {};
+          const newDiscount = Number(data.total_discount || 0);
+          const newApplied = Array.isArray(data.applied) ? data.applied : [];
+          // Avoid infinite recompute loops: only fire CalculTotal when the value
+          // actually changed.
+          const changed = newDiscount !== this.promotionDiscount
+            || newApplied.length !== this.appliedPromotions.length;
+          this.promotionDiscount = newDiscount;
+          this.appliedPromotions = newApplied;
+          if (changed) {
+            this.$nextTick(() => {
+              // Recompute totals without re-triggering the watcher loop.
+              this.CalculTotal_skipPromoRefresh = true;
+              this.CalculTotal();
+              this.CalculTotal_skipPromoRefresh = false;
+            });
+          }
+        })
+        .catch(() => {
+          // Silent fail: promotions are optional, the cashier can still complete the sale.
+        });
+    },
+
+    Apply_Promotion_Code() {
+      const code = (this.promotionCode || "").trim();
+      if (!code) {
+        this.promotionCodeStatus = null;
+        this.promotionCodeMessage = "";
+        this.Refresh_Promotions();
+        return;
+      }
+      if (!this.sale.warehouse_id) {
+        this.promotionCodeStatus = "error";
+        this.promotionCodeMessage = this.$t("Select_Warehouse") || "Select a warehouse first.";
+        return;
+      }
+      axios
+        .post("promotions/validate_code", {
+          code: code,
+          warehouse_id: this.sale.warehouse_id,
+          client_id: this.selectedClientId || null,
+        })
+        .then(response => {
+          const data = response && response.data ? response.data : {};
+          if (data.ok) {
+            this.promotionCodeStatus = "ok";
+            this.promotionCodeMessage = (data.promotion && data.promotion.name) || (this.$t("CodeApplied") || "Code applied");
+            this.Refresh_Promotions();
+          } else {
+            this.promotionCodeStatus = "error";
+            this.promotionCodeMessage = data.reason || (this.$t("InvalidCode") || "Invalid code");
+          }
+        })
+        .catch(() => {
+          this.promotionCodeStatus = "error";
+          this.promotionCodeMessage = this.$t("InvalidCode") || "Invalid code";
+        });
+    },
+
+    Clear_Promotion_Code() {
+      this.promotionCode = "";
+      this.promotionCodeStatus = null;
+      this.promotionCodeMessage = "";
+      this.Refresh_Promotions();
     },
 
     keyup_OrderTax() {
@@ -3283,19 +5077,19 @@ export default {
         
         if (discountMethod === '1') {
           // Percentage discount on subtotal
-          const percentAmount = parseFloat((subtotal * (discountValue / 100)).toFixed(2));
+          const percentAmount = parseFloat((subtotal * (discountValue / 100)).toFixed(this.priceDecimals));
           // Points-based discount is always a fixed amount; add it for display
           const remainingAfterPercent = Math.max(subtotal - percentAmount, 0);
           const pointsAmount = parseFloat(
-            Math.min(Number(this.discount_from_points || 0), remainingAfterPercent).toFixed(2)
+            Math.min(Number(this.discount_from_points || 0), remainingAfterPercent).toFixed(this.priceDecimals)
           );
           return percentAmount + pointsAmount;
         } else {
           // Fixed discount: apply both manual discount and points discount separately
-          const manualDiscount = parseFloat(Math.min(discountValue, subtotal).toFixed(2));
+          const manualDiscount = parseFloat(Math.min(discountValue, subtotal).toFixed(this.priceDecimals));
           const remainingAfterManual = Math.max(subtotal - manualDiscount, 0);
           const pointsDiscount = parseFloat(
-            Math.min(Number(this.discount_from_points || 0), remainingAfterManual).toFixed(2)
+            Math.min(Number(this.discount_from_points || 0), remainingAfterManual).toFixed(this.priceDecimals)
           );
           return manualDiscount + pointsDiscount;
         }
@@ -3349,6 +5143,17 @@ export default {
         this.product.sale_unit_id       = data.sale_unit_id;
         this.product.is_imei            = data.is_imei;
         this.product.imei_number        = '';
+        this.product.serial_numbers     = [];
+        this.product.is_batch_tracked   = !!data.is_batch_tracked;
+        this.product.image              = data.image;
+
+        // Multi-Pack Selling: carry packs + pre-select the default pack so the
+        // cart line (cloned from this.product) can render the pack picker.
+        this.product.packs              = Array.isArray(data.packs) ? data.packs : [];
+        const _defPack                  = this.product.packs.find(p => p.is_default) || null;
+        this.product.product_pack_id    = _defPack ? _defPack.id : null;
+        this.product.pack_multiplier    = 1;
+        this.product.pack_name          = _defPack ? _defPack.name : null;
 
         // Set current stock quantity from warehouse data (already adjusted for shadow stock if applied below)
         this.product.current = data.qte_sale || 0;
@@ -3365,7 +5170,7 @@ export default {
         this.CalculTotal();
       };
 
-      const reallyOffline = (!this.isOnline) || (typeof window !== 'undefined' && window.navigator && window.navigator.onLine === false);
+      const reallyOffline = this.offlineSyncEnabled && ((!this.isOnline) || (typeof window !== 'undefined' && window.navigator && window.navigator.onLine === false));
       // Helper: build a detail object from a sourceProduct row that came
       // directly from the backend (get_products_pos). This is used in BOTH
       // online and offline modes, but in online mode we *only* use this and
@@ -3401,6 +5206,17 @@ export default {
           // Other flags
           fix_price: p.fix_price,
           is_imei: p.is_imei,
+          serial_numbers: [],
+          is_batch_tracked: !!p.is_batch_tracked,
+          // Image: needed by the cart-row thumb so it can render the same
+          // visual as the product card (with initials fallback when missing).
+          image: p.image,
+          // Multi-Pack Selling: available packs + selection (defaults = base unit).
+          packs: Array.isArray(p.packs) ? p.packs : [],
+          product_pack_id: null,
+          pack_multiplier: 1,
+          pack_name: null,
+          retail_unit_price: p.Unit_price != null ? p.Unit_price : (p.Net_price != null ? p.Net_price : (p.price != null ? p.price : 0)),
         };
 
         // Ensure price fields (Net_price, taxe, Total_price) are consistent,
@@ -3426,19 +5242,26 @@ export default {
               // Tax exclusive
               const net = unitPrice - detail.DiscountNet;
               const taxe = (unitPrice - detail.DiscountNet) * (taxPercent / 100);
-              detail.Net_price = parseFloat(net.toFixed(2));
-              detail.taxe = parseFloat(taxe.toFixed(2));
-              detail.Total_price = parseFloat((net + taxe).toFixed(2));
+              detail.Net_price = parseFloat(net.toFixed(this.priceDecimals));
+              detail.taxe = parseFloat(taxe.toFixed(this.priceDecimals));
+              detail.Total_price = parseFloat((net + taxe).toFixed(this.priceDecimals));
             } else {
               // Tax inclusive
               const taxe = (unitPrice - detail.DiscountNet) * (taxPercent / 100);
               const net = unitPrice - taxe - detail.DiscountNet;
-              detail.taxe = parseFloat(taxe.toFixed(2));
-              detail.Net_price = parseFloat(net.toFixed(2));
-              detail.Total_price = parseFloat((net + taxe).toFixed(2));
+              detail.taxe = parseFloat(taxe.toFixed(this.priceDecimals));
+              detail.Net_price = parseFloat(net.toFixed(this.priceDecimals));
+              detail.Total_price = parseFloat((net + taxe).toFixed(this.priceDecimals));
             }
           }
         } catch (e2) {}
+
+        // Multi-Pack Selling: pre-select the default pack if present.
+        const _defPack = (detail.packs || []).find(pk => pk.is_default) || null;
+        if (_defPack) {
+          detail.product_pack_id = _defPack.id;
+          detail.pack_name = _defPack.name;
+        }
 
         return detail;
       };
@@ -3549,9 +5372,12 @@ export default {
         const addQty = (typeof this.product.quantity === 'number' && this.product.quantity > 0) ? this.product.quantity : 1;
         if (row.product_type !== 'is_service') {
           const desiredQty = row.quantity + addQty;
-          if (desiredQty > row.current) {
+          const _mult = Number(row.pack_multiplier) || 1;
+          // Stock guard skipped when overselling is allowed: cart can grow past available stock.
+          // For packs the guard is in base units: desiredQty × pack_multiplier.
+          if (!this.isOversellingAllowed && desiredQty * _mult > row.current) {
             this.makeToast("warning", this.$t("LowStock"), this.$t("Warning"));
-            row.quantity = row.current;
+            row.quantity = _mult > 1 ? Math.floor(row.current / _mult) : row.current;
           } else {
             row.quantity = desiredQty;
           }
@@ -3561,9 +5387,6 @@ export default {
         this.CalculTotal();
         this.$forceUpdate();
         setTimeout(() => { this.load_product = true; }, 300);
-        if (row.is_imei) {
-          this.Modal_Updat_Detail(row);
-        }
         return;
       }
 
@@ -3609,11 +5432,11 @@ export default {
             const discountNet = (discountMethod === '1') ? (unitPriceCandidate * (discountVal / 100)) : discountVal;
             const net = unitPriceCandidate - discountNet;
             const tax = (unitPriceCandidate - discountNet) * taxRate;
-            newItem.Unit_price = parseFloat(unitPriceCandidate.toFixed(2));
-            newItem.DiscountNet = parseFloat(discountNet.toFixed(2));
-            newItem.Net_price = parseFloat(net.toFixed(2));
-            newItem.taxe = parseFloat(tax.toFixed(2));
-            newItem.Total_price = parseFloat((net + tax).toFixed(2));
+            newItem.Unit_price = parseFloat(unitPriceCandidate.toFixed(this.priceDecimals));
+            newItem.DiscountNet = parseFloat(discountNet.toFixed(this.priceDecimals));
+            newItem.Net_price = parseFloat(net.toFixed(this.priceDecimals));
+            newItem.taxe = parseFloat(tax.toFixed(this.priceDecimals));
+            newItem.Total_price = parseFloat((net + tax).toFixed(this.priceDecimals));
           } else {
             if (discountMethod === '1') {
               const denom = (1 - (discountVal / 100)) * (1 - taxRate);
@@ -3626,11 +5449,11 @@ export default {
             const taxBase = unitPriceCandidate - discountNet;
             const tax = taxBase * taxRate;
             const net = taxBase - tax;
-            newItem.Unit_price = parseFloat(unitPriceCandidate.toFixed(2));
-            newItem.DiscountNet = parseFloat(discountNet.toFixed(2));
-            newItem.taxe = parseFloat(tax.toFixed(2));
-            newItem.Net_price = parseFloat(net.toFixed(2));
-            newItem.Total_price = parseFloat((net + tax).toFixed(2));
+            newItem.Unit_price = parseFloat(unitPriceCandidate.toFixed(this.priceDecimals));
+            newItem.DiscountNet = parseFloat(discountNet.toFixed(this.priceDecimals));
+            newItem.taxe = parseFloat(tax.toFixed(this.priceDecimals));
+            newItem.Net_price = parseFloat(net.toFixed(this.priceDecimals));
+            newItem.Total_price = parseFloat((net + tax).toFixed(this.priceDecimals));
           }
           if (newItem.price_type === 'wholesale') {
             newItem.wholesale_unit_price = newItem.Unit_price;
@@ -3643,8 +5466,13 @@ export default {
       setTimeout(() => {
         this.load_product = true;
       }, 300);
-      if(newItem.is_imei){
-        this.Modal_Updat_Detail(newItem);
+      // Serial / IMEI numbers are selected inline in the cart (serial panel).
+      // Pharmacy: fetch available batches for the just-added line if it's batch-tracked.
+      if (newItem.is_batch_tracked) {
+        const last = this.details[0];
+        if (last) {
+          this.fetch_batches_for_detail(last);
+        }
       }
     },
 
@@ -3665,7 +5493,7 @@ export default {
       }
       for (var i = 0; i < this.details.length; i++) {
         if (this.details[i].code === code) {
-          if (this.details[i].product_type !== 'is_service' && this.details[i].quantity + 1 > this.details[i].current) {
+          if (!this.isOversellingAllowed && this.details[i].product_type !== 'is_service' && (this.details[i].quantity + 1) * (Number(this.details[i].pack_multiplier) || 1) > this.details[i].current) {
             this.makeToast("warning", this.$t("LowStock"), this.$t("Warning"));
           } else {
             this.details[i].quantity++;
@@ -3684,7 +5512,7 @@ export default {
     increment(id) {
       for (var i = 0; i < this.details.length; i++) {
         if (this.details[i].detail_id == id) {
-          if (this.details[i].product_type !== 'is_service' && this.details[i].quantity + 1 > this.details[i].current) {
+          if (!this.isOversellingAllowed && this.details[i].product_type !== 'is_service' && (this.details[i].quantity + 1) * (Number(this.details[i].pack_multiplier) || 1) > this.details[i].current) {
             this.makeToast("warning", this.$t("LowStock"), this.$t("Warning"));
           } else {
             this.details[i].quantity++;
@@ -3696,7 +5524,9 @@ export default {
     },
 
     handleProductClick(product) {
-      if (!product || (product.product_type !== 'is_service' && product.qte_sale <= 0)) return;
+      // Out-of-stock guard skipped when overselling is allowed.
+      if (!product) return;
+      if (!this.isOversellingAllowed && product.product_type !== 'is_service' && product.qte_sale <= 0) return;
       // Use composite key for variants to avoid overlay conflicting across variants
       const key = product.product_variant_id ? (product.id + '-' + product.product_variant_id) : product.id;
       this.uiLoadingProductId = key;
@@ -3735,9 +5565,12 @@ export default {
           } else if (qty < 0) {
             this.makeToast("warning", this.$t("MinimumQuantity"), this.$t("Warning"));
             this.details[i].quantity = 1;
-          } else if (this.details[i].product_type !== 'is_service' && qty > detail.current) {
+          // Stock cap skipped when overselling is allowed. For packs the cap is
+          // in base units: quantity × pack_multiplier must fit available stock.
+          } else if (!this.isOversellingAllowed && this.details[i].product_type !== 'is_service' && qty * (Number(detail.pack_multiplier) || 1) > detail.current) {
             this.makeToast("warning", this.$t("LowStock"), this.$t("Warning"));
-            this.details[i].quantity = detail.current;
+            const _mult = Number(detail.pack_multiplier) || 1;
+            this.details[i].quantity = _mult > 1 ? Math.floor(detail.current / _mult) : detail.current;
           } else {
             this.details[i].quantity = qty;
           }
@@ -3875,6 +5708,14 @@ export default {
 
     // Toggle between retail and wholesale price baselines and recompute amounts
     onChangePriceType(detail){
+      // Multi-Pack Selling: a non-default pack fixes the price, ignoring retail/wholesale.
+      const _selPack = this.getSelectedPack(detail);
+      if (_selPack && !_selPack.is_default) {
+        this.applyPackPrice(detail);
+        this.$forceUpdate();
+        this.CalculTotal();
+        return;
+      }
       const isWholesale = detail.price_type === 'wholesale';
       const wholesaleBase = detail.wholesale_unit_price;
       const retailBase = detail.retail_unit_price;
@@ -3936,6 +5777,78 @@ export default {
       this.CalculTotal();
     },
 
+    //--------------------------- Multi-Pack Selling helpers ---------------------------\\
+    getSelectedPack(detail){
+      if (!detail || !detail.packs || !detail.product_pack_id) return null;
+      return detail.packs.find(p => String(p.id) === String(detail.product_pack_id)) || null;
+    },
+
+    // Receipt: show the pack name as the line unit when a real pack (×>1) was
+    // sold; otherwise fall back to the product's base sale unit.
+    packLineUnit(d){
+      return (d && d.pack_name && Number(d.pack_multiplier) > 1) ? d.pack_name : (d.unit_sale || '');
+    },
+
+    // Recompute a cart line's derived amounts from its current Unit_price.
+    recomputePosLine(detail){
+      if (detail.discount_Method == "2") {
+        detail.DiscountNet = detail.discount;
+      } else {
+        detail.DiscountNet = parseFloat((detail.Unit_price * detail.discount) / 100);
+      }
+      if (detail.tax_method == "1") {
+        detail.Net_price = parseFloat(detail.Unit_price - detail.DiscountNet);
+        detail.taxe = parseFloat((detail.tax_percent * (detail.Unit_price - detail.DiscountNet)) / 100);
+        detail.Total_price = parseFloat(detail.Net_price + detail.taxe);
+      } else {
+        detail.taxe = parseFloat((detail.Unit_price - detail.DiscountNet) * (detail.tax_percent / 100));
+        detail.Net_price = parseFloat(detail.Unit_price - detail.taxe - detail.DiscountNet);
+        detail.Total_price = parseFloat(detail.Net_price + detail.taxe);
+      }
+    },
+
+    // Default pack restores the retail baseline; other packs use their fixed price.
+    applyPackPrice(detail){
+      const pack = this.getSelectedPack(detail);
+      if (!pack || pack.is_default) {
+        detail.product_pack_id = pack ? pack.id : null;
+        detail.pack_multiplier = 1;
+        detail.pack_name = pack ? pack.name : null;
+        const retailBase = detail.retail_unit_price;
+        if (retailBase !== undefined && retailBase !== null && retailBase !== '') {
+          detail.Unit_price = retailBase;
+        }
+        this.recomputePosLine(detail);
+        return;
+      }
+      detail.pack_multiplier = pack.multiplier;
+      detail.pack_name = pack.name;
+      detail.Unit_price = parseFloat(pack.price) || 0;
+      this.recomputePosLine(detail);
+    },
+
+    onChangePack(detail){
+      this.applyPackPrice(detail);
+      // Stock guard: a pack consumes pack_multiplier base units per pack.
+      if (!this.isOversellingAllowed && detail.product_type !== 'is_service') {
+        const mult = Number(detail.pack_multiplier) || 1;
+        const avail = Number(detail.current) || 0;
+        if (mult > 1 && mult > avail) {
+          // Not enough stock for even a single pack → revert to the default pack.
+          this.makeToast('warning', this.$t('Pack_Stock_Insufficient') || 'Not enough stock for this pack', this.$t('Warning'));
+          const def = (detail.packs || []).find(p => p.is_default) || null;
+          detail.product_pack_id = def ? def.id : null;
+          this.applyPackPrice(detail);
+        } else if (mult > 1 && Number(detail.quantity) * mult > avail) {
+          // Clamp quantity to the whole packs that fit in stock.
+          detail.quantity = Math.floor(avail / mult);
+          this.makeToast('warning', this.$t('LowStock'), this.$t('Warning'));
+        }
+      }
+      this.$forceUpdate();
+      this.CalculTotal();
+    },
+
     // Ensure each rendered item always has a default price_type for binding
     ensurePriceType(detail){
       if (!detail) return;
@@ -3944,7 +5857,11 @@ export default {
 
     // ==================== RESET METHOD ====================
     async Reset_Pos() {
-      const previousPage = this.product_currentPage || 1;
+      // Track whether a category/brand filter was active BEFORE the reset so
+      // we can decide whether a full product refetch is needed. The common
+      // case (no filter) stays fast; only a filtered view requires a reload
+      // so the cleared filter matches what is shown.
+      const hadFilter = !!(this.category_id || this.brand_id);
 
       this.details = [];
       this.product = {};
@@ -3974,6 +5891,11 @@ export default {
       this.sale.discount_Method = '2'; // Reset to fixed (default)
       this.sale.notes = '';
       this.GrandTotal = 0;
+      this.promotionDiscount = 0;
+      this.appliedPromotions = [];
+      this.promotionCode = "";
+      this.promotionCodeStatus = null;
+      this.promotionCodeMessage = "";
       this.total = 0;
       this.category_id = "";
       this.brand_id = "";
@@ -4006,15 +5928,17 @@ export default {
         }
       }
 
-      // Refresh product list after reset. In offline mode we will preserve
-      // the previous pagination page against the cached data.
-      try {
-        await this.getProducts();
-      } catch (e) {}
-
-      if (!this.isOnline && previousPage > 1) {
-        this.product_currentPage = previousPage;
-        this.paginate_products(this.product_perPage, previousPage - 1);
+      // NOTE: We intentionally avoid the previous blanket re-fetch of the
+      // full products list here. Stock for the items just sold has already
+      // been patched via applyStockUpdate() using the authoritative values
+      // returned by the sale response, and the periodic delta-sync keeps
+      // the rest of the catalog coherent across multiple cashiers. The
+      // only case where a full refetch is still required is when a
+      // category/brand filter was active — in that case we just cleared
+      // those filters above and the displayed list must be re-queried
+      // without a filter to match.
+      if (hadFilter) {
+        try { await this.getProducts(); } catch (e) {}
       }
     },
 
@@ -4043,7 +5967,7 @@ export default {
             }
             let product = this.products_pos.find(prod =>
               prod.code === barcode &&
-              (prod.product_type === 'is_service' || Number(prod.qte_sale || 0) > 0)
+              (prod.product_type === 'is_service' || this.isOversellingAllowed || Number(prod.qte_sale || 0) > 0)
             );
             if (product) {
               this.Check_Product_Exist(product, product.id, weight);
@@ -4054,16 +5978,16 @@ export default {
               let weight = parseFloat(barcode.substring(7, 12)) / 1000;
               let product = this.products_pos.find(prod =>
                 prod.code === productCode &&
-                (prod.product_type === 'is_service' || Number(prod.qte_sale || 0) > 0)
+                (prod.product_type === 'is_service' || this.isOversellingAllowed || Number(prod.qte_sale || 0) > 0)
               );
               if (product) {
                 // Play sound only if barcode scanning sound is enabled
                 if (this.pos_settings.barcode_scanning_sound) {
                   this.audio.play();
                 }
-                // Ensure weight does not exceed available quantity
+                // Ensure weight does not exceed available quantity (unless overselling is allowed)
                 const available = Number(product.qte_sale || 0);
-                if (available > 0 && weight > available) {
+                if (!this.isOversellingAllowed && available > 0 && weight > available) {
                   this.makeToast("warning", this.$t("LowStock"), this.$t("Warning"));
                   weight = available;
                 }
@@ -4079,7 +6003,7 @@ export default {
           }
           
           const product_filter = this.products_pos.filter(product =>
-            (product.product_type === 'is_service' || Number(product.qte_sale || 0) > 0) &&
+            (product.product_type === 'is_service' || this.isOversellingAllowed || Number(product.qte_sale || 0) > 0) &&
             (product.code === this.search_input || String(product.barcode || '').includes(this.search_input))
           );
           if(product_filter.length === 1){
@@ -4090,7 +6014,8 @@ export default {
             this.Check_Product_Exist(product_filter[0], product_filter[0].id, weight = null);
           }else {
             this.product_filter = this.products_pos.filter(product => {
-              if (product.product_type !== 'is_service' && Number(product.qte_sale || 0) <= 0) return false;
+              // Hide out-of-stock products from search results unless overselling is allowed.
+              if (!this.isOversellingAllowed && product.product_type !== 'is_service' && Number(product.qte_sale || 0) <= 0) return false;
               const name = String(product.name || '').toLowerCase();
               const code = String(product.code || '').toLowerCase();
               const barcodeStr = String(product.barcode || '').toLowerCase();
@@ -4268,6 +6193,11 @@ export default {
             const d = { ...it };
             if (d.detail_id === undefined || d.detail_id === null) d.detail_id = idx + 1;
             if (!d.price_type) d.price_type = 'retail';
+            // Multi-Pack Selling: safe defaults so legacy drafts behave as base unit.
+            if (!Array.isArray(d.packs)) d.packs = [];
+            if (d.product_pack_id === undefined) d.product_pack_id = null;
+            if (d.pack_multiplier === undefined || d.pack_multiplier === null) d.pack_multiplier = 1;
+            if (d.pack_name === undefined) d.pack_name = null;
             if (d.retail_unit_price === undefined) d.retail_unit_price = d.Unit_price;
             if (d.wholesale_unit_price === undefined) d.wholesale_unit_price = (d.Unit_price_wholesale !== undefined ? d.Unit_price_wholesale : d.Unit_price);
             if (d.min_price === undefined) d.min_price = 0;
@@ -4285,13 +6215,13 @@ export default {
             }
 
             if (taxMethod === '1') {
-              d.Net_price = parseFloat((unitPrice - d.DiscountNet).toFixed(2));
-              d.taxe = parseFloat((((unitPrice - d.DiscountNet) * taxPercent) / 100).toFixed(2));
-              d.Total_price = parseFloat((d.Net_price + d.taxe).toFixed(2));
+              d.Net_price = parseFloat((unitPrice - d.DiscountNet).toFixed(this.priceDecimals));
+              d.taxe = parseFloat((((unitPrice - d.DiscountNet) * taxPercent) / 100).toFixed(this.priceDecimals));
+              d.Total_price = parseFloat((d.Net_price + d.taxe).toFixed(this.priceDecimals));
             } else {
-              d.taxe = parseFloat(((unitPrice - d.DiscountNet) * (taxPercent / 100)).toFixed(2));
-              d.Net_price = parseFloat((unitPrice - d.taxe - d.DiscountNet).toFixed(2));
-              d.Total_price = parseFloat((d.Net_price + d.taxe).toFixed(2));
+              d.taxe = parseFloat(((unitPrice - d.DiscountNet) * (taxPercent / 100)).toFixed(this.priceDecimals));
+              d.Net_price = parseFloat((unitPrice - d.taxe - d.DiscountNet).toFixed(this.priceDecimals));
+              d.Total_price = parseFloat((d.Net_price + d.taxe).toFixed(this.priceDecimals));
             }
             return d;
           });
@@ -4397,8 +6327,14 @@ export default {
           // Use the same unified list for barcode scanning / quick search.
           this.products_pos = rawProducts.map(p => ({ ...p }));
           this.product_totalRows = response.data.totalRows;
+          // Capture backend server time as the baseline for incremental delta
+          // sync. If absent (older backend), fall back to null so delta sync
+          // will stay disabled until the next successful call provides one.
+          this.lastProductsSyncAt = response.data && response.data.server_time
+            ? response.data.server_time
+            : null;
           this.Product_paginatePerPage();
-          const reallyOffline = (!this.isOnline) || (typeof window !== 'undefined' && window.navigator && window.navigator.onLine === false);
+          const reallyOffline = this.offlineSyncEnabled && ((!this.isOnline) || (typeof window !== 'undefined' && window.navigator && window.navigator.onLine === false));
           if (reallyOffline) {
             try {
               if (Util && Util.shadowStock && Util.shadowStock.applyToList && this.sale.warehouse_id) {
@@ -4416,7 +6352,8 @@ export default {
                 product_totalRows: this.product_totalRows,
                 lastLoadedPage: 1,
                 category_id: this.category_id,
-                brand_id: this.brand_id
+                brand_id: this.brand_id,
+                lastSyncAt: this.lastProductsSyncAt
               });
             }
           } catch (e) {}
@@ -4437,8 +6374,12 @@ export default {
                   this.products_pos = baseProducts.map(p => ({ ...p }));
                 }
                 this.product_totalRows = snap.product_totalRows || baseProducts.length;
+                // Restore last delta-sync baseline so when we regain connectivity
+                // we can resume incremental sync from where we left off instead
+                // of re-fetching the whole catalog.
+                this.lastProductsSyncAt = snap.lastSyncAt || null;
                 this.Product_paginatePerPage();
-                const reallyOffline = (!this.isOnline) || (typeof window !== 'undefined' && window.navigator && window.navigator.onLine === false);
+                const reallyOffline = this.offlineSyncEnabled && ((!this.isOnline) || (typeof window !== 'undefined' && window.navigator && window.navigator.onLine === false));
                 if (reallyOffline) {
                   // When truly offline, apply shadow stock on top of cached data
                   try {
@@ -4456,6 +6397,105 @@ export default {
         .finally(() => {
           this.productsLoading = false;
         });
+    },
+
+    // ==================== INCREMENTAL STOCK SYNC ====================
+    // Patch in-memory product lists (and the offline snapshot) with stock
+    // updates returned by the backend (either from a sale response or from
+    // the delta-sync endpoint). Avoids re-downloading the full catalog after
+    // every sale while still keeping stock coherent across multiple cashiers.
+    applyStockUpdate(updates, serverTime) {
+      const list = Array.isArray(updates) ? updates : [];
+      let changed = 0;
+
+      if (list.length) {
+        const keyOf = (p) => {
+          const v = p && p.product_variant_id != null ? p.product_variant_id : 'null';
+          return (p && p.id != null ? p.id : '?') + ':' + v;
+        };
+        const indexBy = (arr) => {
+          const m = new Map();
+          if (Array.isArray(arr)) {
+            for (let i = 0; i < arr.length; i++) {
+              m.set(keyOf(arr[i]), i);
+            }
+          }
+          return m;
+        };
+
+        const productsIdx = indexBy(this.products);
+        const productsPosIdx = indexBy(this.products_pos);
+
+        for (let i = 0; i < list.length; i++) {
+          const u = list[i] || {};
+          const key = (u.id != null ? u.id : '?') + ':' + (u.product_variant_id != null ? u.product_variant_id : 'null');
+          const pi = productsIdx.get(key);
+          if (pi != null && this.products[pi]) {
+            this.$set(this.products[pi], 'qte', u.qte);
+            this.$set(this.products[pi], 'qte_sale', u.qte_sale);
+            changed++;
+          }
+          const ppi = productsPosIdx.get(key);
+          if (ppi != null && this.products_pos[ppi]) {
+            this.$set(this.products_pos[ppi], 'qte', u.qte);
+            this.$set(this.products_pos[ppi], 'qte_sale', u.qte_sale);
+          }
+        }
+      }
+
+      if (serverTime) {
+        this.lastProductsSyncAt = serverTime;
+      }
+
+      // Only rewrite the offline snapshot when something actually changed or
+      // the baseline timestamp moved — the snapshot can be several MB on
+      // larger catalogs so we avoid needless localStorage churn.
+      if (changed > 0 || serverTime) {
+        this.persistStockSnapshot();
+      }
+    },
+
+    persistStockSnapshot() {
+      try {
+        if (Util && Util.offlinePos && Util.offlinePos.cacheWarehouseSnapshot && this.sale && this.sale.warehouse_id) {
+          Util.offlinePos.cacheWarehouseSnapshot(this.sale.warehouse_id, {
+            products: this.products,
+            products_pos: this.products_pos,
+            product_totalRows: this.product_totalRows,
+            lastLoadedPage: this.product_currentPage || 1,
+            category_id: this.category_id,
+            brand_id: this.brand_id,
+            lastSyncAt: this.lastProductsSyncAt
+          });
+        }
+      } catch (e) {}
+    },
+
+    async syncProductsDelta() {
+      // Lightweight polling: ask the backend for only the product_warehouse
+      // rows that changed since our last sync, then patch them in-place.
+      if (!this.isOnline) return;
+      if (!this.sale || !this.sale.warehouse_id) return;
+      if (!this.lastProductsSyncAt) return;
+      if (this._deltaSyncing) return;
+      this._deltaSyncing = true;
+      try {
+        const resp = await axios.get('pos/get_products_pos_changes', {
+          params: {
+            warehouse_id: this.sale.warehouse_id,
+            since: this.lastProductsSyncAt
+          }
+        });
+        const data = (resp && resp.data) || {};
+        const updates = Array.isArray(data.products) ? data.products : [];
+        const serverTime = data.server_time || null;
+        this.applyStockUpdate(updates, serverTime);
+      } catch (e) {
+        // Transient network/server errors: keep current state and try again
+        // on the next tick. Do not flip offline; handleOffline() owns that.
+      } finally {
+        this._deltaSyncing = false;
+      }
     },
 
     // ==================== WAREHOUSE & CLIENT SELECTION ====================
@@ -4484,6 +6524,217 @@ export default {
 
       // With unified API, a single call loads both grid and scan lists.
       this.getProducts();
+
+      // Refresh batch availability on existing batch-tracked cart lines (warehouse-specific).
+      if (Array.isArray(this.details)) {
+        for (const d of this.details) {
+          if (d && d.is_batch_tracked) {
+            this.$set(d, "batches", []);
+            this.fetch_batches_for_detail(d);
+          }
+        }
+      }
+    },
+
+    //----------------------------------------- Batch handling -------------------------\\
+    fetch_batches_for_detail(detail) {
+      if (!detail) return;
+      // Make sure all batch-related fields exist reactively on the cart line.
+      if (!("batches_loading" in detail)) this.$set(detail, "batches_loading", false);
+      if (!("available_batches" in detail)) this.$set(detail, "available_batches", []);
+      if (!Array.isArray(detail.batches)) this.$set(detail, "batches", []);
+
+      if (!detail.is_batch_tracked) {
+        this.$set(detail, "batches_loading", false);
+        return;
+      }
+      // Offline: skip live fetch — backend will auto-FEFO at submit time.
+      if (this.isOnline === false) {
+        this.$set(detail, "batches_loading", false);
+        return;
+      }
+      const wid = this.sale && this.sale.warehouse_id;
+      const productId = detail.product_id || detail.id;
+      if (!wid || !productId) {
+        this.$set(detail, "batches_loading", false);
+        return;
+      }
+      const variantSeg = (detail.product_variant_id != null && detail.product_variant_id !== "")
+        ? detail.product_variant_id
+        : 0;
+      this.$set(detail, "batches_loading", true);
+      axios
+        .get(`batches_for_sale/${productId}/${wid}/${variantSeg}`, { timeout: 15000 })
+        .then(response => {
+          const list = (response && response.data && Array.isArray(response.data.batches))
+            ? response.data.batches
+            : [];
+          this.$set(detail, "available_batches", list);
+          if (!Array.isArray(detail.batches)) this.$set(detail, "batches", []);
+          // Auto-seed the first batch row with the full line qty so the cashier only has
+          // to pick a batch — keeps the strict-validation flow fast on the happy path.
+          if (detail.batches.length === 0 && list.length > 0) {
+            this.add_batch_to_detail(detail);
+          }
+        })
+        .catch(() => {
+          this.$set(detail, "available_batches", []);
+        })
+        .then(() => {
+          this.$set(detail, "batches_loading", false);
+        });
+    },
+
+    add_batch_to_detail(detail) {
+      if (!Array.isArray(detail.batches)) this.$set(detail, "batches", []);
+      detail.batches.push({
+        product_batch_id: null,
+        batch_no: "",
+        expiry_date: null,
+        qty_available: 0,
+        qty: detail.batches.length === 0 ? (Number(detail.quantity) || 0) : 0,
+      });
+    },
+
+    remove_batch_from_detail(detail, idx) {
+      if (!Array.isArray(detail.batches)) return;
+      detail.batches.splice(idx, 1);
+    },
+
+    on_batch_select(detail, idx, batchId) {
+      const list = Array.isArray(detail.available_batches) ? detail.available_batches : [];
+      const row = detail.batches[idx];
+      if (!row) return;
+      const ab = list.find(x => x.id === batchId);
+      this.$set(row, "product_batch_id", ab ? ab.id : null);
+      this.$set(row, "batch_no", ab ? ab.batch_no : "");
+      this.$set(row, "expiry_date", ab ? ab.expiry_date : null);
+      this.$set(row, "qty_available", ab ? Number(ab.qty_available) || 0 : 0);
+    },
+
+    on_batch_qty_input(b, val) {
+      const num = parseFloat(String(val).replace(",", "."));
+      this.$set(b, "qty", Number.isFinite(num) ? num : 0);
+    },
+
+    batch_total_qty(detail) {
+      if (!detail || !Array.isArray(detail.batches)) return 0;
+      return detail.batches.reduce((sum, b) => sum + (Number(b.qty) || 0), 0);
+    },
+
+    batch_qty_mismatch(detail) {
+      if (!detail || !detail.is_batch_tracked) return false;
+      if (!Array.isArray(detail.batches) || detail.batches.length === 0) return false;
+      const total = this.batch_total_qty(detail);
+      const target = Number(detail.quantity) || 0;
+      return Math.abs(total - target) > 0.0001;
+    },
+
+    batch_line_error(detail) {
+      // Returns null if the line is OK, or a translated error string otherwise.
+      if (!detail || !detail.is_batch_tracked) return null;
+      // Still loading — skip validation; user can't act yet.
+      if (detail.batches_loading) return null;
+      const available = Array.isArray(detail.available_batches) ? detail.available_batches : [];
+      // No availability in this warehouse — block the sale (cashier must change warehouse / restock).
+      if (available.length === 0) {
+        return this.$t('No_Batches_Available') || 'No available batches for this product in the selected warehouse';
+      }
+      const batches = Array.isArray(detail.batches) ? detail.batches : [];
+      if (batches.length === 0) {
+        return this.$t('Choose_Batch') || 'Choose a batch';
+      }
+      for (const b of batches) {
+        if (!b.product_batch_id) {
+          return this.$t('Choose_Batch') || 'Choose a batch';
+        }
+        const qty = Number(b.qty);
+        if (!Number.isFinite(qty) || qty <= 0) {
+          return this.$t('Quantity_Required') || 'Quantity is required';
+        }
+        if (qty > (Number(b.qty_available) || 0) + 0.0001) {
+          return this.$t('Batch_Qty_Exceeds_Available') || 'Quantity exceeds available stock';
+        }
+      }
+      const seen = new Set();
+      for (const b of batches) {
+        if (seen.has(b.product_batch_id)) {
+          return this.$t('Duplicate_Batch_Selected') || 'The same batch is selected twice';
+        }
+        seen.add(b.product_batch_id);
+      }
+      if (this.batch_qty_mismatch(detail)) {
+        return this.$t('Total_batch_qty_mismatch') || 'Total batch quantity does not match the line quantity';
+      }
+      return null;
+    },
+
+    has_batch_validation_errors() {
+      if (!Array.isArray(this.details)) return false;
+      for (const d of this.details) {
+        if (this.batch_line_error(d)) return true;
+      }
+      return false;
+    },
+
+    // Serial / IMEI: true when a serialized line's selected serial count != quantity.
+    serialCountMismatch(detail) {
+      if (!detail || !detail.is_imei) return false;
+      const count = Array.isArray(detail.serial_numbers) ? detail.serial_numbers.length : 0;
+      return count !== Math.round(Number(detail.quantity) || 0);
+    },
+
+    first_batch_error_message() {
+      if (!Array.isArray(this.details)) return null;
+      for (const d of this.details) {
+        const err = this.batch_line_error(d);
+        if (err) {
+          const name = d && d.name ? d.name : '';
+          return name ? `${name}: ${err}` : err;
+        }
+      }
+      return null;
+    },
+
+    expiry_pill_style(dateStr) {
+      const base = {
+        display: "inline-block",
+        padding: "1px 6px",
+        fontSize: "10px",
+        fontWeight: "600",
+        borderRadius: "8px",
+      };
+      if (!dateStr) return Object.assign({}, base, { background: "#f3f4f6", color: "#6b7280" });
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const exp = new Date(dateStr);
+      if (isNaN(exp.getTime())) return Object.assign({}, base, { background: "#f3f4f6", color: "#6b7280" });
+      exp.setHours(0, 0, 0, 0);
+      const diffDays = Math.round((exp - today) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) return Object.assign({}, base, { background: "#fee2e2", color: "#991b1b" });
+      if (diffDays <= 30) return Object.assign({}, base, { background: "#fef3c7", color: "#92400e" });
+      return Object.assign({}, base, { background: "#dcfce7", color: "#166534" });
+    },
+
+    buildSubmitDetails() {
+      // Strip helper UI fields and map batches to clean payload before sending to backend.
+      return (this.details || []).map(d => {
+        const out = { ...d };
+        delete out.available_batches;
+        delete out.batches_loading;
+        if (d.is_batch_tracked && Array.isArray(d.batches)) {
+          out.batches = d.batches
+            .filter(b => b && b.product_batch_id && Number(b.qty) > 0)
+            .map(b => ({
+              product_batch_id: Number(b.product_batch_id),
+              qty: Number(b.qty) || 0,
+              unit_price: Number(d.Unit_price) || 0,
+            }));
+        } else {
+          delete out.batches;
+        }
+        return out;
+      });
     },
 
     onOnlineReloadNow() {
@@ -4525,7 +6776,7 @@ export default {
         } catch (e) {}
       };
 
-      const reallyOffline = (!this.isOnline) || (typeof window !== 'undefined' && window.navigator && window.navigator.onLine === false);
+      const reallyOffline = this.offlineSyncEnabled && ((!this.isOnline) || (typeof window !== 'undefined' && window.navigator && window.navigator.onLine === false));
       const pid = String(value);
 
       if (reallyOffline) {
@@ -4784,7 +7035,7 @@ export default {
         const toRemove = Number(this.discount_from_points || 0);
         // For fixed discounts, revert the combined fixed discount amount
         if (String(this.sale.discount_Method || '2') !== '1') {
-          this.sale.discount = Math.max(0, parseFloat((current - toRemove).toFixed(2)));
+          this.sale.discount = Math.max(0, parseFloat((current - toRemove).toFixed(this.priceDecimals)));
         }
         this.discount_from_points = 0;
         this.used_points = 0;
@@ -4798,7 +7049,7 @@ export default {
           return;
         }
         if (pts > maxPoints) pts = maxPoints;
-        const discount = parseFloat((pts * this.point_to_amount_rate).toFixed(2));
+        const discount = parseFloat((pts * this.point_to_amount_rate).toFixed(this.priceDecimals));
         this.discount_from_points = discount;
         // Don't merge points into sale.discount - keep them separate so input shows only manual discount
         // Points discount is stored in discount_from_points and applied separately in calculations
@@ -5050,6 +7301,7 @@ export default {
         this.invoice_pos.setting = response.data.setting;
         this.invoice_pos.symbol = response.data.symbol;
         this.invoice_pos.zatca_qr = response.data.zatca_qr;
+        this.public_invoice_url = response.data.public_invoice_url || '';
         this.payments = response.data.payments;
         if (response.data.pos_settings) {
           // Merge with existing pos_settings to preserve defaults
@@ -5062,105 +7314,287 @@ export default {
             this.pos_settings.quick_add_customer = this.pos_settings.quick_add_customer === 1;
           }
         }
-        // Mirror index_sale behavior: show modal first, then optionally auto-print
-        setTimeout(() => {
-          try { this.$bvModal.show('Show_invoice'); } catch(e) {}
-          this.$nextTick(() => this.renderZatcaQrPos());
-        }, 500);
-
-        // Respect "Print Invoice automatically" POS setting for online sales.
-        // Fallback default is enabled (1) if the flag is missing.
+        // Mirror index_sale behavior: show modal first, then optionally auto-print.
+        // Auto-print is gated on awaitQrReady() so the print iframe snapshot
+        // is taken AFTER canvas → <img> conversion — otherwise on mobile the
+        // canvas pixels are lost on innerHTML clone and the QR prints blank.
+        let autoPrintable = false;
         try {
           const rawPrintable = (this.pos_settings && this.pos_settings.is_printable !== undefined)
             ? this.pos_settings.is_printable
             : (response.data.pos_settings && response.data.pos_settings.is_printable !== undefined
                 ? response.data.pos_settings.is_printable
                 : 1);
-          const autoPrintable = (rawPrintable === true || rawPrintable === 1 || rawPrintable === '1');
+          autoPrintable = (rawPrintable === true || rawPrintable === 1 || rawPrintable === '1');
+        } catch (e) {}
 
-          if (autoPrintable) {
-            setTimeout(() => {
-              try {
-                if (typeof window !== 'undefined' && (window.innerWidth <= 768 || window.matchMedia('(max-width: 768px)').matches)) {
-                  this.print_pos_mobile();
-                } else {
-                  this.print_pos();
-                }
-              } catch(e) {
+        setTimeout(() => {
+          try { this.$bvModal.show('Show_invoice'); } catch(e) {}
+          this.$nextTick(() => {
+            const qrReady = this.awaitQrReady();
+            if (autoPrintable) {
+              qrReady.then(() => {
+                // Always go through print_pos so Direct Network Printing
+                // is honored on mobile too. print_pos itself falls back to
+                // print_pos_mobile when DNP is disabled / not applicable.
                 try { this.print_pos(); } catch(_) {}
+              });
+            }
+          });
+        }, 500);
+      });
+    },
+    onInvoiceModalShown() {
+      try { this.renderZatcaQrPos(); } catch (e) {}
+      try { this.renderInvoiceUrlQr(); } catch (e) {}
+    },
+
+    // Loads the qrcodejs library exactly once across all callers.
+    // Returns a Promise that resolves when window.QRCode is available
+    // (or all sources have been exhausted). Cached on the instance so
+    // overlapping render calls share one in-flight script load.
+    // Sanity-check window.QRCode by encoding a non-trivial string and
+    // verifying the canvas actually has dark pixels. Detects the broken
+    // minimal build previously shipped at /vendor/qrcode/qrcode.min.js
+    // (its mapData was missing bit-index increments → all-white canvas).
+    _qrLibIsWorking() {
+      try {
+        if (!window.QRCode) return false;
+        if (this._qrLibVerified) return true; // memoized per instance
+        const probe = document.createElement('div');
+        probe.style.cssText = 'position:absolute;left:-9999px;top:-9999px;';
+        document.body.appendChild(probe);
+        try {
+          new window.QRCode(probe, {
+            text: 'https://example.com/test/abcdefghij',
+            width: 32, height: 32,
+            correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.L : 1
+          });
+          const cv = probe.querySelector('canvas');
+          if (!cv) return false;
+          const data = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+          let darkPixels = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i] < 128 && data[i + 1] < 128 && data[i + 2] < 128) {
+              if (++darkPixels > 16) break;
+            }
+          }
+          this._qrLibVerified = darkPixels > 16;
+          return this._qrLibVerified;
+        } finally {
+          try { document.body.removeChild(probe); } catch (e) {}
+        }
+      } catch (e) { return false; }
+    },
+
+    loadQRCodeLib() {
+      if (window.QRCode && this._qrLibIsWorking()) return Promise.resolve();
+      // window.QRCode may be the old broken local lib cached from a
+      // previous page visit — discard it so a known-good source replaces it.
+      if (window.QRCode) {
+        try { delete window.QRCode; } catch (e) { window.QRCode = undefined; }
+        this._qrLibVerified = false;
+      }
+      if (this._qrLoaderPromise) return this._qrLoaderPromise;
+      const tryLoad = (src, next) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = () => { if (window.QRCode) next(true); else next(false); };
+        s.onerror = () => next(false);
+        document.head.appendChild(s);
+      };
+      // The local /vendor/qrcode/qrcode.min.js previously shipped a broken
+      // minimal build (missing bit-index increments in mapData → blank
+      // canvas). We replaced it with the full davidshimjs/qrcodejs
+      // library. The cache-buster forces mobile browsers to fetch the new
+      // version instead of the cached broken one.
+      const localQrUrl = '/vendor/qrcode/qrcode.min.js?v=full-3';
+      // After each load attempt, validate the library actually produces QR
+      // pixels — otherwise fall through to the next source. Catches a
+      // corrupted CDN response or any future broken minimal build.
+      const validateOrFalse = () => {
+        if (!window.QRCode) return false;
+        this._qrLibVerified = false;
+        return this._qrLibIsWorking();
+      };
+      const discardBroken = () => {
+        try { delete window.QRCode; } catch (e) { window.QRCode = undefined; }
+        this._qrLibVerified = false;
+      };
+      this._qrLoaderPromise = new Promise((resolve) => {
+        tryLoad('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js', (ok) => {
+          if (ok && validateOrFalse()) return resolve();
+          if (window.QRCode) discardBroken();
+          tryLoad(localQrUrl, (ok2) => {
+            if (ok2 && validateOrFalse()) return resolve();
+            if (window.QRCode) discardBroken();
+            tryLoad('/assets_setup/js/qrcode.js', () => resolve());
+          });
+        });
+      }).then(() => {
+        // Allow a future retry if no working library was ever obtained.
+        if (!window.QRCode) { this._qrLoaderPromise = null; return; }
+        // Runtime-patch QRCode.prototype.makeImage to remove the legacy
+        // Android version guard. The original davidshimjs/qrcodejs (same
+        // copy ships on the cdnjs CDN) skips makeImage() when its UA regex
+        // `Android (\d\.\d)` does not match — Android 7+ reports e.g.
+        // `Android 13` (no decimal), so `_android` stays the boolean `true`,
+        // `true >= 3` coerces to `1 >= 3` which is false, and the receipt
+        // <img> is never given a data-URL src. Result: blank QR on every
+        // modern Android browser. We always emit the <img>; data URIs are
+        // universally supported on every browser this app runs on.
+        try {
+          if (window.QRCode && window.QRCode.prototype) {
+            window.QRCode.prototype.makeImage = function () {
+              if (this._oDrawing && typeof this._oDrawing.makeImage === 'function') {
+                this._oDrawing.makeImage();
               }
-            }, 1000);
+            };
           }
         } catch (e) {}
       });
+      return this._qrLoaderPromise;
     },
-    renderZatcaQrPos() {
-      try {
-        if (!this.invoice_pos || !this.invoice_pos.setting || !this.invoice_pos.setting.zatca_enabled || !this.invoice_pos.zatca_qr) return;
-        const mount = this.$refs.zatcaQrcodePos;
-        if (!mount) return;
-        mount.innerHTML = '';
 
-        const draw = () => {
-          try {
-            if (!window.QRCode) return;
-            const text = String(this.invoice_pos.zatca_qr || '');
-            try { const m = this.$refs.zatcaQrcodePos; if (m) m.setAttribute('title', text); } catch(e) {}
+    // Returns a Promise that resolves when the invoice QR <img> is in the DOM
+    // (or when there is nothing to render). Callers that intend to clone
+    // #invoice-POS via innerHTML for printing must await this — canvas pixel
+    // data is lost on innerHTML clone, only the <img> data URL survives.
+    renderInvoiceUrlQr() {
+      return new Promise((resolve) => {
+        try {
+          if (this.pos_settings && Number(this.pos_settings.show_barcode) === 0) return resolve();
+          if (!this.invoice_pos || !this.invoice_pos.sale || !this.invoice_pos.sale.Ref) return resolve();
+          if (!this.$refs.invoiceUrlQr) return resolve();
+          const text = String(this.invoiceBarcodeUrl || this.invoice_pos.sale.Ref || '');
+          if (!text) return resolve();
+
+          // Per-mount render token: each call wins, older pending draws bail.
+          this._invoiceQrToken = (this._invoiceQrToken || 0) + 1;
+          const myToken = this._invoiceQrToken;
+
+          this.loadQRCodeLib().then(() => {
+            if (myToken !== this._invoiceQrToken) return resolve();
+            if (!window.QRCode) return resolve();
+            const m = this.$refs.invoiceUrlQr;
+            if (!m) return resolve();
+            m.innerHTML = '';
+            try { m.setAttribute('title', text); } catch (e) {}
             try {
-              new window.QRCode(mount, {
+              new window.QRCode(m, {
+                text,
+                width: 140,
+                height: 140,
+                colorDark: '#000000',
+                colorLight: '#ffffff',
+                correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.L : undefined
+              });
+            } catch (e1) {
+              try { new window.QRCode(m, text); } catch (e2) {}
+            }
+            setTimeout(() => {
+              if (myToken !== this._invoiceQrToken) return resolve();
+              try { this.ensureQrImg(m); } catch (e) {}
+              resolve();
+            }, 150);
+          }).catch(() => resolve());
+        } catch (e) { resolve(); }
+      });
+    },
+
+    // Ensure the QR mount contains an <img> (data URL) — qrcode.js' CDN build
+    // emits one already, but the local minimal build only emits a <canvas>,
+    // and a <canvas>'s pixel data is lost when the receipt is cloned via
+    // innerHTML into the print popup. The <img> survives that clone.
+    ensureQrImg(mount) {
+      if (!mount) return;
+      let img = null;
+      let canvas = null;
+      try { img = mount.querySelector('img'); } catch (e) {}
+      try { canvas = mount.querySelector('canvas'); } catch (e) {}
+      // Always derive the <img> src from the canvas synchronously. qrcode.js'
+      // CDN build sets img.src asynchronously after Image().onload, which on
+      // slower mobile devices can leave the <img> with an empty src when the
+      // print iframe snapshots #invoice-POS via innerHTML — producing a blank
+      // QR on the printed receipt while the on-screen modal eventually shows
+      // it correctly.
+      let dataUrl = '';
+      if (canvas) {
+        try { dataUrl = canvas.toDataURL('image/png'); } catch (e) {}
+      }
+      if (!img && dataUrl) {
+        try {
+          img = document.createElement('img');
+          img.alt = 'QR';
+          mount.appendChild(img);
+        } catch (e) {}
+      }
+      if (img) {
+        try {
+          if (dataUrl) img.setAttribute('src', dataUrl);
+          img.style.display = 'block';
+          img.style.marginLeft = 'auto';
+          img.style.marginRight = 'auto';
+        } catch (e) {}
+      }
+    },
+
+    // Returns a Promise — see renderInvoiceUrlQr for why callers must await
+    // this before snapshotting #invoice-POS for the print iframe.
+    renderZatcaQrPos() {
+      return new Promise((resolve) => {
+        try {
+          if (!this.invoice_pos || !this.invoice_pos.setting || !this.invoice_pos.setting.zatca_enabled || !this.invoice_pos.zatca_qr) return resolve();
+          if (!this.$refs.zatcaQrcodePos) return resolve();
+          const text = String(this.invoice_pos.zatca_qr || '');
+          if (!text) return resolve();
+
+          this._zatcaQrToken = (this._zatcaQrToken || 0) + 1;
+          const myToken = this._zatcaQrToken;
+
+          this.loadQRCodeLib().then(() => {
+            if (myToken !== this._zatcaQrToken) return resolve();
+            if (!window.QRCode) return resolve();
+            const m = this.$refs.zatcaQrcodePos;
+            if (!m) return resolve();
+            m.innerHTML = '';
+            try { m.setAttribute('title', text); } catch (e) {}
+            try {
+              new window.QRCode(m, {
                 text,
                 width: 180,
                 height: 180,
                 colorDark: '#000000',
                 colorLight: '#ffffff',
-                correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.H : undefined
+                correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.L : undefined
               });
             } catch (e1) {
-              new window.QRCode(mount, text);
+              try { new window.QRCode(m, text); } catch (e2) {}
             }
             this.zatcaRenderedPos = true;
             setTimeout(() => {
-              if (mount && !mount.childNodes.length && window.QRCode) {
-                try { new window.QRCode(mount, text); } catch(e2) {}
+              if (myToken !== this._zatcaQrToken) return resolve();
+              if (m && !m.childNodes.length && window.QRCode) {
+                try { new window.QRCode(m, text); } catch (e) {}
               }
-              try {
-                const img = mount.querySelector('img');
-                if (img) {
-                  img.style.display = '';
-                  img.style.marginLeft = 'auto';
-                  img.style.marginRight = 'auto';
-                }
-              } catch(e3) {}
+              try { this.ensureQrImg(m); } catch (e) {}
+              resolve();
             }, 150);
-          } catch (e) {}
-        };
+          }).catch(() => resolve());
+        } catch (e) { resolve(); }
+      });
+    },
 
-        if (window.QRCode) {
-          draw();
-        } else {
-          const loadScript = (src, onload, onerror) => {
-            const s = document.createElement('script');
-            s.src = src;
-            s.onload = onload;
-            s.onerror = onerror;
-            document.head.appendChild(s);
-          };
-
-          // Prefer CDN, then vendor, then assets_setup
-          loadScript('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js', () => {
-            if (window.QRCode) return draw();
-            loadScript('/vendor/qrcode/qrcode.min.js', () => {
-              if (window.QRCode) return draw();
-              loadScript('/assets_setup/js/qrcode.js', draw, draw);
-            }, () => loadScript('/assets_setup/js/qrcode.js', draw, () => {}));
-          }, () => {
-            loadScript('/vendor/qrcode/qrcode.min.js', () => {
-              if (window.QRCode) return draw();
-              loadScript('/assets_setup/js/qrcode.js', draw, () => {});
-            }, () => loadScript('/assets_setup/js/qrcode.js', draw, () => {}));
-          });
-        }
-      } catch (e) {}
+    // Resolve once both QR mounts (Invoice URL + ZATCA) have an <img> in the
+    // DOM. Used to gate auto-print on mobile so the iframe snapshot is not
+    // taken before canvas → <img> conversion completes.
+    awaitQrReady() {
+      const a = (() => { try { return this.renderInvoiceUrlQr(); } catch (e) { return Promise.resolve(); } })();
+      const b = (() => { try { return this.renderZatcaQrPos(); } catch (e) { return Promise.resolve(); } })();
+      return Promise.all([
+        Promise.resolve(a).catch(() => {}),
+        Promise.resolve(b).catch(() => {})
+      ]);
     },
 
     // ==================== CUSTOMER METHODS (from old_pos) ====================
@@ -5336,6 +7770,164 @@ export default {
         .catch(() => {});
     },
 
+    // ==================== CATEGORIES DRAWER ====================
+    selectCategory(id) {
+      this.category_id = (id != null) ? id : '';
+      this.catDrawerOpen = false;
+      this.catDrawerSearch = '';
+      this.getProducts();
+    },
+    selectBrand(id) {
+      this.brand_id = (id != null) ? id : '';
+      this.brandDrawerOpen = false;
+      this.brandDrawerSearch = '';
+      this.getProducts();
+    },
+    selectWarehouse(id) {
+      this.sale.warehouse_id = (id != null) ? id : null;
+      this.whDrawerOpen = false;
+      this.whDrawerSearch = '';
+      this.Selected_Warehouse(this.sale.warehouse_id);
+    },
+    selectCustomer(id) {
+      this.selectedClientId = (id != null) ? id : '';
+      this.custDrawerOpen = false;
+      this.custDrawerSearch = '';
+      this.onClientSelected(this.selectedClientId);
+    },
+    catInitial(name) {
+      const s = (name || '?').trim();
+      return s ? s.charAt(0).toUpperCase() : '?';
+    },
+    // Deterministic color per category id so the avatar is stable across renders
+    catColor(id) {
+      const palette = [
+        'linear-gradient(135deg,#6f53d9,#8a6cf0)',
+        'linear-gradient(135deg,#10b981,#34d399)',
+        'linear-gradient(135deg,#f59e0b,#fbbf24)',
+        'linear-gradient(135deg,#3b82f6,#60a5fa)',
+        'linear-gradient(135deg,#ec4899,#f472b6)',
+        'linear-gradient(135deg,#0ea5e9,#38bdf8)',
+        'linear-gradient(135deg,#14b8a6,#2dd4bf)',
+        'linear-gradient(135deg,#ef4444,#f87171)',
+      ];
+      const n = Number(id) || 0;
+      return palette[Math.abs(n) % palette.length];
+    },
+
+    // ==================== POS SETTINGS MODAL ====================
+    open_pos_settings_modal() {
+      this.ps_loading = true;
+      this.$bvModal.show("modal_pos_settings");
+      // Refresh from server so the modal always shows authoritative state
+      // (and so we have the row id needed for the PUT request).
+      axios.get("get_pos_Settings_api")
+        .then(response => {
+          if (response && response.data && response.data.pos_settings) {
+            this.pos_settings = {
+              ...this.pos_settings,
+              ...response.data.pos_settings,
+            };
+            // Normalize integer 0/1 → boolean for toggles
+            const boolKeys = [
+              'quick_add_customer','barcode_scanning_sound','show_product_images',
+              'show_stock_quantity','enable_hold_sales','enable_customer_points',
+              'show_categories','show_brands','allow_overselling','cash_drawer_auto_open',
+            ];
+            boolKeys.forEach(k => {
+              if (typeof this.pos_settings[k] === 'number') {
+                this.pos_settings[k] = this.pos_settings[k] === 1;
+              }
+            });
+          }
+        })
+        .catch(() => {
+          this.makeToast('danger', this.$t('Failed_to_load_settings') || 'Failed to load settings', this.$t('Failed'));
+        })
+        .finally(() => {
+          // Pull invoice_format from global settings as well
+          axios.get("get_Settings_data")
+            .then(r => {
+              const settings = (r && r.data && r.data.settings) || {};
+              const raw = settings.invoice_format;
+              this.invoice_format = (typeof raw === 'string' && ['thermal','a4'].includes(raw)) ? raw : 'thermal';
+            })
+            .catch(() => {})
+            .finally(() => { this.ps_loading = false; });
+        });
+    },
+
+    Submit_Pos_Settings_Modal() {
+      this.$refs.Submit_Pos_Settings_Modal.validate().then(success => {
+        if (!success) {
+          this.makeToast('danger', this.$t('Please_fill_the_form_correctly'), this.$t('Failed'));
+          return;
+        }
+        this.Update_Pos_Settings_Modal();
+      });
+    },
+
+    Update_Pos_Settings_Modal() {
+      if (!this.pos_settings || !this.pos_settings.id) {
+        this.makeToast('danger', this.$t('Failed_to_load_settings') || 'Failed to load settings', this.$t('Failed'));
+        return;
+      }
+      this.ps_saving = true;
+      NProgress.start();
+      NProgress.set(0.1);
+      axios.put("pos_settings/" + this.pos_settings.id, {
+          note_customer: this.pos_settings.note_customer,
+          show_logo: this.pos_settings.show_logo,
+          logo_size: this.pos_settings.logo_size,
+          show_store_name: this.pos_settings.show_store_name,
+          show_reference: this.pos_settings.show_reference,
+          show_date: this.pos_settings.show_date,
+          show_seller: this.pos_settings.show_seller,
+          show_note: this.pos_settings.show_note,
+          show_barcode: this.pos_settings.show_barcode,
+          show_discount: this.pos_settings.show_discount,
+          show_tax: this.pos_settings.show_tax,
+          show_shipping: this.pos_settings.show_shipping,
+          show_phone: this.pos_settings.show_phone,
+          show_email: this.pos_settings.show_email,
+          show_address: this.pos_settings.show_address,
+          show_customer: this.pos_settings.show_customer,
+          show_Warehouse: this.pos_settings.show_Warehouse,
+          is_printable: this.pos_settings.is_printable,
+          receipt_paper_size: this.pos_settings.receipt_paper_size,
+          show_paid: this.pos_settings.show_paid,
+          show_due: this.pos_settings.show_due,
+          show_payments: this.pos_settings.show_payments,
+          show_zatca_qr: this.pos_settings.show_zatca_qr,
+          products_per_page: this.pos_settings.products_per_page,
+          receipt_layout: this.pos_settings.receipt_layout,
+          quick_add_customer: this.pos_settings.quick_add_customer,
+          barcode_scanning_sound: this.pos_settings.barcode_scanning_sound,
+          show_product_images: this.pos_settings.show_product_images,
+          show_stock_quantity: this.pos_settings.show_stock_quantity,
+          enable_hold_sales: this.pos_settings.enable_hold_sales,
+          enable_customer_points: this.pos_settings.enable_customer_points,
+          show_categories: this.pos_settings.show_categories,
+          show_brands: this.pos_settings.show_brands,
+          allow_overselling: this.pos_settings.allow_overselling ? 1 : 0,
+          cash_drawer_auto_open: this.pos_settings.cash_drawer_auto_open ? 1 : 0,
+          cash_drawer_printer_name: this.pos_settings.cash_drawer_printer_name || null,
+          invoice_format: this.invoice_format,
+        })
+        .then(() => {
+          this.makeToast('success', this.$t('Successfully_Updated'), this.$t('Success'));
+          try { Fire.$emit('Event_Pos_Settings'); } catch (e) {}
+          this.$bvModal.hide('modal_pos_settings');
+        })
+        .catch(() => {
+          this.makeToast('danger', this.$t('InvalidData'), this.$t('Failed'));
+        })
+        .finally(() => {
+          this.ps_saving = false;
+          NProgress.done();
+        });
+    },
+
     // ==================== SEARCH HELPERS (from old_pos) ====================
     getResultValue(result) {
       return result.code + " " + "(" + result.name + ")";
@@ -5372,13 +7964,96 @@ export default {
         );
       }
     },
+    // Try Direct Network Printing (RAW/port 9100) when enabled in settings.
+    // Returns a Promise resolving to:
+    //   { ok: true }                       — receipt dispatched to printer
+    //   { ok: false, configured: false }   — DNP off or IP/saleId missing (fall back to browser print)
+    //   { ok: false, configured: true, message } — DNP attempt failed (do NOT fall back; surface error)
+    tryDirectNetworkPrint() {
+      try {
+        const ps = this.pos_settings || {};
+        const enabled = ps.direct_network_printing === true || ps.direct_network_printing === 1 || ps.direct_network_printing === '1';
+        const ip = (ps.network_printer_ip || '').toString().trim();
+        const saleId = (this.invoice_pos && this.invoice_pos.sale && this.invoice_pos.sale.id) || null;
+
+        if (!enabled || !ip || !saleId) return Promise.resolve({ ok: false, configured: false });
+
+        return axios.post('direct_network_print/' + saleId)
+          .then((response) => {
+            if (response && response.data && response.data.success) {
+              try {
+                this.makeToast && this.makeToast(
+                  'success',
+                  this.$t ? this.$t('Sent_to_network_printer') || 'Sent to network printer' : 'Sent to network printer',
+                  this.$t ? this.$t('Success') : 'Success'
+                );
+              } catch (_) {}
+              return { ok: true };
+            }
+            const message = (response && response.data && response.data.message) || 'Network printer error';
+            return { ok: false, configured: true, message };
+          })
+          .catch((err) => {
+            const message = (err && err.response && err.response.data && err.response.data.message) || (err && err.message) || 'Network printer unreachable';
+            return { ok: false, configured: true, message };
+          });
+      } catch (e) {
+        return Promise.resolve({ ok: false, configured: false });
+      }
+    },
     print_pos(opts = {}) {
+      // Direct Network Printing: when enabled, ALWAYS go through the network
+      // printer and never fall back to the browser print popup. On failure
+      // we surface a toast so the user knows printing didn't reach the
+      // device. Only when DNP is disabled do we use the browser flow.
+      const ps = this.pos_settings || {};
+      const dnpEnabled = ps.direct_network_printing === true || ps.direct_network_printing === 1 || ps.direct_network_printing === '1';
+      if (dnpEnabled && !opts.__skipDirectNetwork) {
+        this.tryDirectNetworkPrint().then((result) => {
+          if (result && result.ok) {
+            if (this.onlineReloadAfterSale && typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+              this.onlineReloadAfterSale = false;
+              this.onlineReloadModalVisible = false;
+              try { window.location.reload(); } catch (e) {}
+            }
+            return;
+          }
+          if (result && result.configured) {
+            try {
+              this.makeToast && this.makeToast(
+                'danger',
+                (this.$t ? this.$t('Network_print_failed') || 'Network print failed' : 'Network print failed') + ': ' + (result.message || ''),
+                this.$t ? this.$t('Failed') : 'Failed'
+              );
+            } catch (_) {}
+            // Honor post-print reload even when print failed, to match prior UX.
+            if (this.onlineReloadAfterSale && typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+              this.onlineReloadAfterSale = false;
+              this.onlineReloadModalVisible = false;
+              try { window.location.reload(); } catch (e) {}
+            }
+            return;
+          }
+          // DNP not actually configured (no IP / no saleId): fall back to browser.
+          this.print_pos({ ...opts, __skipDirectNetwork: true });
+        });
+        return;
+      }
+
       if (typeof window !== 'undefined' && (window.innerWidth <= 768 || window.matchMedia('(max-width: 768px)').matches)) {
         return this.print_pos_mobile();
       }
       // Try to grab existing DOM markup; if not present, we will not print here.
       var el = document.getElementById('invoice-POS');
       if (!el) { return; }
+      // Gate the browser-print snapshot on QR readiness: canvas pixel data
+      // is lost on innerHTML clone; only the data-URL <img> survives.
+      this.awaitQrReady().then(() => {
+        this._writePrintWindow(el);
+      });
+    },
+
+    _writePrintWindow(el) {
       var divContents = el.innerHTML;
       var a = window.open('', '', 'height=600,width=480');
       if (!a) { return; }
@@ -5408,15 +8083,37 @@ export default {
       }, 300);
     },
 
-    // Mobile-friendly print via hidden iframe (avoids popup blockers)
+    // Mobile-friendly print via hidden iframe (avoids popup blockers).
+    // Gated on awaitQrReady() — the iframe receives a clone of #invoice-POS
+    // via innerHTML, and a <canvas>'s pixel data does not survive that
+    // clone. Only the data-URL <img> created by ensureQrImg() does, so we
+    // must wait for that conversion before snapshotting.
     print_pos_mobile() {
+      this.awaitQrReady().then(() => this._print_pos_mobile_impl());
+    },
+
+    _print_pos_mobile_impl() {
       try {
         const el = document.getElementById('invoice-POS');
         if (!el) { return; }
         const bodyClass = this.currentReceiptPaperSizeClass || '';
+        // Inline QR styles as a safety net: if /css/pos_print.css is delayed
+        // on mobile, these rules still hide the (blank, post-clone) <canvas>
+        // and force the data-URL <img> to render at the correct size — so the
+        // QR is never invisible just because the external stylesheet hasn't
+        // arrived by the time print() fires.
+        const inlineQrStyles = `
+          #invoice-POS .receipt-qr-row{display:flex;flex-direction:row;flex-wrap:nowrap;justify-content:center;align-items:flex-start;gap:10px;width:100%;margin-top:8px;}
+          #invoice-POS .receipt-qr-block{display:flex;flex-direction:column;align-items:center;flex:0 0 auto;width:100px;margin:0;}
+          #invoice-POS .receipt-qr-title{font-weight:700;font-size:10px;letter-spacing:1px;text-transform:uppercase;text-align:center;margin:0 0 4px;line-height:1.2;display:block;width:100%;}
+          #invoice-POS .receipt-qr-canvas{display:flex;justify-content:center;align-items:center;width:100px;height:100px;margin:0 auto;}
+          #invoice-POS .receipt-qr-canvas img{display:block !important;margin:0 auto !important;width:100px !important;height:100px !important;max-width:100px !important;}
+          #invoice-POS .receipt-qr-canvas canvas,#invoice-POS .receipt-qr-canvas table{display:none !important;}
+        `;
         const html = `<!doctype html><html><head>
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <link rel="stylesheet" href="/css/pos_print.css">
+          <link rel="stylesheet" href="/css/pos_print.css" id="pos-print-css">
+          <style>${inlineQrStyles}</style>
         </head><body class="${bodyClass}"><div id="invoice-POS">${el.innerHTML}</div></body></html>`;
 
         const iframe = document.createElement('iframe');
@@ -5435,7 +8132,10 @@ export default {
         doc.close();
 
         const vm = this;
+        let printed = false;
         const doPrint = () => {
+          if (printed) return;
+          printed = true;
           try { (iframe.contentWindow || iframe).focus(); } catch(e) {}
           try { (iframe.contentWindow || iframe).print(); } catch(e) {}
           setTimeout(() => {
@@ -5449,8 +8149,53 @@ export default {
           }, 1500);
         };
 
-        // Give time for stylesheet to load
-        setTimeout(doPrint, 500);
+        // Wait for the external stylesheet AND every <img> in the iframe (the
+        // QR data-URL imgs and the logo) to be ready before printing. A flat
+        // setTimeout fires before slow mobile networks finish loading the CSS,
+        // which leaves the QR styled by browser defaults (and qrcode.js' CDN
+        // <img> with `display:none`) — i.e. invisible on the printed page.
+        const waitForReady = () => {
+          const win = iframe.contentWindow;
+          const idoc = win ? win.document : null;
+          if (!idoc) { return doPrint(); }
+
+          const cssReady = new Promise((resolve) => {
+            const link = idoc.getElementById('pos-print-css');
+            if (!link) return resolve();
+            // Already loaded (cached): sheet is accessible.
+            try { if (link.sheet) return resolve(); } catch (e) {}
+            link.addEventListener('load', () => resolve(), { once: true });
+            link.addEventListener('error', () => resolve(), { once: true });
+          });
+
+          const imgsReady = new Promise((resolve) => {
+            const imgs = idoc.querySelectorAll('img');
+            if (!imgs || !imgs.length) return resolve();
+            let pending = 0;
+            imgs.forEach((im) => {
+              if (im.complete && im.naturalWidth > 0) return;
+              pending++;
+              const done = () => {
+                pending--;
+                if (pending <= 0) resolve();
+              };
+              im.addEventListener('load', done, { once: true });
+              im.addEventListener('error', done, { once: true });
+            });
+            if (pending === 0) resolve();
+          });
+
+          // Hard ceiling so we always print, even if something hangs.
+          const safety = new Promise((resolve) => setTimeout(resolve, 1500));
+
+          Promise.race([
+            Promise.all([cssReady, imgsReady]),
+            safety
+          ]).then(doPrint);
+        };
+
+        // Give the iframe a tick to commit the written document, then gate.
+        setTimeout(waitForReady, 50);
       } catch(e) {}
     },
     // Print without relying on the modal being shown
@@ -5497,10 +8242,8 @@ export default {
         try { this.invoice_pos.setting = normalizedSetting || {}; } catch (e) {}
         try { this.$set(this.invoice_pos, 'symbol', symbol); } catch (e) { try { this.invoice_pos.symbol = symbol; } catch(_) {} }
         try { this.invoice_pos.zatca_qr = zatca_qr; } catch (e) {}
+        try { this.public_invoice_url = (data && data.public_invoice_url) ? data.public_invoice_url : ''; } catch (e) {}
         try { this.payments = payments; } catch (e) {}
-
-        // Ensure QR (if enabled) is rendered before printing
-        try { this.$nextTick(() => { try { this.renderZatcaQrPos(); } catch(e) {} }); } catch (e) {}
 
         // Respect "Print Invoice automatically" POS setting for offline / data-driven printing.
         // If auto-print is disabled, just show the invoice modal and let the user print manually.
@@ -5524,18 +8267,25 @@ export default {
         // If auto-print is disabled, just ensure the invoice modal/DOM is available and skip printing.
         if (!autoPrintable) {
           try { this.$bvModal && this.$bvModal.show && this.$bvModal.show('Show_invoice'); } catch(e) {}
+          // Still kick off QR rendering so the on-screen modal shows the codes.
+          try { this.$nextTick(() => { this.awaitQrReady(); }); } catch (e) {}
         } else {
-          // Wait for Vue to render invoice values into #invoice-POS
+          // Wait for Vue to render invoice values into #invoice-POS, then for
+          // QR canvas → <img> conversion to finish, before printing. The
+          // print iframe snapshots innerHTML, and a <canvas>'s pixel data
+          // does not survive that clone — only the data-URL <img> does.
           try {
             this.$nextTick(() => {
               const el = (typeof document !== 'undefined') ? document.getElementById('invoice-POS') : null;
               if (!el) {
                 // As a fallback, show the modal once so its DOM is guaranteed to exist, then print.
                 try { this.$bvModal && this.$bvModal.show && this.$bvModal.show('Show_invoice'); } catch(e) {}
-                setTimeout(doPrint, 300);
+                this.$nextTick(() => {
+                  this.awaitQrReady().then(doPrint);
+                });
                 return;
               }
-              doPrint();
+              this.awaitQrReady().then(doPrint);
             });
           } catch (e) {
             doPrint();
@@ -5586,6 +8336,17 @@ export default {
                 this.invoice_format = merged.invoice_format;
               } else {
                 this.invoice_format = 'thermal';
+              }
+              // Offline sync toggle (System Settings → System tab). When the admin
+              // disables it, the POS always behaves as online and skips the
+              // offline UI/queue.
+              if (typeof merged.offline_sync_enabled !== 'undefined') {
+                this.offlineSyncEnabled = merged.offline_sync_enabled === true
+                  || merged.offline_sync_enabled === 1
+                  || merged.offline_sync_enabled === '1';
+              }
+              if (!this.offlineSyncEnabled) {
+                this.isOnline = true;
               }
               // Cache for offline usage even if the page later goes offline
               try { localStorage.setItem('pos_receipt_company_setting', JSON.stringify(merged)); } catch (e) {}
@@ -5702,6 +8463,11 @@ export default {
                 }
                 if (setting) {
                   this.invoice_pos.setting = { ...(this.invoice_pos && this.invoice_pos.setting ? this.invoice_pos.setting : {}), ...setting };
+                  if (typeof setting.offline_sync_enabled !== 'undefined') {
+                    this.offlineSyncEnabled = setting.offline_sync_enabled === true
+                      || setting.offline_sync_enabled === 1
+                      || setting.offline_sync_enabled === '1';
+                  }
                 }
               } catch (e) {}
 
@@ -5732,6 +8498,16 @@ export default {
         });
     },
     onModernPaymentSuccess(evt) {
+      // For ONLINE sales through ModernPaymentModal, the sale response carries
+      // authoritative stock for the items just sold. Patch it into the grid
+      // immediately so the cashier sees correct quantities without waiting
+      // for the next delta-sync tick.
+      try {
+        if (evt && !evt.offline) {
+          this.applyStockUpdate(evt.updated_stock, evt.server_time);
+        }
+      } catch (e) {}
+
       // If this was an offline-queued sale, build a local invoice and print it
       try {
         if (evt && evt.offline && evt.payload) {
@@ -5791,7 +8567,9 @@ export default {
             unit_sale: d.unitSale || d.unit_sale || '',
             total: d.subtotal != null ? d.subtotal : (d.total != null ? d.total : (d.Net_price || 0) * (d.quantity || 0)),
             is_imei: d.is_imei,
-            imei_number: d.imei_number
+            imei_number: d.imei_number,
+            pack_name: d.pack_name || null,
+            pack_multiplier: d.pack_multiplier != null ? d.pack_multiplier : 1
           })) : [];
 
           // Map payments into invoice shape
@@ -5879,6 +8657,15 @@ export default {
     },
     // ---------- Offline & sync helpers ----------
     initOfflineStatus() {
+      // If the admin disabled offline sync in System Settings, force the POS
+      // to always report online so the offline UI / sale queueing is skipped.
+      if (!this.offlineSyncEnabled) {
+        this.isOnline = true;
+        this.offlineSyncInProgress = false;
+        this.offlineLastSyncError = null;
+        this.offlineSalesCount = 0;
+        return;
+      }
       if (typeof window === 'undefined') {
         this.isOnline = true;
         this.offlineSyncInProgress = false;
@@ -5978,6 +8765,13 @@ export default {
       // the sync once per online event, which prevents duplicate submissions.
     },
     handleOffline() {
+      // Respect the System Settings → Offline Sync toggle: when disabled, keep
+      // the POS in online mode so the offline UI / queue is bypassed and any
+      // sale attempt will surface the network error directly.
+      if (!this.offlineSyncEnabled) {
+        this.isOnline = true;
+        return;
+      }
       this.isOnline = false;
       // Reset reachability so the next successful ping can trigger reconnect UX.
       this.backendReachable = false;
@@ -6049,6 +8843,12 @@ export default {
           if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
             try { window.location.reload(); } catch (e) {}
           }
+        } else {
+          // Offline sales that just flushed to the server decremented stock
+          // on the backend. Proactively pull a delta so the grid reflects
+          // those changes immediately (the periodic timer would eventually
+          // catch up, but waiting ~30s is unnecessary here).
+          try { this.syncProductsDelta(); } catch (e) {}
         }
       } else if (lastError) {
         const errDetail = String(lastError || '');
@@ -6081,7 +8881,7 @@ export default {
       if (typeof window !== 'undefined') {
         try {
           if (window.navigator && window.navigator.onLine === false) {
-            this.isOnline = false;
+            if (this.offlineSyncEnabled) this.isOnline = false;
             return;
           }
         } catch (e) {}
@@ -6174,7 +8974,7 @@ export default {
             if (typeof window !== 'undefined') {
               try {
                 if (window.navigator && window.navigator.onLine === false) {
-                  this.isOnline = false;
+                  if (this.offlineSyncEnabled) this.isOnline = false;
                 }
               } catch (e) {}
             }
@@ -6227,6 +9027,10 @@ export default {
     },
     // Ensure all non-service items have sufficient stock before proceeding to payment
     verifyAllItemsInStock() {
+      // Overselling Control: when ON, payment is allowed regardless of stock.
+      if (this.isOversellingAllowed) {
+        return { ok: true, productName: null };
+      }
       for (let i = 0; i < this.details.length; i++) {
         const d = this.details[i];
         if (d && d.product_type !== 'is_service') {
@@ -6239,6 +9043,91 @@ export default {
       }
       return { ok: true, productName: null };
     },
+    // Open the POS product-return modal (look up an existing sale, return its lines).
+    openReturnModal() {
+      this.$refs.posReturnModal.open();
+    },
+    // ===== Calculator =====
+    openCalculator() {
+      this.calcClear();
+      this.$bvModal.show('pos_calculator');
+    },
+    calcClear() {
+      this.calc.display = '0';
+      this.calc.expression = '';
+      this.calc.operator = null;
+      this.calc.operand = null;
+      this.calc.waiting = false;
+    },
+    calcDigit(d) {
+      if (this.calc.waiting) {
+        this.calc.display = d;
+        this.calc.waiting = false;
+      } else {
+        this.calc.display = this.calc.display === '0' ? d : this.calc.display + d;
+      }
+    },
+    calcDot() {
+      if (this.calc.waiting) {
+        this.calc.display = '0.';
+        this.calc.waiting = false;
+      } else if (!this.calc.display.includes('.')) {
+        this.calc.display += '.';
+      }
+    },
+    calcBackspace() {
+      if (this.calc.waiting) return;
+      this.calc.display = this.calc.display.length > 1
+        ? this.calc.display.slice(0, -1)
+        : '0';
+    },
+    calcPercent() {
+      this.calc.display = this.calcFormat(parseFloat(this.calc.display) / 100);
+    },
+    calcCompute(a, b, op) {
+      switch (op) {
+        case '+': return a + b;
+        case '-': return a - b;
+        case '*': return a * b;
+        case '/': return b === 0 ? 0 : a / b;
+        default: return b;
+      }
+    },
+    calcFormat(n) {
+      if (!isFinite(n)) return '0';
+      // Trim floating-point noise, keep up to 10 significant digits.
+      return parseFloat(n.toPrecision(12)).toString();
+    },
+    calcOperator(op) {
+      const current = parseFloat(this.calc.display);
+      if (this.calc.operator && !this.calc.waiting) {
+        const result = this.calcCompute(this.calc.operand, current, this.calc.operator);
+        this.calc.operand = result;
+        this.calc.display = this.calcFormat(result);
+      } else {
+        this.calc.operand = current;
+      }
+      this.calc.operator = op;
+      this.calc.waiting = true;
+      const sym = { '+': '+', '-': '−', '*': '×', '/': '÷' }[op];
+      this.calc.expression = this.calcFormat(this.calc.operand) + ' ' + sym;
+    },
+    calcEquals() {
+      if (this.calc.operator === null) return;
+      const current = parseFloat(this.calc.display);
+      const result = this.calcCompute(this.calc.operand, current, this.calc.operator);
+      this.calc.expression = '';
+      this.calc.display = this.calcFormat(result);
+      this.calc.operand = null;
+      this.calc.operator = null;
+      this.calc.waiting = true;
+    },
+    // After a return is created: refresh stock so the products grid reflects restocked qty.
+    onReturnSuccess() {
+      if (typeof this.getProducts === "function") {
+        this.getProducts();
+      }
+    },
     openModernPaymentModal() {
       // Guard: client and warehouse must be selected
       if (!this.selectedClientId) {
@@ -6249,6 +9138,12 @@ export default {
       if (!this.sale || !this.sale.warehouse_id) {
         const msg = this.$t ? this.$t('SelectWarehouse') : 'Please select a warehouse before paying.';
         this.makeToast && this.makeToast('warning', msg, this.$t ? this.$t('Warning') : 'Warning');
+        return;
+      }
+      // Guard: batch validation — every batch-tracked line must have a complete, valid batch allocation.
+      const gate = this.payNowBatchGate;
+      if (gate && gate.blocked) {
+        this.makeToast('danger', gate.reason, this.$t ? this.$t('Failed') : 'Failed');
         return;
       }
       // Guard: stock validation before opening payment modal
@@ -6271,6 +9166,36 @@ export default {
         notes: this.selectedClientId ? `Payment for Customer #${this.selectedClientId}` : 'POS Payment'
       });
     },
+
+    // F9 entry point: re-open the receipt modal for the most recent
+    // completed sale. The shared print_pos() helper alone requires the
+    // #invoice-POS DOM node to already exist, so this routes through
+    // Invoice_POS() which fetches the sale and renders the modal first.
+    print_last_receipt() {
+      if (!this.last_sale_id) {
+        try {
+          this.makeToast && this.makeToast(
+            'warning',
+            this.$t ? (this.$t('No_Recent_Receipt') || 'No recent receipt to print') : 'No recent receipt to print',
+            this.$t ? this.$t('Warning') : 'Warning'
+          );
+        } catch (e) {}
+        return;
+      }
+      try { this.Invoice_POS(this.last_sale_id); } catch (e) {}
+    },
+
+    // ESC entry point (replaces the old direct Reset_Pos call). Opens a
+    // confirmation modal so cashiers can choose to clear the cart or
+    // hold it as a draft, instead of accidentally wiping work.
+    confirmClearCart() {
+      if (!this.details || !this.details.length) return;
+      try {
+        if (this.$bvModal && typeof this.$bvModal.show === 'function') {
+          this.$bvModal.show('pos-confirm-clear-cart');
+        }
+      } catch (e) {}
+    },
   },
   created() {
     // Clear cached POS data on page reload when online to avoid stale/outdated data
@@ -6286,6 +9211,23 @@ export default {
       // Ignore errors during cache clearing
     }
     
+    // Preload the offline-sync toggle from the cached company setting so the
+    // POS knows upfront whether to skip the offline UI. Without this, a brief
+    // window between initOfflineStatus() and GetElementsPos() resolving would
+    // show an "offline" indicator when navigator.onLine reports false on a
+    // machine with no internet but a reachable local server (Laragon/XAMPP).
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('pos_receipt_company_setting') : null;
+      if (raw) {
+        const cached = JSON.parse(raw);
+        if (cached && typeof cached.offline_sync_enabled !== 'undefined') {
+          this.offlineSyncEnabled = cached.offline_sync_enabled === true
+            || cached.offline_sync_enabled === 1
+            || cached.offline_sync_enabled === '1';
+        }
+      }
+    } catch (e) {}
+
     this.initOfflineStatus();
     // When browser signal flips POS to online, immediately confirm backend
     // reachability and run the same reconnect flow as the browser "online"
@@ -6363,7 +9305,7 @@ export default {
           return;
         }
         this.paymentLines = [{
-          amount:          parseFloat(this.GrandTotal.toFixed(2)),
+          amount:          parseFloat(this.GrandTotal.toFixed(this.priceDecimals)),
           payment_method_id:       2,
         }];
         this.globalPaymentNote = '';
@@ -6398,8 +9340,35 @@ export default {
       }
     } catch (e) {}
 
+    // ---------- Incremental stock delta sync ----------
+    // Periodically ask the backend for just the product_warehouse rows that
+    // changed since our last sync. Keeps stock coherent when other cashiers
+    // sell the same items without re-fetching the whole catalog.
+    try {
+      if (typeof window !== 'undefined') {
+        this._productsDeltaTimer = setInterval(() => {
+          try { this.syncProductsDelta(); } catch (e) {}
+        }, 30000);
+        this._onProductsDeltaVisibility = () => {
+          try {
+            if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+              this.syncProductsDelta();
+            }
+          } catch (e) {}
+        };
+        if (typeof document !== 'undefined' && document.addEventListener) {
+          document.addEventListener('visibilitychange', this._onProductsDeltaVisibility);
+        }
+      }
+    } catch (e) {}
+
   },
   beforeDestroy() {
+    try {
+      if (typeof document !== 'undefined' && document.documentElement) {
+        document.documentElement.classList.remove('pos-active');
+      }
+    } catch (e) {}
     try {
       if (typeof window !== 'undefined') {
         window.removeEventListener('online', this.handleOnline);
@@ -6418,11 +9387,50 @@ export default {
         window.Fire.$off('offline-sync:auto-result', this.handleAutoOfflineSyncResult);
       }
     } catch (e) {}
+    // Stop the incremental stock delta sync timer / visibility listener.
+    try {
+      if (this._productsDeltaTimer) {
+        clearInterval(this._productsDeltaTimer);
+        this._productsDeltaTimer = null;
+      }
+    } catch (e) {}
+    try {
+      if (this._onProductsDeltaVisibility && typeof document !== 'undefined' && document.removeEventListener) {
+        document.removeEventListener('visibilitychange', this._onProductsDeltaVisibility);
+        this._onProductsDeltaVisibility = null;
+      }
+    } catch (e) {}
   }
 };
 </script>
-
 <style scoped lang="scss">
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
+/* ============================================
+   REFINED CLASSIC — DESIGN TOKENS
+   Sourced from POS.html visual reference.
+   Scoped to .pos-codecanyon so they don't leak.
+   ============================================ */
+.pos-codecanyon {
+  --accent: #6f53d9;
+  --accent-soft: #ece9fb;
+  --accent-tint: #f5f3fd;
+  --accent-shadow: rgba(111, 83, 217, 0.32);
+  --bg: #f7f7fb;
+  --bg-deep: #f1f1f6;
+  --surface: #ffffff;
+  --soft: #f3f3f7;
+  --line: #e6e6ec;
+  --line-strong: #d8d8e0;
+  --ink: #1f1f2c;
+  --ink-2: #54546a;
+  --ink-3: #8d8da0;
+  --danger: #d64545;
+  --success: #2fae5e;
+  --success-soft: #eaf7ef;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+}
 
 // Color Palette & Typography
 $color-bg-light: #f8f9fb;
@@ -6437,7 +9445,7 @@ $color-success: #10b981;
 $color-warning: #f59e0b;
 $color-danger: #ef4444;
 
-$font-family-primary: 'Inter', 'Poppins', 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+$font-family-primary: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 $font-size-xs: 12px;
 $font-size-sm: 14px;
 $font-size-base: 16px;
@@ -6955,7 +9963,8 @@ $transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   grid-template-areas:
     "header header"
     "sku sku"
-    "qty price";
+    "qty price"
+    "batches batches";
 
   &:hover {
     border-color: #667eea;
@@ -7060,6 +10069,130 @@ $transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     font-size: 10px;
     color: $color-text-tertiary;
     font-weight: 500;
+  }
+
+  .item-batches-panel {
+    grid-area: batches;
+    margin-top: 8px;
+    border: 1px solid #e0e7ff;
+    border-radius: 8px;
+    background: #f8faff;
+    overflow: visible;
+
+    .item-batches-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      background: #4f46e5;
+      color: #ffffff;
+      border-radius: 8px 8px 0 0;
+    }
+
+    .item-batches-title {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .item-batches-count {
+      margin-left: 8px;
+      padding: 1px 7px;
+      background: rgba(255, 255, 255, 0.22);
+      border-radius: 10px;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    .item-batches-add-btn {
+      padding: 3px 10px;
+      background: #ffffff;
+      color: #4f46e5;
+      border: none;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .item-batches-state {
+      padding: 8px 10px;
+      font-size: 11px;
+      color: #6b7280;
+      text-align: center;
+    }
+
+    .item-batches-error {
+      color: #b91c1c;
+      background: #fef2f2;
+    }
+
+    .item-batches-hint {
+      color: #4b5563;
+      font-style: italic;
+    }
+
+    .item-batches-list {
+      padding: 6px;
+    }
+
+    .item-batch-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 0;
+
+      + .item-batch-row {
+        border-top: 1px dashed #e0e7ff;
+      }
+    }
+
+    .item-batch-select {
+      flex: 1;
+      min-width: 0;
+      font-size: 11px;
+    }
+
+    .item-batch-qty {
+      width: 70px;
+      padding: 4px 6px;
+      font-size: 12px;
+      text-align: right;
+      border: 1px solid #d1d5db;
+      border-radius: 5px;
+      height: 30px;
+    }
+
+    .item-batch-remove {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #fef2f2;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    .item-batches-warning {
+      padding: 6px 10px;
+      background: #fef3c7;
+      color: #92400e;
+      font-size: 10.5px;
+      font-weight: 600;
+      border-top: 1px solid #fde68a;
+      border-radius: 0 0 8px 8px;
+    }
   }
 
 .item-qty-section {
@@ -7216,8 +10349,8 @@ $transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   label {
     display: block;
     font-size: 10px;
-    font-weight: 600;
-    color: $color-text-secondary;
+    font-weight: 700;
+    color: $color-text-primary;
     text-transform: uppercase;
     letter-spacing: 0.3px;
     margin-bottom: 3px;
@@ -8015,42 +11148,1886 @@ $transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   z-index: 2;
 }
 
-/* Today Sales modal */
-.today-sales-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+/* ============================================
+   TODAY SALES MODAL — modern UI
+   (modal-wrapper overrides live in the global <style> block at the
+   end of the file; teleported modals are outside scoped style scope.)
+   ============================================ */
+
+.ts-modal-body {
+  display: flex;
+  flex-direction: column;
 }
 
-.ts-card {
+/* ---- Hero ---- */
+.ts-hero {
+  position: relative;
+  padding: 22px 24px 24px;
+  background:
+    radial-gradient(1200px 200px at -10% -40%, rgba(255,255,255,0.18), transparent 60%),
+    radial-gradient(900px 220px at 110% 0%, rgba(255,255,255,0.14), transparent 55%),
+    linear-gradient(135deg, #6f53d9 0%, #8a6cf0 45%, #b58cff 100%);
+  color: #fff;
+  overflow: hidden;
+}
+.ts-hero::after {
+  content: "";
+  position: absolute;
+  inset: auto -40px -60px auto;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0) 70%);
+  pointer-events: none;
+}
+
+.ts-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 150ms ease, transform 150ms ease;
+  z-index: 2;
+  i { font-size: 16px; }
+  svg { width: 16px; height: 16px; }
+  &:hover { background: rgba(255, 255, 255, 0.28); transform: rotate(90deg); }
+}
+
+.ts-hero-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.ts-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255,255,255,0.85);
+  letter-spacing: 0.2px;
+  i { font-size: 13px; }
+  svg { width: 13px; height: 13px; }
+}
+.ts-hero-heading {
+  margin-top: 4px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+.ts-hero-amount-wrap {
+  position: relative;
+  z-index: 1;
+  margin-bottom: 18px;
+}
+.ts-hero-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255,255,255,0.8);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+.ts-hero-amount {
+  margin-top: 4px;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+  font-feature-settings: "tnum";
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-hero-stats {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 14px;
+  align-items: stretch;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255,255,255,0.14);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255,255,255,0.18);
+}
+.ts-hero-stat {
   display: flex;
   align-items: center;
-  gap: 12px;
-  border: 1px solid $color-border-light;
+  gap: 10px;
+  min-width: 0;
+}
+.ts-hero-stat-icon {
+  width: 38px;
+  height: 38px;
   border-radius: 10px;
-  padding: 12px;
-  background: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 38px;
+  color: #fff;
+  background: rgba(255,255,255,0.22);
+  i { font-size: 18px; }
+  svg { width: 18px; height: 18px; }
+  &.paid { background: linear-gradient(135deg, #10b981, #34d399); }
+  &.due  { background: linear-gradient(135deg, #f59e0b, #fbbf24); }
+}
+.ts-hero-stat-info { min-width: 0; display: flex; flex-direction: column; }
+.ts-hero-stat-label {
+  font-size: 11px;
+  color: rgba(255,255,255,0.85);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ts-hero-stat-val {
+  margin-top: 2px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+  font-feature-settings: "tnum";
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ts-hero-divider {
+  width: 1px;
+  background: rgba(255,255,255,0.22);
 }
 
-.ts-icon {
-  width: 40px;
-  height: 40px;
+/* ---- Section ---- */
+.ts-section {
+  padding: 18px 20px 20px;
+}
+.ts-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.ts-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: $color-text-primary;
+  letter-spacing: 0.1px;
+  i { font-size: 15px; color: #6f53d9; }
+  svg { width: 15px; height: 15px; color: #6f53d9; }
+}
+.ts-section-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: $color-text-tertiary;
+  font-feature-settings: "tnum";
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-methods {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ts-method {
+  display: grid;
+  grid-template-columns: 38px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid $color-border-light;
+  border-radius: 12px;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+.ts-method:hover {
+  border-color: rgba(111, 83, 217, 0.35);
+  box-shadow: 0 4px 14px -8px rgba(111, 83, 217, 0.45);
+  transform: translateY(-1px);
+}
+.ts-method-icon {
+  width: 38px;
+  height: 38px;
   border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(111,83,217,0.12), rgba(138,108,240,0.12));
+  color: #6f53d9;
+  i { font-size: 18px; }
+  svg { width: 18px; height: 18px; }
+}
+.ts-method-body { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ts-method-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ts-method-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: $color-text-primary;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ts-method-amount {
+  font-size: 14px;
+  font-weight: 700;
+  color: $color-text-primary;
+  font-feature-settings: "tnum";
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ts-method-bar-wrap {
+  height: 6px;
+  border-radius: 999px;
+  background: #eef0f5;
+  overflow: hidden;
+}
+.ts-method-bar {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6f53d9, #8a6cf0, #b58cff);
+  transition: width 400ms cubic-bezier(.4, 0, .2, 1);
+  min-width: 2%;
+}
+
+/* ---- Empty state ---- */
+.ts-empty {
+  padding: 32px 24px 36px;
+  text-align: center;
+  color: $color-text-tertiary;
+}
+.ts-empty-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 10px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(111, 83, 217, 0.08);
+  color: #6f53d9;
+  i { font-size: 24px; }
+  svg { width: 24px; height: 24px; }
+}
+.ts-empty-text { font-size: 13px; font-weight: 500; }
+
+/* ---- Responsive ---- */
+@media (max-width: 540px) {
+  .ts-hero { padding: 18px 18px 20px; }
+  .ts-hero-amount { font-size: 28px; }
+  .ts-hero-stats {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .ts-hero-divider {
+    width: 100%;
+    height: 1px;
+  }
+  .ts-section { padding: 14px 16px 18px; }
+}
+
+/* ============================================
+   POS SETTINGS MODAL — modern UI
+   (wrapper overrides live in the global <style> at end of file)
+   ============================================ */
+.ps-modal-body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Hero */
+.ps-hero {
+  position: relative;
+  padding: 22px 24px 22px;
+  background:
+    radial-gradient(1200px 200px at -10% -40%, rgba(255,255,255,0.18), transparent 60%),
+    radial-gradient(900px 220px at 110% 0%, rgba(255,255,255,0.14), transparent 55%),
+    linear-gradient(135deg, #6f53d9 0%, #8a6cf0 45%, #b58cff 100%);
+  color: #fff;
+  overflow: hidden;
+}
+.ps-hero::after {
+  content: "";
+  position: absolute;
+  inset: auto -40px -60px auto;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0) 70%);
+  pointer-events: none;
+}
+.ps-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 0;
+  background: rgba(255,255,255,0.18);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 150ms ease, transform 150ms ease;
+  z-index: 2;
+  i { font-size: 16px; }
+  svg { width: 16px; height: 16px; }
+  &:hover { background: rgba(255,255,255,0.28); transform: rotate(90deg); }
+}
+.ps-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255,255,255,0.85);
+  letter-spacing: 0.2px;
+  i { font-size: 13px; }
+  svg { width: 13px; height: 13px; }
+}
+.ps-hero-heading {
+  margin-top: 4px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+}
+.ps-hero-sub {
+  margin-top: 6px;
+  font-size: 13px;
+  color: rgba(255,255,255,0.85);
+  max-width: 480px;
+  line-height: 1.45;
+}
+
+/* Loading state */
+.ps-loading {
+  padding: 48px 24px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #fff;
 }
-.ts-icon i { font-size: 18px; }
-.ts-icon.primary { background: #667eea; }
-.ts-icon.success { background: #10b981; }
-.ts-icon.warning { background: #f59e0b; }
-.ts-icon.info { background: #3b82f6; }
-.ts-icon.danger { background: #ef4444; }
 
-.ts-content { display: flex; flex-direction: column; }
-.ts-label { font-size: 12px; color: $color-text-tertiary; }
-.ts-value { font-weight: 700; color: $color-text-primary; }
+/* Sections */
+.ps-section {
+  padding: 18px 24px;
+  border-bottom: 1px solid #ececf3;
+  background: #fff;
+}
+.ps-section:last-of-type { border-bottom: 0; }
+.ps-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: $color-text-primary;
+  margin-bottom: 12px;
+  letter-spacing: 0.1px;
+  text-transform: uppercase;
+  i { font-size: 15px; color: #6f53d9; }
+  svg { width: 15px; height: 15px; color: #6f53d9; }
+}
+
+.ps-help-banner {
+  font-size: 12px;
+  color: $color-text-tertiary;
+  background: rgba(111,83,217,0.06);
+  border: 1px solid rgba(111,83,217,0.15);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  line-height: 1.5;
+}
+
+/* Toggle grid */
+.ps-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 640px) {
+  .ps-grid { grid-template-columns: 1fr; }
+}
+
+.ps-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid $color-border-light;
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+  margin: 0;
+}
+.ps-toggle:hover {
+  border-color: rgba(111,83,217,0.35);
+  box-shadow: 0 4px 14px -8px rgba(111,83,217,0.45);
+  transform: translateY(-1px);
+}
+.ps-toggle-info { min-width: 0; flex: 1 1 auto; }
+.ps-toggle-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: $color-text-primary;
+  line-height: 1.3;
+}
+.ps-toggle-help {
+  font-size: 11.5px;
+  color: $color-text-tertiary;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+
+/* Custom switch */
+.ps-switch {
+  position: relative;
+  display: inline-block;
+  width: 40px;
+  height: 22px;
+  flex: 0 0 40px;
+}
+.ps-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+.ps-switch-slider {
+  position: absolute;
+  inset: 0;
+  background: #d8d8e3;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 200ms ease;
+}
+.ps-switch-slider::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  transition: transform 200ms cubic-bezier(.4,0,.2,1);
+}
+.ps-switch input:checked + .ps-switch-slider {
+  background: linear-gradient(135deg, #6f53d9, #8a6cf0);
+}
+.ps-switch input:checked + .ps-switch-slider::before {
+  transform: translateX(18px);
+}
+.ps-switch input:focus-visible + .ps-switch-slider {
+  outline: 2px solid rgba(111,83,217,0.45);
+  outline-offset: 2px;
+}
+
+/* Fields */
+.ps-field { margin-top: 14px; }
+.ps-field-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: $color-text-secondary;
+  margin-bottom: 6px;
+}
+.ps-field-help {
+  font-size: 11.5px;
+  color: $color-text-tertiary;
+  margin-top: 4px;
+}
+::v-deep(.ps-input) {
+  border-radius: 10px;
+  border: 1px solid $color-border-light;
+  padding: 8px 12px;
+  font-size: 13px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+::v-deep(.ps-input:focus) {
+  border-color: #6f53d9;
+  box-shadow: 0 0 0 3px rgba(111,83,217,0.15);
+}
+
+/* Footer */
+.ps-footer {
+  padding: 14px 24px 18px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  background: #f7f7fb;
+  border-top: 1px solid #ececf3;
+}
+.ps-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 18px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 150ms ease, box-shadow 150ms ease, background 150ms ease, border-color 150ms ease;
+  i { font-size: 14px; }
+  svg { width: 14px; height: 14px; }
+  &:disabled { opacity: 0.65; cursor: not-allowed; }
+}
+.ps-btn-secondary {
+  background: #fff;
+  color: $color-text-secondary;
+  border-color: $color-border-light;
+  &:hover:not(:disabled) {
+    background: #f3f3f9;
+    border-color: #c8c8d6;
+  }
+}
+.ps-btn-primary {
+  background: linear-gradient(135deg, #6f53d9, #8a6cf0);
+  color: #fff;
+  &:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px -6px rgba(111,83,217,0.6);
+  }
+}
+
+/* ============================================
+   CATEGORIES — trigger button + slide-in drawer
+   ============================================ */
+.pos-cat-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 8px 0 10px;
+  min-width: 150px;
+  max-width: 200px;
+  border-radius: 10px;
+  border: 1px solid #e6e6ec;
+  background: #ffffff;
+  color: $color-text-primary;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+
+  .pos-cat-trigger-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    background: linear-gradient(135deg, rgba(111,83,217,0.12), rgba(138,108,240,0.12));
+    color: #6f53d9;
+    flex: 0 0 22px;
+    i { font-size: 12px; }
+    svg { width: 13px; height: 13px; }
+  }
+  .pos-cat-trigger-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pos-cat-trigger-caret {
+    color: $color-text-tertiary;
+    flex: 0 0 auto;
+    i { font-size: 14px; }
+    svg { width: 14px; height: 14px; }
+  }
+  .pos-cat-trigger-clear {
+    border: 0;
+    background: transparent;
+    color: $color-text-tertiary;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+    flex: 0 0 auto;
+    padding: 0;
+    i { font-size: 12px; }
+    svg { width: 12px; height: 12px; }
+    &:hover { background: #f3f3f9; color: $color-text-primary; }
+  }
+  &:hover {
+    border-color: rgba(111,83,217,0.35);
+    box-shadow: 0 2px 8px -4px rgba(111,83,217,0.35);
+  }
+  &.is-active {
+    background: linear-gradient(135deg, rgba(111,83,217,0.08), rgba(138,108,240,0.08));
+    .pos-cat-trigger-label { color: #6f53d9; font-weight: 600; }
+  }
+}
+
+/* Backdrop + drawer container */
+.cat-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1080; /* above POS UI, below bootstrap modals (1050+) — pick high enough to win in-app */
+  background: rgba(15, 15, 30, 0.42);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  display: flex;
+  justify-content: flex-start;
+}
+.cat-drawer {
+  position: relative;
+  height: 100%;
+  width: 380px;
+  max-width: 92vw;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 18px 0 40px -12px rgba(20, 20, 40, 0.25);
+  border-top-right-radius: 18px;
+  border-bottom-right-radius: 18px;
+  overflow: hidden;
+}
+
+/* Drawer transition (slide in from left + fade backdrop) */
+.cat-drawer-enter-active,
+.cat-drawer-leave-active {
+  transition: opacity 200ms ease;
+  .cat-drawer { transition: transform 260ms cubic-bezier(.4, 0, .2, 1); }
+}
+.cat-drawer-enter-from, .cat-drawer-enter,
+.cat-drawer-leave-to {
+  opacity: 0;
+  .cat-drawer { transform: translateX(-100%); }
+}
+
+/* Header */
+.cat-drawer-header {
+  padding: 18px 20px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background:
+    radial-gradient(900px 200px at -10% -40%, rgba(255,255,255,0.18), transparent 60%),
+    linear-gradient(135deg, #6f53d9 0%, #8a6cf0 50%, #b58cff 100%);
+  color: #fff;
+  position: relative;
+}
+.cat-drawer-header::after {
+  content: "";
+  position: absolute;
+  inset: auto -30px -50px auto;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0) 70%);
+  pointer-events: none;
+}
+.cat-drawer-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+  z-index: 1;
+}
+.cat-drawer-title-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255,255,255,0.2);
+  color: #fff;
+  flex: 0 0 36px;
+  i { font-size: 16px; }
+  svg { width: 18px; height: 18px; }
+}
+.cat-drawer-title-text {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  line-height: 1.2;
+}
+.cat-drawer-title-sub {
+  font-size: 11.5px;
+  color: rgba(255,255,255,0.85);
+  margin-top: 2px;
+}
+.cat-drawer-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 0;
+  background: rgba(255,255,255,0.18);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 150ms ease, transform 150ms ease;
+  position: relative;
+  z-index: 1;
+  i { font-size: 16px; }
+  svg { width: 16px; height: 16px; }
+  &:hover { background: rgba(255,255,255,0.28); transform: rotate(90deg); }
+}
+
+/* Search */
+.cat-drawer-search {
+  position: relative;
+  padding: 12px 16px 8px;
+  display: flex;
+  align-items: center;
+  > i, > svg {
+    position: absolute;
+    left: 28px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: $color-text-tertiary;
+    pointer-events: none;
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+  }
+  input {
+    width: 100%;
+    height: 38px;
+    padding: 0 36px 0 36px;
+    border-radius: 10px;
+    border: 1px solid $color-border-light;
+    background: #f7f7fb;
+    font-size: 13px;
+    color: $color-text-primary;
+    transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+    &::placeholder { color: $color-text-tertiary; }
+    &:focus {
+      outline: none;
+      border-color: #6f53d9;
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(111,83,217,0.15);
+    }
+  }
+}
+.cat-drawer-search-clear {
+  position: absolute;
+  right: 22px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: $color-text-tertiary;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  i { font-size: 12px; }
+  svg { width: 12px; height: 12px; position: static; transform: none; }
+  &:hover { background: #ececf3; color: $color-text-primary; }
+}
+
+/* List */
+.cat-drawer-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 6px 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  &::-webkit-scrollbar { width: 8px; }
+  &::-webkit-scrollbar-thumb { background: #d8d8e3; border-radius: 99px; }
+}
+.cat-drawer-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
+  &:hover {
+    background: #f7f7fb;
+    border-color: #ececf3;
+  }
+  &.active {
+    background: linear-gradient(135deg, rgba(111,83,217,0.08), rgba(138,108,240,0.08));
+    border-color: rgba(111,83,217,0.35);
+    .cat-drawer-item-name { color: #6f53d9; font-weight: 700; }
+  }
+}
+.cat-drawer-item-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #6f53d9, #8a6cf0);
+  flex: 0 0 36px;
+  letter-spacing: 0.2px;
+  &.all {
+    background: linear-gradient(135deg, rgba(111,83,217,0.12), rgba(138,108,240,0.12));
+    color: #6f53d9;
+    i { font-size: 16px; }
+    svg { width: 16px; height: 16px; }
+  }
+}
+.cat-drawer-item-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: $color-text-primary;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cat-drawer-item-check {
+  color: #6f53d9;
+  flex: 0 0 auto;
+  i { font-size: 16px; }
+  svg { width: 16px; height: 16px; }
+}
+
+/* Empty */
+.cat-drawer-empty {
+  text-align: center;
+  padding: 32px 12px 20px;
+  color: $color-text-tertiary;
+}
+.cat-drawer-empty-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(111,83,217,0.06);
+  color: #6f53d9;
+  margin-bottom: 8px;
+  i { font-size: 20px; }
+  svg { width: 20px; height: 20px; }
+}
+.cat-drawer-empty-text {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Mobile */
+@media (max-width: 540px) {
+  .cat-drawer { width: 100vw; max-width: 100vw; border-radius: 0; }
+  .cat-drawer-header { padding: 14px 16px 12px; }
+  .pos-cat-trigger { min-width: 0; max-width: 160px; }
+}
+
+/* ============================================
+   WAREHOUSES — trigger + right-side drawer (distinct theme)
+   Theme: cyan/teal accents (vs categories/brands purple)
+   ============================================ */
+.pos-wh-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 10px 0 8px;
+  min-width: 180px;
+  max-width: 230px;
+  border-radius: 12px;
+  border: 1px solid #cfeaf2;
+  background: linear-gradient(135deg, #f0fbff 0%, #ffffff 60%);
+  color: $color-text-primary;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+
+  .pos-wh-trigger-icon {
+    position: relative;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 30px;
+    background: linear-gradient(135deg, #06b6d4, #0ea5e9);
+    color: #fff;
+    box-shadow: 0 4px 10px -4px rgba(14,165,233,0.55);
+    i { font-size: 14px; }
+    svg { width: 15px; height: 15px; }
+  }
+  .pos-wh-trigger-icon-pulse {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #10b981;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 0 rgba(16,185,129,0.55);
+    animation: wh-pulse 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+  .pos-wh-trigger-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+  }
+  .pos-wh-trigger-eyebrow {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: #0e7490;
+    text-transform: uppercase;
+  }
+  .pos-wh-trigger-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: $color-text-primary;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 1px;
+  }
+  .pos-wh-trigger-caret {
+    color: #0e7490;
+    flex: 0 0 auto;
+    transition: transform 200ms ease;
+    i { font-size: 14px; }
+    svg { width: 14px; height: 14px; }
+  }
+  &:hover {
+    border-color: #06b6d4;
+    box-shadow: 0 4px 14px -6px rgba(6,182,212,0.45);
+    transform: translateY(-1px);
+    .pos-wh-trigger-caret { transform: rotate(180deg); }
+  }
+  &.is-active {
+    background: linear-gradient(135deg, #ecfeff 0%, #f0fbff 100%);
+  }
+}
+@keyframes wh-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(16,185,129,0.55); }
+  70%  { box-shadow: 0 0 0 8px rgba(16,185,129,0); }
+  100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); }
+}
+
+/* Backdrop + drawer container */
+.wh-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1080;
+  background: rgba(8, 25, 40, 0.45);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  display: flex;
+  justify-content: flex-end; /* slide in from right */
+}
+.wh-drawer {
+  position: relative;
+  height: 100%;
+  width: 420px;
+  max-width: 92vw;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  box-shadow: -18px 0 40px -12px rgba(8, 25, 40, 0.28);
+  border-top-left-radius: 22px;
+  border-bottom-left-radius: 22px;
+  overflow: hidden;
+}
+
+/* Slide in from RIGHT */
+.wh-drawer-enter-active,
+.wh-drawer-leave-active {
+  transition: opacity 200ms ease;
+  .wh-drawer { transition: transform 280ms cubic-bezier(.4, 0, .2, 1); }
+}
+.wh-drawer-enter-from, .wh-drawer-enter,
+.wh-drawer-leave-to {
+  opacity: 0;
+  .wh-drawer { transform: translateX(100%); }
+}
+
+/* Hero header — taller, more elaborate than the cat drawer */
+.wh-drawer-header {
+  position: relative;
+  padding: 28px 24px 26px;
+  background:
+    radial-gradient(900px 240px at -10% -50%, rgba(255,255,255,0.22), transparent 60%),
+    radial-gradient(700px 200px at 110% 0%, rgba(255,255,255,0.15), transparent 55%),
+    linear-gradient(135deg, #0e7490 0%, #06b6d4 50%, #22d3ee 100%);
+  color: #fff;
+  overflow: hidden;
+}
+.wh-drawer-header::before {
+  content: "";
+  position: absolute;
+  inset: auto -60px -80px -60px;
+  height: 200px;
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0px,
+    transparent 18px,
+    rgba(255,255,255,0.05) 18px,
+    rgba(255,255,255,0.05) 22px
+  );
+  pointer-events: none;
+}
+.wh-drawer-header::after {
+  content: "";
+  position: absolute;
+  inset: auto -50px -70px auto;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0) 70%);
+  pointer-events: none;
+}
+.wh-drawer-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 0;
+  background: rgba(255,255,255,0.18);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 150ms ease, transform 150ms ease;
+  z-index: 2;
+  i { font-size: 16px; }
+  svg { width: 16px; height: 16px; }
+  &:hover { background: rgba(255,255,255,0.28); transform: rotate(90deg); }
+}
+.wh-drawer-hero-icon {
+  position: relative;
+  z-index: 1;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255,255,255,0.22);
+  border: 1px solid rgba(255,255,255,0.3);
+  color: #fff;
+  margin-bottom: 12px;
+  i { font-size: 26px; }
+  svg { width: 28px; height: 28px; }
+  box-shadow: 0 8px 24px -8px rgba(0,0,0,0.25);
+}
+.wh-drawer-hero-text {
+  position: relative;
+  z-index: 1;
+}
+.wh-drawer-hero-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.85);
+}
+.wh-drawer-hero-title {
+  margin-top: 4px;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+.wh-drawer-hero-sub {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: rgba(255,255,255,0.85);
+}
+
+/* Search */
+.wh-drawer-search {
+  position: relative;
+  padding: 14px 18px 8px;
+  display: flex;
+  align-items: center;
+  > i, > svg {
+    position: absolute;
+    left: 30px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: $color-text-tertiary;
+    pointer-events: none;
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+  }
+  input {
+    width: 100%;
+    height: 40px;
+    padding: 0 36px;
+    border-radius: 12px;
+    border: 1px solid $color-border-light;
+    background: #f5fbfd;
+    font-size: 13px;
+    color: $color-text-primary;
+    transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+    &::placeholder { color: $color-text-tertiary; }
+    &:focus {
+      outline: none;
+      border-color: #06b6d4;
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(6,182,212,0.18);
+    }
+  }
+}
+.wh-drawer-search-clear {
+  position: absolute;
+  right: 24px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: $color-text-tertiary;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  i { font-size: 12px; }
+  svg { width: 12px; height: 12px; position: static; transform: none; }
+  &:hover { background: #ecf4f7; color: $color-text-primary; }
+}
+
+/* Cards list — richer than cat-drawer items */
+.wh-drawer-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 8px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  &::-webkit-scrollbar { width: 8px; }
+  &::-webkit-scrollbar-thumb { background: #cee7ee; border-radius: 99px; }
+}
+.wh-drawer-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1.5px solid #e6eef1;
+  background: #fff;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease, background 180ms ease;
+  overflow: hidden;
+  &::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: linear-gradient(180deg, #06b6d4, #22d3ee);
+    transform: scaleY(0);
+    transform-origin: top;
+    transition: transform 220ms cubic-bezier(.4, 0, .2, 1);
+  }
+  &:hover {
+    border-color: #06b6d4;
+    box-shadow: 0 6px 18px -8px rgba(6,182,212,0.35);
+    transform: translateY(-2px);
+    .wh-drawer-card-icon { transform: scale(1.05) rotate(-3deg); }
+  }
+  &.active {
+    border-color: #06b6d4;
+    background: linear-gradient(135deg, #ecfeff 0%, #f0fbff 100%);
+    box-shadow: 0 8px 24px -10px rgba(6,182,212,0.45);
+    &::before { transform: scaleY(1); }
+    .wh-drawer-card-name { color: #0e7490; }
+  }
+}
+.wh-drawer-card-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #06b6d4, #0ea5e9);
+  color: #fff;
+  flex: 0 0 44px;
+  box-shadow: 0 6px 14px -6px rgba(14,165,233,0.5);
+  transition: transform 220ms cubic-bezier(.4, 0, .2, 1);
+  i { font-size: 20px; }
+  svg { width: 22px; height: 22px; }
+  &.clear {
+    background: linear-gradient(135deg, #94a3b8, #cbd5e1);
+    color: #fff;
+    box-shadow: 0 6px 14px -6px rgba(100,116,139,0.4);
+  }
+}
+.wh-drawer-card-clear {
+  margin-bottom: 6px;
+  &::after {
+    content: "";
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: -4px;
+    height: 1px;
+    background: #eef2f5;
+  }
+  &.active {
+    background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+    box-shadow: 0 8px 24px -10px rgba(100,116,139,0.4);
+    .wh-drawer-card-name { color: #475569; }
+    &::before { background: linear-gradient(180deg, #94a3b8, #cbd5e1); }
+    .wh-drawer-card-arrow { color: #94a3b8; }
+  }
+  &:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 6px 18px -8px rgba(100,116,139,0.3);
+  }
+}
+.wh-drawer-card-hint {
+  font-size: 11px;
+  font-weight: 500;
+  color: $color-text-tertiary;
+  font-style: italic;
+}
+.wh-drawer-card-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wh-drawer-card-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: $color-text-primary;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: -0.1px;
+}
+.wh-drawer-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wh-drawer-card-id {
+  font-size: 11px;
+  font-weight: 600;
+  color: $color-text-tertiary;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  background: #f3f4f6;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.wh-drawer-card-active-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #10b981, #34d399);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+.wh-drawer-card-active-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 0 rgba(255,255,255,0.6);
+  animation: wh-pulse-dot 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+@keyframes wh-pulse-dot {
+  0%   { box-shadow: 0 0 0 0 rgba(255,255,255,0.7); }
+  70%  { box-shadow: 0 0 0 6px rgba(255,255,255,0); }
+  100% { box-shadow: 0 0 0 0 rgba(255,255,255,0); }
+}
+.wh-drawer-card-arrow {
+  color: $color-text-tertiary;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 180ms ease, transform 180ms ease;
+  i { font-size: 18px; }
+  svg { width: 18px; height: 18px; }
+}
+.wh-drawer-card.active .wh-drawer-card-arrow {
+  color: #06b6d4;
+}
+.wh-drawer-card:hover .wh-drawer-card-arrow {
+  transform: translateX(2px);
+  color: #06b6d4;
+}
+
+/* Empty */
+.wh-drawer-empty {
+  text-align: center;
+  padding: 36px 16px 24px;
+  color: $color-text-tertiary;
+}
+.wh-drawer-empty-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6,182,212,0.08);
+  color: #06b6d4;
+  margin-bottom: 10px;
+  i { font-size: 24px; }
+  svg { width: 24px; height: 24px; }
+}
+.wh-drawer-empty-text {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+@media (max-width: 540px) {
+  .wh-drawer { width: 100vw; max-width: 100vw; border-radius: 0; }
+  .wh-drawer-header { padding: 22px 18px 20px; }
+  .wh-drawer-hero-title { font-size: 20px; }
+  .pos-wh-trigger { min-width: 0; max-width: 200px; height: 38px; }
+  .pos-wh-trigger .pos-wh-trigger-eyebrow { display: none; }
+}
+
+/* ============================================
+   CUSTOMERS — trigger + center modal picker (distinct theme)
+   Theme: rose/pink accents, scale-from-center transition,
+   modal-style centered card (vs side drawers)
+   ============================================ */
+.pos-cust-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 10px 0 6px;
+  min-width: 200px;
+  max-width: 240px;
+  border-radius: 12px;
+  border: 1px solid #fbe4ed;
+  background: linear-gradient(135deg, #fff5f8 0%, #ffffff 60%);
+  color: $color-text-primary;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+
+  .pos-cust-trigger-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 30px;
+    background: linear-gradient(135deg, #f43f5e, #fb7185);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    box-shadow: 0 4px 10px -4px rgba(244,63,94,0.5);
+    i { font-size: 14px; }
+    svg { width: 14px; height: 14px; }
+  }
+  .pos-cust-trigger-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+  }
+  .pos-cust-trigger-eyebrow {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: #be185d;
+    text-transform: uppercase;
+  }
+  .pos-cust-trigger-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: $color-text-primary;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 1px;
+  }
+  .pos-cust-trigger-caret {
+    color: #be185d;
+    flex: 0 0 auto;
+    transition: transform 200ms ease;
+    i { font-size: 14px; }
+    svg { width: 14px; height: 14px; }
+  }
+  &:hover {
+    border-color: #f43f5e;
+    box-shadow: 0 4px 14px -6px rgba(244,63,94,0.4);
+    transform: translateY(-1px);
+    .pos-cust-trigger-caret { transform: rotate(180deg); }
+  }
+  &.is-active {
+    background: linear-gradient(135deg, #fff1f5 0%, #fff5f8 100%);
+  }
+}
+
+/* Backdrop centers the modal */
+.cust-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1080;
+  background: rgba(40, 10, 30, 0.5);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.cust-drawer {
+  position: relative;
+  width: 580px;
+  max-width: 100%;
+  max-height: min(720px, calc(100vh - 48px));
+  background: #ffffff;
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow:
+    0 30px 70px -20px rgba(40, 10, 30, 0.4),
+    0 12px 28px -12px rgba(40, 10, 30, 0.25);
+}
+
+/* Scale + fade transition */
+.cust-drawer-enter-active,
+.cust-drawer-leave-active {
+  transition: opacity 220ms ease;
+  .cust-drawer { transition: transform 260ms cubic-bezier(.4, 0, .2, 1), opacity 220ms ease; }
+}
+.cust-drawer-enter-from, .cust-drawer-enter,
+.cust-drawer-leave-to {
+  opacity: 0;
+  .cust-drawer {
+    transform: scale(0.94) translateY(8px);
+    opacity: 0;
+  }
+}
+
+.cust-drawer-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,0.35);
+  background: rgba(0,0,0,0.18);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 4px 12px -4px rgba(0,0,0,0.35);
+  transition: background 160ms ease, transform 200ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  z-index: 4;
+  i { font-size: 16px; line-height: 1; }
+  svg { width: 16px; height: 16px; display: block; }
+  &:hover {
+    background: rgba(0,0,0,0.32);
+    border-color: rgba(255,255,255,0.55);
+    transform: rotate(90deg);
+    box-shadow: 0 6px 16px -4px rgba(0,0,0,0.45);
+  }
+  &:focus-visible {
+    outline: 2px solid rgba(255,255,255,0.8);
+    outline-offset: 2px;
+  }
+}
+
+/* Header */
+.cust-drawer-header {
+  position: relative;
+  /* extra right padding so the absolute close button never overlaps the Quick Add button */
+  padding: 24px 60px 22px 24px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background:
+    radial-gradient(800px 220px at -10% -50%, rgba(255,255,255,0.22), transparent 60%),
+    radial-gradient(700px 220px at 120% -10%, rgba(255,255,255,0.18), transparent 55%),
+    linear-gradient(135deg, #be185d 0%, #f43f5e 50%, #fb7185 100%);
+  color: #fff;
+  overflow: hidden;
+}
+.cust-drawer-header::after {
+  content: "";
+  position: absolute;
+  inset: auto -40px -80px auto;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0) 70%);
+  pointer-events: none;
+}
+.cust-drawer-hero-icon {
+  position: relative;
+  z-index: 1;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255,255,255,0.22);
+  border: 1px solid rgba(255,255,255,0.3);
+  color: #fff;
+  flex: 0 0 52px;
+  box-shadow: 0 8px 22px -8px rgba(0,0,0,0.25);
+  i { font-size: 24px; }
+  svg { width: 24px; height: 24px; }
+}
+.cust-drawer-hero-text {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.cust-drawer-hero-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.85);
+}
+.cust-drawer-hero-title {
+  margin-top: 2px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  line-height: 1.15;
+}
+.cust-drawer-hero-sub {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: rgba(255,255,255,0.85);
+  font-feature-settings: "tnum";
+  font-variant-numeric: tabular-nums;
+}
+.cust-drawer-quick-add {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.45);
+  background: rgba(255,255,255,0.18);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 4px 12px -6px rgba(0,0,0,0.3), inset 0 0 0 1px rgba(255,255,255,0.05);
+  transition: background 160ms ease, transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  i { font-size: 14px; line-height: 1; }
+  svg { width: 14px; height: 14px; display: block; }
+  &:hover {
+    background: rgba(255,255,255,0.28);
+    border-color: rgba(255,255,255,0.6);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px -6px rgba(0,0,0,0.4), inset 0 0 0 1px rgba(255,255,255,0.1);
+  }
+  &:active { transform: translateY(0); }
+  &:focus-visible {
+    outline: 2px solid rgba(255,255,255,0.85);
+    outline-offset: 2px;
+  }
+}
+
+/* Search */
+.cust-drawer-search {
+  position: relative;
+  padding: 14px 20px 6px;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid #f3eef0;
+  > i, > svg {
+    position: absolute;
+    left: 32px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: $color-text-tertiary;
+    pointer-events: none;
+    width: 14px;
+    height: 14px;
+    font-size: 14px;
+  }
+  input {
+    width: 100%;
+    height: 42px;
+    padding: 0 36px;
+    border-radius: 12px;
+    border: 1px solid #f3e0e8;
+    background: #fdf8fa;
+    font-size: 13px;
+    color: $color-text-primary;
+    transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+    &::placeholder { color: $color-text-tertiary; }
+    &:focus {
+      outline: none;
+      border-color: #f43f5e;
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(244,63,94,0.15);
+    }
+  }
+}
+.cust-drawer-search-clear {
+  position: absolute;
+  right: 26px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: $color-text-tertiary;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  i { font-size: 12px; }
+  svg { width: 12px; height: 12px; position: static; transform: none; }
+  &:hover { background: #f6e8ee; color: $color-text-primary; }
+}
+
+/* List */
+.cust-drawer-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 10px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  &::-webkit-scrollbar { width: 8px; }
+  &::-webkit-scrollbar-thumb { background: #f3d7e2; border-radius: 99px; }
+}
+.cust-drawer-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  transition: background 150ms ease, border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+  &:hover {
+    background: #fdf6f9;
+    border-color: #fbe4ed;
+    transform: translateX(2px);
+  }
+  &.active {
+    background: linear-gradient(135deg, #fff1f5 0%, #fff5f8 100%);
+    border-color: rgba(244,63,94,0.4);
+    box-shadow: 0 6px 16px -8px rgba(244,63,94,0.45);
+    .cust-drawer-card-name { color: #be185d; }
+  }
+}
+.cust-drawer-card-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  flex: 0 0 40px;
+  letter-spacing: 0.2px;
+  box-shadow: 0 4px 10px -4px rgba(0,0,0,0.2);
+  &.clear {
+    background: linear-gradient(135deg, #94a3b8, #cbd5e1);
+    color: #fff;
+    i { font-size: 18px; }
+    svg { width: 18px; height: 18px; }
+  }
+}
+.cust-drawer-card-clear {
+  position: relative;
+  margin-bottom: 6px;
+  &::after {
+    content: "";
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: -3px;
+    height: 1px;
+    background: #f3eef0;
+  }
+  &.active {
+    background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+    border-color: rgba(100,116,139,0.35);
+    box-shadow: 0 6px 16px -8px rgba(100,116,139,0.4);
+    .cust-drawer-card-name { color: #475569; }
+    .cust-drawer-card-check {
+      background: linear-gradient(135deg, #94a3b8, #cbd5e1);
+      box-shadow: 0 4px 10px -4px rgba(100,116,139,0.5);
+    }
+  }
+  &:hover {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+  }
+}
+.cust-drawer-card-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.cust-drawer-card-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: $color-text-primary;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: -0.1px;
+}
+.cust-drawer-card-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: $color-text-tertiary;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  i { font-size: 11px; }
+  svg { width: 11px; height: 11px; }
+}
+.cust-drawer-card-check {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #f43f5e, #fb7185);
+  color: #fff;
+  box-shadow: 0 4px 10px -4px rgba(244,63,94,0.55);
+  i { font-size: 14px; }
+  svg { width: 14px; height: 14px; }
+}
+
+/* Empty */
+.cust-drawer-empty {
+  text-align: center;
+  padding: 36px 16px 24px;
+  color: $color-text-tertiary;
+}
+.cust-drawer-empty-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(244,63,94,0.08);
+  color: #f43f5e;
+  margin-bottom: 10px;
+  i { font-size: 24px; }
+  svg { width: 24px; height: 24px; }
+}
+.cust-drawer-empty-text {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+@media (max-width: 540px) {
+  .cust-drawer-backdrop { padding: 0; align-items: stretch; }
+  .cust-drawer {
+    width: 100%;
+    max-height: 100vh;
+    border-radius: 0;
+  }
+  .cust-drawer-header {
+    flex-wrap: wrap;
+    padding: 18px 54px 16px 18px;
+    gap: 12px;
+  }
+  .cust-drawer-hero-title { font-size: 19px; }
+  .cust-drawer-quick-add { width: 100%; justify-content: center; padding: 10px 14px; }
+  .pos-cust-trigger { min-width: 0; max-width: 200px; height: 38px; }
+  .pos-cust-trigger .pos-cust-trigger-eyebrow { display: none; }
+}
 
 /* ============================================
    TOTAL PAYABLE SECTION
@@ -8837,7 +13814,7 @@ $transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     min-width: 0;
   }
 
-  /* Top row items: i-Receipt, language, profile (brand is separate in .header-left) */
+  /* Top row items: receipt, language, profile (brand is separate in .header-left) */
   .header-right > .action-btn-icon { order: 1; }
   .header-right > .dropdown.action-btn-icon { order: 2; display: inline-flex !important; }
   .header-right > .dropdown:not(.action-btn-icon) { order: 3; }
@@ -9701,5 +14678,2912 @@ $transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     }
   }
 }
+
+/* ============================================================================
+   ============================================================================
+   REFINED CLASSIC OVERRIDES
+   These rules win by source order over earlier ones in this scoped block.
+   They reskin the visible POS shell to match POS.html (Inter font, purple
+   accent, white surfaces, slim toolbar, pill chips, big primary pay button).
+   Modal-specific styles further up are intentionally untouched.
+   ============================================================================
+   ============================================================================ */
+
+.pos-codecanyon {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ---------- Top toolbar (desktop) ---------- */
+.pos-codecanyon .pos-header {
+  min-height: 56px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  box-shadow: none;
+  gap: 10px;
+  align-items: center;
+}
+
+.pos-codecanyon .pos-header .header-left {
+  padding-right: 12px;
+  border-right: 1px solid var(--line);
+  height: 36px;
+  display: flex;
+  align-items: center;
+}
+
+.pos-codecanyon .pos-header .brand {
+  gap: 10px;
+}
+
+.pos-codecanyon .pos-header .brand .brand-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  box-shadow: 0 2px 6px var(--accent-shadow);
+}
+
+.pos-codecanyon .pos-header .brand .brand-icon img {
+  border-radius: 8px !important;
+}
+
+/* Register status: keep functional buttons, restyle */
+.pos-codecanyon .pos-header .register-status,
+.pos-codecanyon .pos-header-mobile .register-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  height: 36px;
+}
+
+.pos-codecanyon .register-toggle-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.pos-codecanyon .register-toggle-btn,
+.pos-codecanyon .register-toggle-btn.btn,
+.pos-codecanyon .register-toggle-btn.btn-secondary {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--surface);
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  box-shadow: none;
+}
+
+.pos-codecanyon .register-toggle-btn:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+
+.pos-codecanyon .register-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+}
+
+.pos-codecanyon .register-status-pill.is-open {
+  background: var(--success-soft);
+  color: #1e7a44;
+}
+
+.pos-codecanyon .register-status-pill.is-closed {
+  background: #fdecec;
+  color: #a83232;
+}
+
+.pos-codecanyon .register-status-pill .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: currentColor;
+}
+
+/* v-select pills in header (warehouse / category / brand / customer) */
+.pos-codecanyon .pos-header .warehouse-select,
+.pos-codecanyon .pos-header .category-select-header,
+.pos-codecanyon .pos-header .brand-select-header,
+.pos-codecanyon .pos-header .customer-select-header {
+  min-width: 140px;
+  max-width: 200px;
+}
+
+.pos-codecanyon .pos-header ::v-deep(.warehouse-select .vs__dropdown-toggle),
+.pos-codecanyon .pos-header ::v-deep(.category-select-header .vs__dropdown-toggle),
+.pos-codecanyon .pos-header ::v-deep(.brand-select-header .vs__dropdown-toggle),
+.pos-codecanyon .pos-header ::v-deep(.customer-select-header .vs__dropdown-toggle) {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  box-shadow: none;
+  font-size: 12px;
+}
+
+.pos-codecanyon .pos-header ::v-deep(.vs__placeholder),
+.pos-codecanyon .pos-header ::v-deep(.vs__selected) {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.pos-codecanyon .pos-header ::v-deep(.vs__open-indicator) {
+  fill: var(--ink-3);
+  scale: 0.8;
+}
+
+.pos-codecanyon ::v-deep(.vs__dropdown-menu) {
+  min-width: 0;
+}
+
+/* Header icon buttons (32×32 squared) */
+.pos-codecanyon .pos-header .action-btn-icon,
+.pos-codecanyon .pos-header-mobile .action-btn-icon {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  box-shadow: none;
+  transition: all 120ms ease;
+}
+
+.pos-codecanyon .pos-header .action-btn-icon:hover,
+.pos-codecanyon .pos-header-mobile .action-btn-icon:hover {
+  background: var(--soft);
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.pos-codecanyon .pos-header .action-btn-icon i,
+.pos-codecanyon .pos-header-mobile .action-btn-icon i {
+  font-size: 15px;
+}
+
+/* Offline status badge dot */
+.pos-codecanyon .btn-offline-status .offline-badge {
+  background: var(--danger);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 99px;
+  padding: 1px 5px;
+  position: absolute;
+  top: -4px;
+  right: -4px;
+}
+
+/* User avatar */
+.pos-codecanyon ::v-deep(.user-profile) {
+  width: 32px;
+  height: 32px;
+  border-radius: 99px;
+  background: linear-gradient(135deg, var(--accent), #b65cd6);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 13px;
+  object-fit: cover;
+}
+
+/* Quick add customer button accent */
+.pos-codecanyon .btn-new-customer {
+  background: var(--accent-tint) !important;
+  color: var(--accent) !important;
+  border-color: var(--accent-soft) !important;
+}
+
+/* ---------- Mobile top bar ---------- */
+@media (max-width: 480px) {
+  .pos-codecanyon .pos-header { display: none; }
+  .pos-codecanyon .pos-header-mobile {
+    display: block;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    padding: 8px 12px;
+  }
+  .pos-codecanyon .pos-header-mobile .mobile-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .pos-codecanyon .pos-header-mobile .mobile-row:last-child { margin-bottom: 0; }
+  .pos-codecanyon .pos-header-mobile .mobile-top {
+    justify-content: space-between;
+  }
+  .pos-codecanyon .pos-header-mobile .top-icons {
+    display: inline-flex;
+    gap: 6px;
+  }
+}
+
+/* ---------- Main split (cart left | products right) ---------- */
+.pos-codecanyon .pos-container {
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  gap: 0;
+  flex: 1;
+  min-height: 0;
+  background: var(--bg);
+  padding: 0;
+  overflow: hidden;
+}
+
+.pos-codecanyon .pos-column-left {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+  min-height: 0;
+  padding: 0;
+}
+
+.pos-codecanyon .card-unified-checkout {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: var(--surface);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  height: 100%;
+  min-height: 0;
+}
+
+.pos-codecanyon .card-unified-checkout .card-header {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 0;
+}
+
+.pos-codecanyon .card-unified-checkout .card-header h3 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.pos-codecanyon .card-unified-checkout .badge-count {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  border-radius: 99px;
+  border: 0;
+}
+
+/* Cart list */
+.pos-codecanyon .cart-section {
+  overflow-y: auto;
+  padding: 8px;
+  background: var(--surface);
+  min-height: 0;
+}
+
+.pos-codecanyon .cart-items-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pos-codecanyon .cart-item-card {
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px;
+  margin: 0;
+  box-shadow: none;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    "name actions"
+    "sku  actions"
+    "qty  price"
+    "batches batches";
+  gap: 4px 10px;
+  transition: background 120ms ease;
+}
+
+.pos-codecanyon .cart-item-card:hover { background: var(--soft); }
+
+.pos-codecanyon .cart-item-card .item-header {
+  grid-area: name;
+  display: contents;
+}
+
+.pos-codecanyon .cart-item-card .item-name {
+  grid-area: name;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+}
+
+.pos-codecanyon .cart-item-card .item-sku {
+  grid-area: sku;
+  font-size: 10px;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  margin: 0;
+  letter-spacing: 0.02em;
+}
+
+.pos-codecanyon .cart-item-card .edit-btn,
+.pos-codecanyon .cart-item-card .remove-btn {
+  grid-area: actions;
+  width: 22px;
+  height: 22px;
+  background: transparent;
+  border: 0;
+  color: var(--ink-3);
+  padding: 0;
+  border-radius: 5px;
+  align-self: start;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.pos-codecanyon .cart-item-card .edit-btn:hover { color: var(--accent); background: var(--accent-tint); }
+.pos-codecanyon .cart-item-card .remove-btn:hover { color: var(--danger); background: #fdecec; }
+.pos-codecanyon .cart-item-card .edit-btn svg,
+.pos-codecanyon .cart-item-card .remove-btn svg { width: 13px; height: 13px; }
+
+/* Stack edit + remove vertically */
+.pos-codecanyon .cart-item-card .edit-btn { transform: translateY(0); }
+.pos-codecanyon .cart-item-card .remove-btn { transform: translateY(26px); }
+
+.pos-codecanyon .cart-item-card .item-qty-section { grid-area: qty; }
+
+.pos-codecanyon .cart-item-card .qty-controller {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  height: 26px;
+  background: var(--surface);
+}
+
+.pos-codecanyon .cart-item-card .qty-btn {
+  width: 24px;
+  height: 24px;
+  background: transparent;
+  border: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  cursor: pointer;
+  padding: 0;
+}
+.pos-codecanyon .cart-item-card .qty-btn:hover { color: var(--accent); }
+
+.pos-codecanyon .cart-item-card .qty-input {
+  width: 36px;
+  height: 100%;
+  border: 0;
+  text-align: center;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  background: transparent;
+  color: var(--ink);
+  outline: none;
+  padding: 0;
+}
+
+.pos-codecanyon .cart-item-card .item-price {
+  grid-area: price;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.pos-codecanyon .cart-item-card .item-amount {
+  font-size: 13px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  color: var(--ink);
+}
+
+.pos-codecanyon .cart-item-card .pos-price-select {
+  height: 22px;
+  padding: 0 4px;
+  font-size: 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink-2);
+  width: auto;
+  min-width: 80px;
+}
+
+.pos-codecanyon .cart-item-card .item-subtotal {
+  font-size: 10px;
+  color: var(--ink-3);
+}
+
+.pos-codecanyon .cart-item-card .subtotal-value {
+  font-family: var(--font-mono);
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+.pos-codecanyon .cart-item-card .item-batches-panel {
+  grid-area: batches;
+  margin-top: 6px;
+  padding: 8px;
+  background: var(--soft);
+  border-radius: 8px;
+  border: 0;
+}
+
+.pos-codecanyon .cart-item-card .item-batches-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.pos-codecanyon .cart-item-card .item-batches-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pos-codecanyon .cart-item-card .item-batches-count {
+  font-size: 10px;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-weight: 400;
+  margin-left: 4px;
+}
+
+.pos-codecanyon .cart-item-card .item-batches-add-btn {
+  height: 24px;
+  padding: 0 8px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  border: 0;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Empty cart */
+.pos-codecanyon .empty-state {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--ink-3);
+}
+.pos-codecanyon .empty-state svg {
+  width: 32px;
+  height: 32px;
+  opacity: 0.3;
+  margin-bottom: 8px;
+}
+.pos-codecanyon .empty-state p {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+  margin: 0 0 4px 0;
+}
+.pos-codecanyon .empty-state .empty-hint {
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+/* Summary section */
+.pos-codecanyon .summary-section {
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.pos-codecanyon .charges-section { margin-bottom: 10px; }
+
+.pos-codecanyon .charges-inline {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+}
+
+.pos-codecanyon .charges-inline .charge-col label {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.pos-codecanyon .charges-inline .charge-input-group {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.pos-codecanyon .charges-inline .flat-input {
+  flex: 1;
+  border: 0;
+  height: 100%;
+  padding: 0 8px;
+  background: transparent;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  color: var(--ink);
+  outline: none;
+  width: 100%;
+  min-width: 0;
+}
+
+.pos-codecanyon .charges-inline .input-suffix,
+.pos-codecanyon .charges-inline .discount-type-toggle {
+  padding: 0 8px;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--line);
+  cursor: default;
+}
+
+.pos-codecanyon .charges-inline .discount-type-toggle {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Points convert row */
+.pos-codecanyon .points-convert-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px;
+  background: var(--accent-tint);
+  border-radius: 8px;
+  margin-top: 10px;
+}
+.pos-codecanyon .points-convert-row .points-header { font-size: 11px; color: var(--ink-2); }
+.pos-codecanyon .points-convert-row .points-value { font-size: 14px; font-weight: 700; color: var(--accent); font-family: var(--font-mono); }
+.pos-codecanyon .points-convert-row .convert-btn {
+  height: 28px;
+  padding: 0 10px;
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.pos-codecanyon .points-convert-row .convert-btn.converted { background: var(--success); }
+
+/* Totals */
+.pos-codecanyon .summary-totals {
+  margin-top: 4px;
+}
+
+.pos-codecanyon .summary-totals .total-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  font-size: 12px;
+}
+
+.pos-codecanyon .summary-totals .total-label {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+
+.pos-codecanyon .summary-totals .total-value {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+
+.pos-codecanyon .summary-totals .discount-row { color: var(--ink-3); }
+.pos-codecanyon .summary-totals .discount-value { color: var(--danger); }
+
+.pos-codecanyon .summary-totals .summary-divider {
+  height: 1px;
+  background: var(--line);
+  margin: 8px 0;
+}
+
+.pos-codecanyon .summary-totals .grand-total {
+  padding-top: 4px;
+}
+.pos-codecanyon .summary-totals .grand-total .total-label {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  font-weight: 700;
+}
+.pos-codecanyon .summary-totals .grand-total .total-value,
+.pos-codecanyon .summary-totals .grand-total .gradient-text {
+  font-size: 18px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: var(--ink);
+  background: none;
+  -webkit-text-fill-color: initial;
+}
+
+/* ---------- Products card (right) ---------- */
+.pos-codecanyon .card-products {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: var(--surface);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  height: 100%;
+  min-height: 0;
+}
+
+.pos-codecanyon .card-products .card-header {
+  padding: 14px 20px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pos-codecanyon .card-products .card-header > h3 { display: none; }
+
+.pos-codecanyon .card-products .products-search-wrapper {
+  flex: 1;
+  width: auto;
+}
+
+.pos-codecanyon .card-products .search-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.pos-codecanyon .card-products .search-wrapper:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}
+
+.pos-codecanyon .card-products .search-wrapper .search-icon {
+  position: absolute;
+  left: 14px;
+  width: 18px;
+  height: 18px;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.pos-codecanyon .card-products .search-wrapper .search-input {
+  flex: 1;
+  height: 100%;
+  padding: 0 80px 0 42px;
+  background: transparent;
+  border: 0;
+  font-size: 14px;
+  color: var(--ink);
+  outline: none;
+}
+
+.pos-codecanyon .search-kbd-hint {
+  position: absolute;
+  right: 56px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 6px;
+  background: var(--soft);
+  color: var(--ink-3);
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  pointer-events: none;
+}
+
+.pos-codecanyon .card-products .search-wrapper > .action-btn-icon {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 7px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+}
+
+.pos-codecanyon .card-products .pos-autocomplete-results {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(20, 20, 40, 0.08);
+  max-height: 280px;
+  overflow: auto;
+  z-index: 10;
+}
+
+.pos-codecanyon .card-products .pos-autocomplete-item {
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+  border-radius: 6px;
+}
+.pos-codecanyon .card-products .pos-autocomplete-item:hover {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+/* Mobile category/brand filter row inside card-products */
+.pos-codecanyon .card-products-mobile-filters {
+  display: none;
+  gap: 8px;
+  padding: 0 20px 8px;
+  width: 100%;
+}
+@media (max-width: 768px) {
+  .pos-codecanyon .card-products .card-header { flex-wrap: wrap; }
+  .pos-codecanyon .card-products-mobile-filters {
+    display: flex;
+  }
+  .pos-codecanyon .card-products-mobile-filters > * { flex: 1; }
+}
+
+/* Products container + grid */
+.pos-codecanyon .products-container {
+  overflow-y: auto;
+  padding: 16px 20px;
+  background: var(--surface);
+  min-height: 0;
+}
+
+.pos-codecanyon .products-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 1280px) {
+  .pos-codecanyon .products-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+}
+
+.pos-codecanyon .product-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+  transition: all 120ms ease;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: none;
+}
+
+.pos-codecanyon .product-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(20, 20, 40, 0.06);
+}
+
+.pos-codecanyon .product-card .product-image-wrapper {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--soft);
+  display: grid;
+  place-items: center;
+}
+
+.pos-codecanyon .product-card .product-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pos-codecanyon .product-card .product-image-placeholder {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 22px;
+  color: rgba(31, 31, 44, 0.45);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pos-codecanyon .product-card .discount-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  background: var(--danger);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 99px;
+  letter-spacing: 0.02em;
+}
+
+.pos-codecanyon .product-card .product-details {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pos-codecanyon .product-card .product-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  margin: 0;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.pos-codecanyon .product-card .product-brand {
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: var(--ink-3);
+  margin: 0;
+  letter-spacing: 0.02em;
+}
+
+.pos-codecanyon .product-card .product-stock {
+  font-size: 10px;
+  color: var(--ink-3);
+  margin: 2px 0 0;
+  font-family: var(--font-mono);
+}
+
+.pos-codecanyon .product-card .product-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+
+.pos-codecanyon .product-card .product-price {
+  font-size: 14px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: var(--accent);
+  letter-spacing: -0.01em;
+}
+
+.pos-codecanyon .product-card .add-to-cart-btn {
+  width: 26px;
+  height: 26px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  border: 0;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: all 120ms ease;
+}
+.pos-codecanyon .product-card .add-to-cart-btn:hover {
+  background: var(--accent);
+  color: #fff;
+}
+.pos-codecanyon .product-card .add-to-cart-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.pos-codecanyon .product-card .add-to-cart-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Pagination footer */
+.pos-codecanyon .pagination-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 12px;
+  color: var(--ink-3);
+  gap: 12px;
+}
+
+.pos-codecanyon .pagination-footer .pagination-btn,
+.pos-codecanyon .pagination-footer .pagination-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.pos-codecanyon .pagination-footer .pagination-btn:hover:not(:disabled),
+.pos-codecanyon .pagination-footer .pagination-dot:hover:not(:disabled) {
+  background: var(--soft);
+  color: var(--ink);
+}
+.pos-codecanyon .pagination-footer .pagination-dot.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.pos-codecanyon .pagination-footer .pagination-dot.ellipsis {
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+.pos-codecanyon .pagination-footer .pagination-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.pos-codecanyon .pagination-footer .pagination-info {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.pos-codecanyon .pagination-footer .page-number {
+  font-family: var(--font-mono);
+  color: var(--ink-2);
+}
+
+/* ---------- Bottom action / pay bar ---------- */
+.pos-codecanyon .pos-footer-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px 8px 20px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  box-shadow: none;
+  min-height: 64px;
+  position: static;
+}
+
+.pos-codecanyon .footer-status-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #1e7a44;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.pos-codecanyon .footer-status-indicator::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--success);
+  display: inline-block;
+}
+
+.pos-codecanyon .footer-status-indicator svg { display: none; }
+
+.pos-codecanyon .footer-status-indicator.is-offline {
+  color: #a83232;
+}
+.pos-codecanyon .footer-status-indicator.is-offline::before {
+  background: var(--danger);
+}
+
+.pos-codecanyon .pos-footer-bar::before {
+  content: "";
+  width: 1px;
+  height: 24px;
+  background: var(--line);
+  margin: 0 4px 0 8px;
+}
+
+.pos-codecanyon .footer-main-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.pos-codecanyon .pos-footer-bar .action-btn,
+.pos-codecanyon .pos-footer-bar .action-btn-secondary,
+.pos-codecanyon .pos-footer-bar a.action-btn {
+  height: 36px;
+  padding: 0 14px;
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 120ms ease;
+  box-shadow: none;
+}
+
+.pos-codecanyon .pos-footer-bar .action-btn:hover:not(:disabled),
+.pos-codecanyon .pos-footer-bar .action-btn-secondary:hover {
+  background: var(--soft);
+  border-color: var(--line-strong);
+}
+
+.pos-codecanyon .pos-footer-bar .action-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.pos-codecanyon .footer-space { flex: 1; }
+
+.pos-codecanyon .total-payable-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  margin-right: 12px;
+  gap: 0;
+}
+
+.pos-codecanyon .total-payable-section .payable-label {
+  font-size: 10px;
+  color: var(--ink-3);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pos-codecanyon .total-payable-section .payable-amount {
+  font-size: 20px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+
+/* Big primary Pay button */
+.pos-codecanyon .pos-footer-bar .action-btn-primary {
+  height: 48px;
+  padding: 0 28px;
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px var(--accent-shadow);
+  transition: all 120ms ease;
+}
+
+.pos-codecanyon .pos-footer-bar .action-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.05);
+  box-shadow: 0 6px 18px var(--accent-shadow);
+}
+
+.pos-codecanyon .pos-footer-bar .action-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.pos-codecanyon .pos-footer-bar .action-btn-primary svg {
+  width: 18px;
+  height: 18px;
+  fill: #fff;
+}
+
+/* ---------- Loader gate ---------- */
+.pos-codecanyon .pos-gate-loader {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+}
+
+/* ---------- Responsive: collapse to single column ---------- */
+@media (max-width: 1024px) {
+  .pos-codecanyon .pos-container {
+    grid-template-columns: 1fr;
+  }
+  .pos-codecanyon .pos-column-left {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    max-height: 50vh;
+  }
+}
+
+@media (max-width: 768px) {
+  .pos-codecanyon .pos-footer-bar {
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    min-height: auto;
+  }
+  .pos-codecanyon .total-payable-section {
+    margin-right: 0;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .pos-codecanyon .pos-footer-bar .action-btn-primary {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Subtle scrollbar in this scope */
+.pos-codecanyon .cart-section::-webkit-scrollbar,
+.pos-codecanyon .products-container::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.pos-codecanyon .cart-section::-webkit-scrollbar-thumb,
+.pos-codecanyon .products-container::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 4px;
+}
+
+
+/* ============================================================================
+   POS_NEW shell — interaction states + v-select deep overrides
+   The visual layout itself is delivered via inline styles in <template>;
+   this block adds only what cannot be expressed inline:
+   pseudo-classes (:hover/:focus), placeholder, deep v-select skin,
+   media queries.
+   ============================================================================ */
+
+/* Kill default focus outlines on every interactive element inside the POS shell
+   (buttons, links, inputs, selects, b-dropdown toggles, v-select internals).
+   Search input keeps its custom accent ring rule defined further down. */
+.pos-codecanyon button:focus,
+.pos-codecanyon button:focus-visible,
+.pos-codecanyon a:focus,
+.pos-codecanyon a:focus-visible,
+.pos-codecanyon input:focus,
+.pos-codecanyon select:focus,
+.pos-codecanyon textarea:focus,
+.pos-codecanyon [role="button"]:focus,
+.pos-codecanyon .btn:focus,
+.pos-codecanyon .btn.focus,
+.pos-codecanyon .dropdown-toggle:focus,
+.pos-codecanyon .b-dropdown:focus,
+.pos-codecanyon .b-dropdown .btn:focus,
+.pos-codecanyon ::v-deep(.vs__dropdown-toggle:focus),
+.pos-codecanyon ::v-deep(.vs__search:focus) {
+  outline: 0 !important;
+  outline-offset: 0 !important;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: none !important;
+}
+/* Keep the search input's purple ring from the .pos-shell-search-input:focus rule below */
+.pos-codecanyon .pos-shell-search-input:focus {
+  box-shadow: 0 0 0 3px #f5f3fd !important;
+}
+
+/* Base style for icon buttons — applied to both regular <button>s and to
+   b-dropdown toggle buttons via toggle-class (where inline styles can't reach). */
+.pos-codecanyon .pos-shell-icon-btn,
+.pos-codecanyon button.pos-shell-icon-btn,
+.pos-codecanyon a.pos-shell-icon-btn {
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px;
+  border-radius: 8px !important;
+  border: 1px solid #e6e6ec !important;
+  background: #ffffff !important;
+  color: #54546a !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  cursor: pointer;
+  transition: all 120ms ease;
+  box-shadow: none !important;
+  line-height: 1;
+}
+.pos-codecanyon .pos-shell-icon-btn i,
+.pos-codecanyon .pos-shell-icon-btn svg {
+  font-size: 15px;
+  line-height: 1;
+}
+.pos-codecanyon .pos-shell-icon-btn:hover {
+  background: #f3f3f7 !important;
+  color: #1f1f2c !important;
+  border-color: #d8d8e0 !important;
+}
+/* ===== Calculator widget ===== */
+.pos-calc { padding: 2px; }
+.pos-calc-display {
+  background: #1f1f2c;
+  color: #fff;
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  text-align: right;
+  overflow: hidden;
+}
+.pos-calc-expr {
+  min-height: 18px;
+  font-size: 13px;
+  color: #b6b6c6;
+  font-family: 'JetBrains Mono', monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pos-calc-result {
+  font-size: 30px;
+  font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pos-calc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.pos-calc-key {
+  height: 52px;
+  border: 1px solid #e6e6ec;
+  background: #ffffff;
+  color: #1f1f2c;
+  border-radius: 10px;
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+.pos-calc-key:hover { background: #f3f3f7; border-color: #d8d8e0; }
+.pos-calc-key:active { transform: translateY(1px); }
+.pos-calc-key-fn { background: #f5f5f8; color: #54546a; }
+.pos-calc-key-op { background: #f5f3fd; color: #6f53d9; border-color: #ece9fb; }
+.pos-calc-key-op:hover { background: #ece9fb; }
+.pos-calc-key-zero { grid-column: span 2; }
+.pos-calc-key-eq { background: #6f53d9; color: #fff; border-color: #6f53d9; }
+.pos-calc-key-eq:hover { background: #5e44c4; border-color: #5e44c4; }
+/* When the icon button is the toggle of a b-dropdown, the wrapper is .dropdown.
+   Make sure the dropdown wrapper doesn't add unwanted spacing. */
+.pos-codecanyon .dropdown > .pos-shell-icon-btn {
+  display: inline-flex !important;
+}
+/* Dropdown menus opened from icon-button toggles — clean white panel with our palette */
+.pos-codecanyon .pos-shell-dropdown-menu,
+.pos-codecanyon .pos-shell-dropdown-menu.dropdown-menu {
+  background: #ffffff !important;
+  border: 1px solid #e6e6ec !important;
+  border-radius: 10px !important;
+  box-shadow: 0 8px 24px rgba(20, 20, 40, 0.08) !important;
+  padding: 0 !important;
+  margin-top: 4px !important;
+}
+
+.pos-codecanyon .pos-shell-action-btn:hover:not(:disabled) {
+  background: #f3f3f7 !important;
+  border-color: #d8d8e0 !important;
+}
+.pos-codecanyon .pos-shell-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pos-codecanyon .pos-shell-pay-btn:hover:not(:disabled) {
+  filter: brightness(1.05);
+  box-shadow: 0 6px 18px rgba(111, 83, 217, 0.45) !important;
+}
+
+.pos-codecanyon .pos-shell-product-card:hover {
+  border-color: #6f53d9 !important;
+  box-shadow: 0 4px 12px rgba(20, 20, 40, 0.06);
+}
+
+.pos-codecanyon .pos-shell-cart-row:hover {
+  background: #f3f3f7;
+}
+
+.pos-codecanyon .pos-shell-add-btn:hover:not(:disabled) {
+  background: #6f53d9 !important;
+  color: #ffffff !important;
+}
+.pos-codecanyon .pos-shell-add-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.pos-codecanyon .pos-shell-search-input:focus {
+  border-color: #6f53d9 !important;
+  box-shadow: 0 0 0 3px #f5f3fd;
+}
+.pos-codecanyon .pos-shell-search-input::placeholder {
+  color: #8d8da0;
+}
+
+.pos-codecanyon .pos-shell-autocomplete-item:hover {
+  background: #f5f3fd;
+  color: #6f53d9;
+}
+
+/* Header v-select skin (deep into vue-select internals) */
+.pos-codecanyon .pos-shell-header ::v-deep(.pos-shell-select .vs__dropdown-toggle) {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  background: #ffffff;
+  border: 1px solid #e6e6ec;
+  border-radius: 7px;
+  box-shadow: none;
+  font-size: 12px;
+}
+.pos-codecanyon .pos-shell-header ::v-deep(.pos-shell-select .vs__selected-options) {
+  padding: 0;
+}
+.pos-codecanyon .pos-shell-header ::v-deep(.pos-shell-select .vs__placeholder),
+.pos-codecanyon .pos-shell-header ::v-deep(.pos-shell-select .vs__selected) {
+  font-size: 12px;
+  color: #54546a;
+  margin: 0;
+}
+.pos-codecanyon .pos-shell-header ::v-deep(.pos-shell-select .vs__search) {
+  font-size: 12px;
+  color: #1f1f2c;
+  margin: 0;
+  padding: 0;
+}
+.pos-codecanyon .pos-shell-header ::v-deep(.pos-shell-select .vs__open-indicator),
+.pos-codecanyon .pos-shell-header ::v-deep(.pos-shell-select .vs__clear) {
+  fill: #8d8da0;
+  scale: 0.8;
+}
+
+/* Hide caret arrows on dropdowns inside our header */
+.pos-codecanyon .dropdown-toggle-no-caret::after { display: none !important; }
+
+/* Smaller scrollbars in this scope */
+.pos-codecanyon .pos-shell-cart-scroll::-webkit-scrollbar,
+.pos-codecanyon .pos-shell-products-scroll::-webkit-scrollbar,
+.pos-codecanyon .pos-shell-main section ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.pos-codecanyon .pos-shell-cart-scroll::-webkit-scrollbar-thumb,
+.pos-codecanyon .pos-shell-products-scroll::-webkit-scrollbar-thumb,
+.pos-codecanyon .pos-shell-main section ::-webkit-scrollbar-thumb {
+  background: #d8d8e0;
+  border-radius: 4px;
+}
+
+/* Fullscreen mode hardening — when the browser Fullscreen API promotes
+   .pos-codecanyon (or any ancestor) to :fullscreen, pin the layout to
+   the viewport so the header/footer never push off-screen and the inner
+   .pos-shell-products-scroll / .pos-shell-cart-scroll regions handle
+   overflow. Desktop / tablet-landscape only — on phones (≤768px) the
+   layout uses page-level scrolling, and forcing overflow:hidden here
+   would freeze the page after entering fullscreen via the in-app
+   button (the html element gets :fullscreen and inherits this chain). */
+@media (min-width: 769px) {
+  .pos-codecanyon:fullscreen,
+  .pos-codecanyon:-webkit-full-screen {
+    width: 100% !important;
+    height: 100% !important;
+    max-height: 100vh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+  :fullscreen .pos-codecanyon,
+  :-webkit-full-screen .pos-codecanyon {
+    width: 100% !important;
+    height: 100% !important;
+    max-height: 100vh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+  .pos-codecanyon:fullscreen .pos-shell-header,
+  :fullscreen .pos-codecanyon .pos-shell-header,
+  .pos-codecanyon:-webkit-full-screen .pos-shell-header {
+    flex: 0 0 52px;
+  }
+  .pos-codecanyon:fullscreen .pos-shell-main,
+  :fullscreen .pos-codecanyon .pos-shell-main,
+  .pos-codecanyon:-webkit-full-screen .pos-shell-main {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+}
+/* Scroll regions: always need overflow:auto so they remain scrollable */
+.pos-codecanyon .pos-shell-products-scroll,
+.pos-codecanyon .pos-shell-cart-scroll {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+/* ============================================================
+   Defensive base — fixed widths/heights moved off inline styles
+   → into classes so media queries don't have to !important-fight
+   inline styles. Box-sizing/overflow defenses live in the mobile
+   block (below) so they don't perturb the desktop layout.
+   ============================================================ */
+
+/* Cart aside default width (overridden for ≤1024px below) */
+.pos-codecanyon .pos-shell-cart-aside {
+  flex: 0 0 50%;
+  width: 50%;
+}
+
+/* ============================================================
+   Cart sticky header (inside .pos-shell-cart-scroll)
+   ============================================================ */
+.pos-codecanyon .pos-cart-header {
+  position: sticky;
+  top: -8px; /* compensate for the parent's 8px padding so it docks flush */
+  margin: -8px -8px 8px -8px; /* span the full scroll width edge-to-edge */
+  padding: 10px 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background:
+    linear-gradient(180deg, #ffffff 0%, #fafafe 100%);
+  border-bottom: 1px solid #ececf3;
+  box-shadow: 0 4px 8px -6px rgba(20, 20, 40, 0.08);
+}
+.pos-codecanyon .pos-cart-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.pos-codecanyon .pos-cart-header-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 34px;
+  background: linear-gradient(135deg, rgba(111,83,217,0.12), rgba(138,108,240,0.12));
+  color: #6f53d9;
+  i { font-size: 16px; }
+  svg { width: 16px; height: 16px; }
+}
+.pos-codecanyon .pos-cart-header-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.pos-codecanyon .pos-cart-header-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1f1f2c;
+  letter-spacing: -0.1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pos-codecanyon .pos-cart-header-sub {
+  font-size: 11px;
+  font-weight: 500;
+  color: #8d8da0;
+  margin-top: 1px;
+}
+
+.pos-codecanyon .pos-cart-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.pos-codecanyon .pos-cart-header-total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.2;
+}
+.pos-codecanyon .pos-cart-header-total-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: #8d8da0;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.pos-codecanyon .pos-cart-header-total-value {
+  font-size: 14px;
+  font-weight: 800;
+  color: #1f1f2c;
+  font-feature-settings: "tnum";
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+  margin-top: 1px;
+}
+
+.pos-codecanyon .pos-cart-header-clear-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid #fbe3e3;
+  background: #fff5f5;
+  color: #d64545;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex: 0 0 34px;
+  transition: background 150ms ease, border-color 150ms ease, transform 150ms ease, color 150ms ease;
+  i { font-size: 15px; }
+  svg { width: 15px; height: 15px; }
+}
+.pos-codecanyon .pos-cart-header-clear-btn:hover:not(.is-disabled):not(:disabled) {
+  background: #d64545;
+  color: #fff;
+  border-color: #d64545;
+  transform: scale(1.05);
+}
+.pos-codecanyon .pos-cart-header-clear-btn.is-disabled,
+.pos-codecanyon .pos-cart-header-clear-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  background: #f7f7fb;
+  border-color: #ececf3;
+  color: #b0b0c0;
+}
+
+/* Mobile-cart-header (the existing simple label) is now redundant — the new
+   sticky header replaces it on every breakpoint. */
+.pos-codecanyon .pos-shell-mobile-cart-header {
+  display: none !important;
+}
+
+/* Header default height (relaxes on mobile via media query → height:auto) */
+.pos-codecanyon .pos-shell-header {
+  min-height: 52px;
+  height: 52px;
+}
+
+/* Pay bar default height (relaxes on mobile via media query → height:auto) */
+.pos-codecanyon .pos-shell-pay-bar {
+  min-height: 55px;
+  height: 55px;
+}
+
+/* Header-row min-width safety on the header's inner items */
+.pos-codecanyon .pos-shell-header > * { min-width: 0; }
+
+/* Products grid — responsive column count */
+.pos-codecanyon .pos-shell-products-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  gap: 5px;
+}
+
+/* ============================================================
+   Responsive breakpoints
+   - >1280px       : desktop, 5 product columns, side-by-side
+   - 1025-1280     : desktop side-by-side, 4 product columns
+   - 481-1024      : tablet + mobile — mockup-style layout (page
+                     scrolls vertically, bottom tab bar, mobile
+                     cart label + pay button, 3 product cols)
+   - 361-480       : small mobile — 2 cols, condensed
+   - <=360         : tiny phones — single column products
+   ============================================================ */
+@media (max-width: 1280px) {
+  .pos-codecanyon .pos-shell-products-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ===== Tablet + mobile share the same mockup-style layout (≤1024px) ===== */
+@media (max-width: 1024px) {
+  /* --- Container --- */
+  .pos-codecanyon { font-size: 13px; }
+
+  /* --- Top header: wraps to multiple rows, dividers hidden --- */
+  .pos-codecanyon .pos-shell-header {
+    flex-wrap: wrap;
+    height: auto !important;
+    min-height: 52px !important;
+    padding: 6px 10px !important;
+    row-gap: 6px;
+    column-gap: 6px !important;
+  }
+  .pos-codecanyon .pos-shell-header > div[style*="width: 1px"] {
+    display: none !important;
+  }
+  .pos-codecanyon .pos-shell-header > div[style*="flex: 1"] {
+    display: none !important;
+  }
+  .pos-codecanyon .pos-shell-header .pos-shell-select {
+    min-width: 0 !important;
+    max-width: none !important;
+    flex: 1 1 140px;
+  }
+  /* Brand block — tighter, no right border so it doesn't look orphaned */
+  .pos-codecanyon .pos-shell-header > div:first-child {
+    padding-right: 6px !important;
+    border-right: 0 !important;
+    gap: 6px !important;
+  }
+
+  /* --- Cart aside --- */
+  .pos-codecanyon .pos-shell-cart-aside,
+  .pos-codecanyon .pos-shell-main > aside {
+    max-height: 42vh;
+  }
+  .pos-codecanyon .pos-shell-cart-scroll {
+    padding: 6px !important;
+  }
+
+  /* --- Cart row: tighter, allow inner row to wrap --- */
+  .pos-codecanyon .pos-shell-cart-row {
+    grid-template-columns: 28px 1fr auto !important;
+    gap: 6px !important;
+    padding: 6px !important;
+  }
+  /* Inner "qty + price + price-type" row wraps when narrow */
+  .pos-codecanyon .pos-shell-cart-row > div:nth-child(2) > div:last-child {
+    flex-wrap: wrap !important;
+    row-gap: 4px;
+  }
+  /* Bigger touch target on qty stepper */
+  .pos-codecanyon .pos-shell-cart-row .pos-qty-stepper,
+  .pos-codecanyon .pos-shell-cart-row > div:nth-child(2) > div:last-child > div:first-child {
+    height: 28px !important;
+  }
+  .pos-codecanyon .pos-shell-cart-row > div:nth-child(2) > div:last-child > div:first-child > button {
+    width: 26px !important;
+    height: 26px !important;
+    font-size: 15px !important;
+  }
+  .pos-codecanyon .pos-shell-cart-row > div:nth-child(2) > div:last-child > div:first-child > input {
+    width: 36px !important;
+    font-size: 12px !important;
+  }
+  /* Edit/remove buttons bigger touch target */
+  .pos-codecanyon .pos-shell-cart-row > div:nth-child(3) button {
+    padding: 6px !important;
+  }
+
+  /* --- Totals/charges block --- */
+  .pos-codecanyon .pos-shell-totals {
+    padding: 8px !important;
+  }
+
+  /* --- Search row --- */
+  .pos-codecanyon .pos-shell-search-row {
+    padding: 6px 8px !important;
+  }
+  .pos-codecanyon .pos-shell-search-input {
+    height: 38px !important;
+    font-size: 13px !important;
+  }
+  /* Scanner button shows icon only at this size */
+  .pos-codecanyon .pos-shell-search-row > button > span {
+    display: none !important;
+  }
+  .pos-codecanyon .pos-shell-search-row > button {
+    width: 38px !important;
+    height: 38px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* --- Products grid: 3 cols --- */
+  .pos-codecanyon .pos-shell-products-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .pos-codecanyon .pos-shell-product-card {
+    padding: 6px !important;
+  }
+  /* Image wrapper's negative margin must match card padding — otherwise the
+     image extends past the border and clips it. Override to -6px to match. */
+  .pos-codecanyon .pos-shell-product-card > div:first-of-type {
+    margin: -6px -6px 6px !important;
+  }
+
+  /* --- Pay bar: action buttons compact, Pay-Now full width --- */
+  .pos-codecanyon .pos-shell-action-btn {
+    height: 36px !important;
+    padding: 0 10px !important;
+    font-size: 12px !important;
+  }
+  .pos-codecanyon .pos-shell-pay-btn {
+    flex: 1 1 100% !important;
+    justify-content: center;
+    height: 44px !important;
+    padding: 0 16px !important;
+    font-size: 14px !important;
+  }
+  /* Total Payable: align left, full row */
+  .pos-codecanyon .pos-shell-pay-bar > div[style*="align-items: flex-end"] {
+    align-items: flex-start !important;
+    text-align: left !important;
+    margin-right: 0 !important;
+    flex: 1 1 100% !important;
+  }
+}
+
+/* ===== Small mobile (≤480px) ===== */
+@media (max-width: 480px) {
+  /* --- Header: keep brand label + register pill visible (matches mobile mockup) --- */
+  .pos-codecanyon .pos-shell-header > div:first-child {
+    padding-right: 4px !important;
+    border-right: 0 !important;
+  }
+
+  /* --- Cart aside: roomier (the cart is the primary surface) --- */
+  .pos-codecanyon .pos-shell-cart-aside,
+  .pos-codecanyon .pos-shell-main > aside {
+    max-height: 48vh;
+  }
+
+  /* --- Cart row internals: minimal --- */
+  .pos-codecanyon .pos-shell-cart-row {
+    grid-template-columns: 26px 1fr auto !important;
+    gap: 4px !important;
+    padding: 4px !important;
+  }
+  .pos-codecanyon .pos-shell-cart-row > div:first-child {
+    width: 26px !important;
+    height: 26px !important;
+    font-size: 9px !important;
+  }
+  /* Hide the SKU code on tiny screens to keep name readable */
+  .pos-codecanyon .pos-shell-cart-row > div:nth-child(2) > div:first-child > span {
+    display: none !important;
+  }
+
+  /* --- Charges row stacks 2 cols on tiny screens (3 was too cramped) --- */
+  .pos-codecanyon .pos-shell-charges-row {
+    grid-template-columns: 1fr 1fr !important;
+  }
+  .pos-codecanyon .pos-shell-charges-row > label:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+
+  /* --- Search row & scanner --- */
+  .pos-codecanyon .pos-shell-search-row {
+    padding: 4px 6px !important;
+  }
+
+  /* --- Products: 2 cols, smaller image zone --- */
+  .pos-codecanyon .pos-shell-products-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .pos-codecanyon .pos-shell-product-card {
+    padding: 5px !important;
+    border-radius: 8px !important;
+  }
+  .pos-codecanyon .pos-shell-product-card > div:first-of-type {
+    margin: -5px -5px 6px !important;
+  }
+  /* Match the image's top-corner rounding to the card's border-radius (8px)
+     so the image doesn't poke past the card corners on small phones. */
+  .pos-codecanyon .pos-shell-product-card > div:first-of-type > div {
+    border-radius: 8px 8px 0 0 !important;
+  }
+
+  /* --- Pay bar: action buttons icon-only --- */
+  .pos-codecanyon .pos-shell-action-btn span:not(.spinner) {
+    display: none !important;
+  }
+  .pos-codecanyon .pos-shell-action-btn {
+    width: 38px !important;
+    height: 38px !important;
+    padding: 0 !important;
+    justify-content: center;
+    flex: 0 0 auto !important;
+  }
+  /* Pay Now stays full width and prominent */
+  .pos-codecanyon .pos-shell-pay-btn {
+    flex: 1 1 100% !important;
+    height: 48px !important;
+    font-size: 15px !important;
+  }
+  /* Hide the "Online/Offline · Synced" trailing text — keep just the dot + status */
+  .pos-codecanyon .pos-shell-pay-bar > div:first-child > span:nth-child(2) > span[style*="opacity: 0.7"] {
+    display: none !important;
+  }
+}
+
+/* ===== Tiny phones (≤360px) ===== */
+@media (max-width: 360px) {
+  /* Charges stack 1 column when even 2 columns is too tight */
+  .pos-codecanyon .pos-shell-charges-row {
+    grid-template-columns: 1fr !important;
+  }
+  .pos-codecanyon .pos-shell-charges-row > label:nth-child(3) {
+    grid-column: auto;
+  }
+  /* Single-column products on the smallest devices for legibility */
+  .pos-codecanyon .pos-shell-products-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* ===== Touch-friendly: bump min hit-area on interactive controls
+       (matches Android/iOS "comfortable" target ≥32-40px) ===== */
+@media (hover: none) and (pointer: coarse) {
+  .pos-codecanyon .pos-shell-product-card,
+  .pos-codecanyon .pos-shell-action-btn,
+  .pos-codecanyon .pos-shell-pay-btn,
+  .pos-codecanyon .pos-shell-icon-btn {
+    -webkit-tap-highlight-color: rgba(111, 83, 217, 0.15);
+  }
+}
+
+/* ============================================================
+   MOBILE-ONLY ELEMENTS (hidden on desktop)
+   These are rendered always in the template but only display ≤768px.
+   ============================================================ */
+.pos-codecanyon .pos-shell-mobile-cart-header,
+.pos-codecanyon .pos-shell-mobile-pay-btn,
+.pos-codecanyon .pos-shell-mobile-pagination-dots,
+.pos-codecanyon .pos-shell-mobile-tabbar {
+  display: none;
+}
+
+/* ============================================================
+   PHONE LAYOUT (≤768px)
+   This block restyles the page to match the target mobile mockup:
+     - Simplified top header (brand + 3 icons; selectors below it)
+     - Search row + category chips strip
+     - Products grid (3 cols) + pagination dots
+     - Cart aside drops BELOW products, with collapse toggle and
+       its own Pay Now button
+     - Desktop bottom pay bar hidden, replaced by bottom tab bar
+   ============================================================ */
+@media (max-width: 768px) {
+  /* --- Defensive base (mobile-only — keeps desktop unchanged) --- */
+  .pos-codecanyon,
+  .pos-codecanyon * {
+    box-sizing: border-box;
+  }
+  /* Let the WHOLE page scroll vertically on mobile (instead of trying to
+     squeeze products + cart + header + tab bar into 100vh which collapses
+     the products grid to 0). The fixed tab bar handles padding-bottom. */
+  .pos-codecanyon {
+    height: auto !important;
+    min-height: 100vh;
+    max-width: 100vw;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  /* --- Show mobile-only elements --- */
+  .pos-codecanyon .pos-shell-mobile-cart-header,
+  .pos-codecanyon .pos-shell-mobile-pay-btn,
+  .pos-codecanyon .pos-shell-mobile-tabbar {
+    display: flex;
+  }
+  .pos-codecanyon .pos-shell-mobile-pagination-dots {
+    display: flex;
+  }
+
+  /* --- Reorder: products section first, cart aside second --- */
+  /* Main is no longer flex:1 inside a fixed-vh root — it grows naturally. */
+  .pos-codecanyon .pos-shell-main {
+    flex-direction: column !important;
+    flex: 0 0 auto !important;
+    overflow: visible !important;
+    min-height: 0;
+  }
+  .pos-codecanyon .pos-shell-section,
+  .pos-codecanyon .pos-shell-main > section {
+    order: 1;
+    flex: 0 0 auto !important;
+    min-height: 0;
+    overflow: visible !important;
+  }
+  .pos-codecanyon .pos-shell-cart-aside,
+  .pos-codecanyon .pos-shell-main > aside {
+    order: 2;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    border-right: 0 !important;
+    border-top: 1px solid #e6e6ec;
+    border-bottom: 0;
+    max-height: none !important;
+    overflow: visible !important;
+    /* Mobile has an extra child (the cart label). */
+    grid-template-rows: auto auto auto !important;
+  }
+  /* Products scroll: natural height on mobile (page handles vertical scroll) */
+  .pos-codecanyon .pos-shell-products-scroll {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  /* Cart scroll: cap at roughly 10 rows on mobile, then scroll inside the cart */
+  .pos-codecanyon .pos-shell-cart-scroll {
+    height: auto !important;
+    max-height: 560px;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  /* Section grid: 5 children but all auto-sized so each takes its content height */
+  .pos-codecanyon .pos-shell-section,
+  .pos-codecanyon .pos-shell-main > section {
+    grid-template-rows: auto auto auto auto !important;
+  }
+  /* Both products and cart are always visible on mobile (no collapsing). */
+  /* --- Bottom padding so the tab bar doesn't cover content --- */
+  .pos-codecanyon {
+    padding-bottom: 60px;
+  }
+
+  /* --- Top header: 3-row mobile layout matching the design mockup ---
+     Row 1: Brand block (50%) + Warehouse trigger (50%)
+     Row 2: Customer trigger (1fr) + small icon cluster (quick-add + settings + user)
+     Row 3: Categories trigger (50%) + Brands trigger (50%)
+     The 4th row (search) is the existing .pos-shell-search-row block. */
+  .pos-codecanyon .pos-shell-header {
+    padding: 10px 12px !important;
+    flex-wrap: wrap !important;
+    row-gap: 8px !important;
+    column-gap: 6px !important;
+    height: auto !important;
+    align-items: stretch !important;
+  }
+
+  /* Hide dividers + spacer + fullscreen + legacy settings link */
+  .pos-codecanyon .pos-shell-header > a[title*="Settings"],
+  .pos-codecanyon .pos-shell-header > a[title*="POS"],
+  .pos-codecanyon .pos-shell-header > button[title*="Fullscreen"],
+  .pos-codecanyon .pos-shell-header > div[style*="width: 1px"],
+  .pos-codecanyon .pos-shell-header > div[style*="flex: 1"] {
+    display: none !important;
+  }
+
+  /* ---- Row 1: Logo + today's-sales + sync/offline + POS settings + user-dd ---- */
+  .pos-codecanyon .pos-shell-header > div:first-child {
+    order: 1 !important;
+    flex: 0 0 auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    border-right: 0 !important;
+    padding-right: 0 !important;
+    gap: 8px !important;
+    height: 44px !important;
+    margin-right: auto !important;
+  }
+  /* Today's sales — visible on mobile */
+  .pos-codecanyon .pos-shell-header > button[title*="Today"] {
+    order: 2 !important;
+    flex: 0 0 auto !important;
+    display: inline-flex !important;
+  }
+  /* Calculator — visible on mobile, sits beside Today's sales */
+  .pos-codecanyon .pos-shell-header > button.pos-shell-calc-btn {
+    order: 2 !important;
+    flex: 0 0 auto !important;
+    display: inline-flex !important;
+  }
+  /* Product return — visible on mobile, sits right beside Today's sales */
+  .pos-codecanyon .pos-shell-header > button.pos-shell-return-btn {
+    order: 2 !important;
+    flex: 0 0 auto !important;
+    display: inline-flex !important;
+  }
+  /* Sync / offline — visible on mobile */
+  .pos-codecanyon .pos-shell-header > button[title*="Sync"],
+  .pos-codecanyon .pos-shell-header > button[title*="Offline"] {
+    order: 3 !important;
+    flex: 0 0 auto !important;
+    display: inline-flex !important;
+  }
+  /* Languages dropdown */
+  .pos-codecanyon .pos-shell-header > #lang-dd {
+    order: 4 !important;
+    flex: 0 0 32px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    align-self: center !important;
+    width: 32px !important;
+    height: 32px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  /* Display screen dropdown */
+  .pos-codecanyon .pos-shell-header > #display-screen-dd {
+    order: 5 !important;
+    flex: 0 0 32px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    align-self: center !important;
+    width: 32px !important;
+    height: 32px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  /* Inner b-dropdown toggle button — kill leftover padding/margin/border from bootstrap */
+  .pos-codecanyon .pos-shell-header > #lang-dd > button,
+  .pos-codecanyon .pos-shell-header > #display-screen-dd > button,
+  .pos-codecanyon .pos-shell-header > .pos-shell-user-dd-wrapper button {
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 32px !important;
+    height: 32px !important;
+    line-height: 1 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+  /* POS settings */
+  .pos-codecanyon .pos-shell-header > .pos-shell-settings-btn {
+    order: 6 !important;
+    flex: 0 0 32px !important;
+    width: 32px !important;
+    height: 32px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    align-self: center !important;
+  }
+  /* User dropdown — rightmost on row 1 */
+  .pos-codecanyon .pos-shell-header > .pos-shell-user-dd-wrapper {
+    order: 7 !important;
+    flex: 0 0 32px !important;
+    width: 32px !important;
+    height: 32px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    align-self: center !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  /* All icon-buttons in header — force exact 32x32 with centered content */
+  .pos-codecanyon .pos-shell-header > button.pos-shell-icon-btn,
+  .pos-codecanyon .pos-shell-header > a.pos-shell-icon-btn {
+    width: 32px !important;
+    height: 32px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    align-self: center !important;
+    line-height: 1 !important;
+  }
+  /* SVG/icons inside header buttons — neutral line-height so they center cleanly */
+  .pos-codecanyon .pos-shell-header svg,
+  .pos-codecanyon .pos-shell-header i {
+    vertical-align: middle !important;
+  }
+  /* Re-hide fullscreen button — earlier .pos-shell-icon-btn rule with display:inline-flex
+     would otherwise override the hide rule (later rule wins on tie). Hide it last. */
+  .pos-codecanyon .pos-shell-header > button[title*="Fullscreen"] {
+    display: none !important;
+  }
+
+  /* ---- Row 2: Register status (full width, below the icons) ---- */
+  .pos-codecanyon .pos-shell-header > .pos-shell-register-status {
+    order: 8 !important;
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    padding: 4px 0 !important;
+  }
+
+  /* ---- Row 3: Customer (full width, left) + Quick-add (right) ---- */
+  .pos-codecanyon .pos-shell-header > .pos-cust-trigger {
+    order: 9 !important;
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+  .pos-codecanyon .pos-shell-header > button[title*="Quick"] {
+    order: 10 !important;
+    flex: 0 0 auto !important;
+  }
+
+  /* ---- Row 4: Warehouse (alone, full width) ---- */
+  .pos-codecanyon .pos-shell-header > .pos-wh-trigger {
+    order: 11 !important;
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+
+  /* ---- Row 5: Categories + Brands (50/50) ---- */
+  .pos-codecanyon .pos-shell-header > .pos-cat-trigger:not(.pos-brand-trigger) {
+    order: 12 !important;
+    flex: 1 1 calc(50% - 3px) !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+  .pos-codecanyon .pos-shell-header > .pos-cat-trigger.pos-brand-trigger {
+    order: 13 !important;
+    flex: 1 1 calc(50% - 3px) !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+
+  /* Legacy v-select fallback (if any remain) */
+  .pos-codecanyon .pos-shell-header .pos-shell-select {
+    min-width: 0 !important;
+    max-width: none !important;
+    flex: 1 1 calc(50% - 3px);
+  }
+
+  /* All triggers match the 32px icon-button height for visual consistency */
+  .pos-codecanyon .pos-shell-header > .pos-cat-trigger,
+  .pos-codecanyon .pos-shell-header > .pos-wh-trigger,
+  .pos-codecanyon .pos-shell-header > .pos-cust-trigger {
+    height: 32px !important;
+  }
+  /* Inner icon chips shrink to fit cleanly inside 32px rows */
+  .pos-codecanyon .pos-shell-header > .pos-cust-trigger .pos-cust-trigger-avatar,
+  .pos-codecanyon .pos-shell-header > .pos-wh-trigger .pos-wh-trigger-icon,
+  .pos-codecanyon .pos-shell-header > .pos-cat-trigger .pos-cat-trigger-icon {
+    width: 24px !important;
+    height: 24px !important;
+    flex: 0 0 24px !important;
+  }
+  /* Brand block matches the row height too */
+  .pos-codecanyon .pos-shell-header > div:first-child {
+    height: 44px !important;
+  }
+
+  /* --- Search row: tighten --- */
+  .pos-codecanyon .pos-shell-search-row {
+    padding: 8px 12px !important;
+    background: #ffffff;
+  }
+  .pos-codecanyon .pos-shell-search-input {
+    height: 40px !important;
+    font-size: 13px !important;
+    border-radius: 10px !important;
+  }
+  /* Scanner button → square icon-only */
+  .pos-codecanyon .pos-shell-search-row > button {
+    width: 40px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    flex-shrink: 0 !important;
+    justify-content: center !important;
+    border-radius: 10px !important;
+  }
+  .pos-codecanyon .pos-shell-search-row > button > span {
+    display: none !important;
+  }
+
+  /* --- Products grid: 3 cols --- */
+  .pos-codecanyon .pos-shell-products-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 8px 10px 12px;
+  }
+  /* Hide stock quantity on product cards on mobile (mockup shows SKU only) */
+  .pos-codecanyon .pos-shell-products-grid .pos-shell-card-stock {
+    display: none;
+  }
+  /* Card retains its inline padding/border-radius — don't fight inline styles
+     here because the image wrapper uses negative margins keyed to the card's
+     padding (margin: -10px -10px 8px). Overriding card padding without also
+     touching the image margin produces overlap or gaps. */
+
+  /* --- Mobile pagination dots --- */
+  .pos-codecanyon .pos-shell-mobile-pagination-dots {
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 0 12px;
+    background: transparent;
+  }
+  .pos-codecanyon .pos-shell-mobile-page-dot {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 99px;
+    background: #d9d9e5;
+    cursor: pointer;
+    transition: all 160ms ease;
+  }
+  .pos-codecanyon .pos-shell-mobile-page-dot-active {
+    width: 10px;
+    height: 10px;
+    background: #6f53d9;
+  }
+  /* Hide the desktop pagination on mobile */
+  .pos-codecanyon .pos-shell-pagination {
+    display: none !important;
+  }
+
+  /* --- Cart label header (visual only, no collapse) --- */
+  .pos-codecanyon .pos-shell-mobile-cart-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    height: 40px;
+    padding: 0 14px;
+    background: #f7f7fb;
+    border-bottom: 1px solid #e6e6ec;
+  }
+  .pos-codecanyon .pos-shell-mobile-cart-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1f1f2c;
+  }
+
+  /* --- Cart row: tighter on mobile + circle thumb (matches mockup) --- */
+  .pos-codecanyon .pos-shell-cart-scroll {
+    padding: 4px 8px !important;
+  }
+  .pos-codecanyon .pos-shell-cart-row {
+    grid-template-columns: 32px 1fr auto !important;
+    gap: 10px !important;
+    padding: 8px !important;
+    border-bottom: 1px solid #f3f3f7;
+    border-radius: 0 !important;
+  }
+  .pos-codecanyon .pos-shell-cart-row > div:first-child {
+    border-radius: 99px !important;
+    background-color: #f5f3fd !important;
+    color: #6f53d9 !important;
+  }
+  /* Stack name + SKU vertically on mobile (SKU below the name) */
+  .pos-codecanyon .pos-shell-cart-row > div:nth-child(2) > div:first-child {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 0 !important;
+  }
+  /* Hide price-type select (mockup omits — desktop only) */
+  .pos-codecanyon .pos-shell-cart-row > div:nth-child(2) > div:last-child > select {
+    display: none !important;
+  }
+  /* Right column: edit/remove icons stay top, line total stays bottom (column layout) */
+  .pos-codecanyon .pos-shell-cart-row > div:nth-child(3) {
+    flex-direction: column !important;
+    align-items: flex-end !important;
+    justify-content: space-between !important;
+    gap: 4px !important;
+  }
+
+  /* --- Totals/charges block tighter --- */
+  .pos-codecanyon .pos-shell-totals {
+    padding: 10px 12px !important;
+  }
+  /* Charges row keeps 3 cols on mobile (Tax | Discount | Shipping) */
+  .pos-codecanyon .pos-shell-charges-row {
+    grid-template-columns: 1fr 1fr 1fr !important;
+    gap: 8px !important;
+  }
+
+  /* --- Mobile Pay Now button (inside cart, full-width purple) --- */
+  .pos-codecanyon .pos-shell-mobile-pay-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: calc(100% - 16px);
+    margin: 8px;
+    height: 48px;
+    padding: 0 18px;
+    background: #6f53d9;
+    color: #ffffff;
+    border: 0;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(111, 83, 217, 0.32);
+    transition: all 120ms ease;
+  }
+  .pos-codecanyon .pos-shell-mobile-pay-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .pos-codecanyon .pos-shell-mobile-pay-btn-amount {
+    margin-left: auto;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* --- Hide the desktop bottom pay bar on mobile (replaced by tab bar + cart pay btn) --- */
+  .pos-codecanyon .pos-shell-pay-bar {
+    display: none !important;
+  }
+
+  /* --- Mobile bottom tab bar (fixed) --- */
+  .pos-codecanyon .pos-shell-mobile-tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    height: 60px;
+    background: #ffffff;
+    border-top: 1px solid #e6e6ec;
+    box-shadow: 0 -2px 12px rgba(20, 20, 40, 0.04);
+    padding: 4px 0 max(4px, env(safe-area-inset-bottom));
+  }
+  .pos-codecanyon .pos-shell-mobile-tabbar > * {
+    flex: 1 1 0;
+  }
+  .pos-codecanyon .pos-shell-mobile-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #8d8da0;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+    -webkit-tap-highlight-color: rgba(111, 83, 217, 0.18);
+    touch-action: manipulation;
+  }
+  .pos-codecanyon .pos-shell-mobile-tab > * {
+    pointer-events: none;
+  }
+  .pos-codecanyon .pos-shell-mobile-tab:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .pos-codecanyon .pos-shell-mobile-tab-active {
+    color: #6f53d9;
+  }
+  .pos-codecanyon .pos-shell-mobile-tab-icon-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .pos-codecanyon .pos-shell-mobile-tab-badge {
+    position: absolute;
+    top: -4px;
+    right: -8px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    background: #6f53d9;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    border-radius: 99px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  /* "More" b-dropdown trigger — strip default button styles */
+  .pos-codecanyon .pos-shell-mobile-tabbar ::v-deep(.pos-shell-mobile-tab-toggle) {
+    width: 100% !important;
+    height: 100% !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    color: #8d8da0 !important;
+  }
+  .pos-codecanyon .pos-shell-mobile-tabbar ::v-deep(.pos-shell-mobile-tab-toggle:focus),
+  .pos-codecanyon .pos-shell-mobile-tabbar ::v-deep(.pos-shell-mobile-tab-toggle:hover) {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+}
+
+/* Mobile charges-row tweaks (declared after the ≤768px block to win the
+   cascade — addresses two issues at Mobile M (375px) and Mobile L (425px)). */
+@media (max-width: 768px) {
+  /* The ≤480px rule above gives shipping `grid-column: 1 / -1`, which
+     makes it span the whole row underneath tax + discount. Reset it so
+     all three sit side-by-side in the 3 equal columns. */
+  .pos-codecanyon .pos-shell-charges-row > label:nth-child(3) {
+    grid-column: auto !important;
+  }
+  /* Shipping's currency prefix (e.g. "MAD", "USD") is wider than tax's
+     "%" / discount's "%" — trim its font + padding so all three input
+     areas are visually matched. */
+  .pos-codecanyon .pos-shell-charges-row > label:nth-child(3) > div > span {
+    padding-left: 4px !important;
+    padding-right: 0 !important;
+    font-size: 10px !important;
+    flex: 0 0 auto;
+  }
+}
+
+/* ===== Small phones (≤480px): keep mockup layout but tighter ===== */
+@media (max-width: 480px) {
+  .pos-codecanyon .pos-shell-products-grid {
+    gap: 6px;
+    padding: 6px 8px 10px;
+  }
+}
+
+/* ===== Tablet (481–1024px): warehouse + customer share a row 50/50,
+   categories + brands share a row 50/50, like the design mockup.
+   Declared LAST so it wins the cascade over the ≤768px mobile rules.
+   Uses high order numbers (50–53) so they don't collide with the mobile
+   orders 1–13 already on the icon buttons / register-status. ===== */
+@media (min-width: 481px) and (max-width: 1024px) {
+  .pos-codecanyon .pos-shell-header {
+    flex-wrap: wrap !important;
+    row-gap: 8px !important;
+    column-gap: 6px !important;
+  }
+  /* Hide spacer + dividers so the row layout doesn't break */
+  .pos-codecanyon .pos-shell-header > div[style*="flex: 1"],
+  .pos-codecanyon .pos-shell-header > div[style*="width: 1px"] {
+    display: none !important;
+  }
+  /* Hide the standalone quick-add button on tablet — it would land on its
+     own awkward row. The customer drawer's own "Quick add" button still
+     covers this action. */
+  .pos-codecanyon .pos-shell-header > button[title*="Quick"] {
+    display: none !important;
+  }
+  /* Warehouse — 50% of its row */
+  .pos-codecanyon .pos-shell-header > .pos-wh-trigger {
+    flex: 1 1 calc(50% - 4px) !important;
+    width: calc(50% - 4px) !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    order: 50 !important;
+  }
+  /* Customer — 50% of its row, paired with warehouse */
+  .pos-codecanyon .pos-shell-header > .pos-cust-trigger {
+    flex: 1 1 calc(50% - 4px) !important;
+    width: calc(50% - 4px) !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    order: 51 !important;
+  }
+  /* Categories — 50% of its row */
+  .pos-codecanyon .pos-shell-header > .pos-cat-trigger:not(.pos-brand-trigger) {
+    flex: 1 1 calc(50% - 4px) !important;
+    width: calc(50% - 4px) !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    order: 52 !important;
+  }
+  /* Brands — 50% of its row, paired with categories */
+  .pos-codecanyon .pos-shell-header > .pos-cat-trigger.pos-brand-trigger {
+    flex: 1 1 calc(50% - 4px) !important;
+    width: calc(50% - 4px) !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    order: 53 !important;
+  }
+}
+
 </style>
 
+<!-- Non-scoped block: targets html/body/#app which Vue's scoped CSS cannot reach.
+     Util.toggleFullScreen() requests fullscreen on document.documentElement (the
+     <html> element), so the :fullscreen pseudo-class lands there. Without these
+     rules the browser's default :fullscreen { background: black } shows through
+     and the document chain (html → body → #app → .pos-codecanyon) doesn't
+     guarantee 100% height, leaving the layout misaligned in fullscreen. -->
+<style>
+/* ============================================
+   POS Receipt — QR codes row (ZATCA + Invoice URL)
+   `flex-wrap: nowrap` forces the two blocks to stay inline even inside
+   the narrow size="sm" modal; QRs are 100px so 2 × 100 + 10 gap = 210px
+   comfortably fits a ~280px content column.
+   ============================================ */
+#invoice-POS .receipt-qr-row {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  justify-content: center !important;
+  align-items: flex-start !important;
+  gap: 10px !important;
+  width: 100%;
+}
+#invoice-POS .receipt-qr-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 0 0 auto;
+  width: 100px;
+  margin: 0;
+}
+#invoice-POS .receipt-qr-title {
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  text-align: center;
+  margin: 0 0 4px;
+  line-height: 1.2;
+  display: block;
+  width: 100%;
+}
+/* The QR mount: same layout box for both ZATCA and Invoice so they align identically. */
+#invoice-POS .receipt-qr-canvas {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100px;
+  height: 100px;
+  margin: 0 auto;
+}
+/* qrcode.js' CDN build emits a <canvas> + an <img>; the local minimal
+   vendor build only emits a <canvas>. Our render code (ensureQrImg) makes
+   sure an <img> always exists by converting canvas → toDataURL when
+   needed, then we show only the <img>. The <img>'s data URL survives
+   `innerHTML` cloning into the print popup (canvas pixel data does not). */
+#invoice-POS .receipt-qr-canvas img {
+  display: block !important;
+  margin: 0 auto !important;
+  width: 100px !important;
+  height: 100px !important;
+  max-width: 100px !important;
+}
+#invoice-POS .receipt-qr-canvas canvas,
+#invoice-POS .receipt-qr-canvas table {
+  display: none !important;
+}
+
+/* The html / body / #app / .pos-codecanyon chain pinned to 100vh +
+   overflow:hidden — desktop / tablet-landscape only. On phones (≤768px)
+   the POS layout (header + products + cart + tab bar) is taller than
+   100vh and needs the page itself to scroll; freezing the chain here
+   broke scroll after entering fullscreen via the in-app button.
+
+   Every selector below is qualified with `html.pos-active` so these
+   POS-only fullscreen overrides do not fire on dashboard / settings /
+   any other route — otherwise the topnav fullscreen button there would
+   hide the topnav+sidebar and zero the main-content-wrap padding,
+   shifting the footer. The class is added in mounted() above and
+   removed in beforeDestroy(). */
+@media (min-width: 769px) {
+  html.pos-active:fullscreen,
+  html.pos-active:-webkit-full-screen,
+  html.pos-active:-moz-full-screen,
+  html.pos-active:-ms-fullscreen {
+    width: 100% !important;
+    height: 100% !important;
+    overflow: hidden !important;
+  }
+  html.pos-active:fullscreen body,
+  html.pos-active:-webkit-full-screen body,
+  html.pos-active:-moz-full-screen body,
+  html.pos-active:-ms-fullscreen body {
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+  html.pos-active:fullscreen #app,
+  html.pos-active:fullscreen .main-content-wrap,
+  html.pos-active:fullscreen .app-admin-wrap-layout-1,
+  html.pos-active:fullscreen .app-admin-wrap,
+  html.pos-active:fullscreen .main-content {
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 100% !important;
+    max-height: 100vh !important;
+    overflow: hidden !important;
+  }
+  /* Pin the POS root to 100vh (NOT 100% of main-content-wrap) — <main>
+     has no explicit height in the global layout, so 100% would resolve
+     to 0 and leave the pay bar / products scroll without a viewport
+     anchor. 100vh forces the POS shell to own the entire screen so the
+     freed space (after the topnav/sidebar/app-footer hide below) goes
+     to .pos-shell-products-scroll, not to a gap below Pay Now. */
+  html.pos-active:fullscreen .pos-codecanyon {
+    width: 100% !important;
+    height: 100vh !important;
+    min-height: 100vh !important;
+    max-height: 100vh !important;
+    overflow: hidden !important;
+  }
+}
+
+/* Background color for the fullscreen viewport applies on all sizes —
+   without it the browser default :fullscreen { background: black }
+   shows through (especially around the rounded layout edges). */
+html.pos-active:fullscreen,
+html.pos-active:-webkit-full-screen,
+html.pos-active:-moz-full-screen,
+html.pos-active:-ms-fullscreen {
+  background: #f7f7fb !important;
+}
+html.pos-active:fullscreen body,
+html.pos-active:-webkit-full-screen body,
+html.pos-active:-moz-full-screen body,
+html.pos-active:-ms-fullscreen body {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: #f7f7fb !important;
+}
+
+/* In fullscreen, also hide the global app sidebar / topnav / footer
+   so the POS owns the screen. Hiding .footer_wrap (and the flex-grow-1
+   spacer the layout puts between router-view and the footer) is what
+   keeps the area below Pay Now from showing the global copyright bar
+   and pushing layout — the freed space then goes to
+   .pos-shell-products-scroll inside the POS shell. */
+html.pos-active:fullscreen .side-content-wrap,
+html.pos-active:fullscreen .main-header,
+html.pos-active:fullscreen .layout-sidebar-large .main-header,
+html.pos-active:fullscreen .layout-sidebar-large .side-content-wrap,
+html.pos-active:fullscreen .main-content-wrap > .footer_wrap,
+html.pos-active:fullscreen .main-content-wrap > .flex-grow-1 {
+  display: none !important;
+}
+html.pos-active:fullscreen .main-content-wrap,
+html.pos-active:fullscreen .layout-sidebar-large .main-content-wrap {
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+/* ============================================
+   Today Sales modal — wrapper overrides
+   (Bootstrap-vue teleports the modal to body, outside the scoped
+   style scope. Wrapper-level styling lives here unscoped.)
+   ============================================ */
+.ts-modal-modern .modal-dialog {
+  max-width: 640px;
+}
+.ts-modal-modern .modal-content {
+  border: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px -20px rgba(31, 31, 44, 0.35),
+              0 8px 24px -8px rgba(31, 31, 44, 0.18);
+}
+.ts-modal-modern .modal-body,
+.ts-modal-modern .ts-modal-body-wrap {
+  padding: 0 !important;
+  background: #f7f7fb;
+}
+
+/* ============================================
+   POS Settings modal — wrapper overrides
+   ============================================ */
+.ps-modal-modern .modal-dialog {
+  max-width: 720px;
+}
+.ps-modal-modern .modal-content {
+  border: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px -20px rgba(31, 31, 44, 0.35),
+              0 8px 24px -8px rgba(31, 31, 44, 0.18);
+}
+.ps-modal-modern .modal-body,
+.ps-modal-modern .ps-modal-body-wrap {
+  padding: 0 !important;
+  background: #ffffff;
+}
+
+/* ============================================
+   Clear-cart confirmation modal — opened by ESC
+   shortcut. Bootstrap-vue teleports the modal
+   outside the scoped style scope so the wrapper
+   styling lives here unscoped.
+   ============================================ */
+.pos-confirm-clear-modal .modal-dialog {
+  max-width: 420px;
+}
+.pos-confirm-clear-modal .modal-content {
+  border: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px -20px rgba(31, 31, 44, 0.35),
+              0 8px 24px -8px rgba(31, 31, 44, 0.18);
+}
+.pos-confirm-clear-body {
+  padding: 24px !important;
+  background: #ffffff;
+}
+.pos-confirm-clear {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.pos-confirm-clear-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #fef2f2;
+  color: #d64545;
+  display: grid;
+  place-items: center;
+  margin-bottom: 16px;
+}
+.pos-confirm-clear-icon i,
+.pos-confirm-clear-icon svg {
+  width: 28px;
+  height: 28px;
+}
+.pos-confirm-clear-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #1f1f2c;
+  margin: 0 0 6px;
+  line-height: 1.35;
+}
+.pos-confirm-clear-msg {
+  font-size: 13px;
+  color: #54546a;
+  margin: 0 0 20px;
+  line-height: 1.5;
+}
+.pos-confirm-clear-actions {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+.pos-confirm-btn {
+  flex: 1;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 120ms ease;
+  font-family: inherit;
+}
+.pos-confirm-btn i,
+.pos-confirm-btn svg {
+  width: 15px;
+  height: 15px;
+}
+.pos-confirm-btn-secondary {
+  background: #ffffff;
+  color: #1f1f2c;
+  border: 1px solid #e6e6ec;
+}
+.pos-confirm-btn-secondary:hover {
+  background: #f5f3fd;
+  color: #6f53d9;
+  border-color: #6f53d9;
+}
+.pos-confirm-btn-danger {
+  background: #d64545;
+  color: #ffffff;
+  border: 1px solid #d64545;
+}
+.pos-confirm-btn-danger:hover {
+  background: #b83838;
+  border-color: #b83838;
+}
+</style>

@@ -35,8 +35,6 @@ return [
     |
     */
 
-    // config/auth.php
-
     'guards' => [
         'web' => ['driver' => 'session', 'provider' => 'users'],
         'api' => ['driver' => 'passport', 'provider' => 'users', 'hash' => false],
@@ -49,26 +47,6 @@ return [
 
         // central (SaaS) super admin
         'central' => ['driver' => 'session', 'provider' => 'central_users'],
-    ],
-
-    'providers' => [
-        'users' => ['driver' => 'eloquent', 'model' => App\Models\User::class],
-
-        // add (or verify) this block
-        'ecommerce_clients' => [
-            'driver' => 'eloquent',
-            'model' => App\Models\EcommerceClient::class,
-        ],
-    ],
-
-    // optional but recommended if you’ll use password resets for store users:
-    'passwords' => [
-        'ecommerce_clients' => [
-            'provider' => 'ecommerce_clients',
-            'table' => 'password_reset_tokens', // 'password_resets' on older Laravel
-            'expire' => 60,
-            'throttle' => 60,
-        ],
     ],
 
     /*

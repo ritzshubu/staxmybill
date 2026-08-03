@@ -18,7 +18,7 @@
                 <div>
                     <h3 class="mb-0 fw-bold billing-sub-name">{{ $subscription->plan->name ?? 'N/A' }}</h3>
                     <p class="mb-0 text-muted billing-sub-detail">
-                        {{ ucfirst($subscription->billing_cycle) }} &middot; ${{ number_format($subscription->amount, 2) }}/{{ $subscription->billing_cycle === 'yearly' ? __('billing.Year') : __('billing.Month') }}
+                        {{ ucfirst($subscription->billing_cycle) }} &middot; {{ $currencySymbol }}{{ number_format($subscription->amount, 2) }}/{{ $subscription->billing_cycle === 'yearly' ? __('billing.Year') : __('billing.Month') }}
                     </p>
                 </div>
             </div>

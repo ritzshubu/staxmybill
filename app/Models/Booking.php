@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Observers\BookingObserver;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -9,6 +10,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Booking extends Model
 {
     use HasFactory, SoftDeletes;
+
+    protected static function booted(): void
+    {
+        static::observe(BookingObserver::class);
+    }
 
     protected $dates = ['booking_date', 'deleted_at'];
 

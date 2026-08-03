@@ -30,7 +30,7 @@ class AttendancesController extends Controller
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $data = [];
         $attendances = Attendance::with('employee', 'company')
             ->where('deleted_at', '=', null)

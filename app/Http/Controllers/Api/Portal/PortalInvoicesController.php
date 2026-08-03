@@ -75,30 +75,64 @@ class PortalInvoicesController extends Controller
             ->with(['details.product.unitSale', 'client', 'warehouse'])
             ->firstOrFail();
 
+        $details = $sale->details->map(function ($d) {
+            // Per-line discount amount (mirrors SalesController logic)
+            $discountNet = ((string) $d->discount_method === '2')
+                ? (float) $d->discount
+                : ((float) $d->price * (float) $d->discount / 100);
+
+            // Per-line tax: TaxNet is a percentage rate applied to the discounted price
+            $taxPrice = (float) $d->TaxNet * (((float) $d->price - $discountNet) / 100);
+
+            if ((string) $d->tax_method === '1') {
+                // Exclusive: tax added on top of discounted price
+                $netPrice = (float) $d->price - $discountNet;
+                $taxe = $taxPrice;
+            } else {
+                // Inclusive: tax already inside the price
+                $netPrice = (float) $d->price - $discountNet - $taxPrice;
+                $taxe = (float) $d->price - $netPrice - $discountNet;
+            }
+
+            return [
+                'product_name' => optional($d->product)->name,
+                'quantity' => (float) $d->quantity,
+                'price' => (float) $d->price,
+                'total' => (float) $d->total,
+                'DiscountNet' => round($discountNet, 2),
+                'taxe' => round($taxe, 2),
+                'tax_method' => (string) $d->tax_method,
+                'discount_method' => (string) $d->discount_method,
+            ];
+        });
+
+        $subtotal = $details->sum('total');
+
         $data = [
             'id' => $sale->id,
             'Ref' => $sale->Ref,
             'date' => $sale->date,
             'time' => $sale->time ?? '',
+            'notes' => $sale->notes,
             'GrandTotal' => (float) $sale->GrandTotal,
             'paid_amount' => (float) $sale->paid_amount,
             'due' => (float) $sale->GrandTotal - (float) $sale->paid_amount,
             'payment_status' => $sale->payment_statut,
             'statut' => $sale->statut,
+            'subtotal' => (float) $subtotal,
+            'TaxNet' => (float) ($sale->TaxNet ?? 0),
+            'tax_rate' => (float) ($sale->tax_rate ?? 0),
+            'discount' => (float) ($sale->discount ?? 0),
+            'discount_Method' => (string) ($sale->discount_Method ?? '2'),
+            'discount_from_points' => (float) ($sale->discount_from_points ?? 0),
+            'shipping' => (float) ($sale->shipping ?? 0),
             'client' => [
                 'name' => $sale->client->name ?? '',
                 'email' => $sale->client->email ?? '',
                 'phone' => $sale->client->phone ?? '',
                 'adresse' => $sale->client->adresse ?? '',
             ],
-            'details' => $sale->details->map(function ($d) {
-                return [
-                    'product_name' => optional($d->product)->name,
-                    'quantity' => (float) $d->quantity,
-                    'price' => (float) $d->price,
-                    'total' => (float) $d->total,
-                ];
-            }),
+            'details' => $details,
         ];
 
         return response()->json($data);

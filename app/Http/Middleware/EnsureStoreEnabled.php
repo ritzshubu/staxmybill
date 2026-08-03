@@ -12,12 +12,13 @@ class EnsureStoreEnabled
     {
         try {
             $enabled = DB::table('store_settings')->where('id', 1)->value('enabled');
-
-            if (! $enabled) {
-                abort(404);
-            }
         } catch (\Throwable) {
             // Table may not exist yet
+            return $next($request);
+        }
+
+        if (! $enabled) {
+            abort(404);
         }
 
         return $next($request);

@@ -85,7 +85,7 @@
                         <span class="info-value">
                             @if($tenant->subscription?->plan)
                                 <span class="fw-600">{{ $tenant->subscription->plan->name }}</span>
-                                <span class="text-muted ms-1 fs-sm">— ${{ number_format($tenant->subscription->plan->price, 2) }}/{{ __('super.plans.mo') }}</span>
+                                <span class="text-muted ms-1 fs-sm">— {{ $currencySymbol }}{{ number_format($tenant->subscription->plan->price, 2) }}/{{ __('super.plans.mo') }}</span>
                             @else
                                 <span class="text-muted">{{ __('super.tenants.no_plan') }}</span>
                             @endif
@@ -120,6 +120,16 @@
                         <span class="info-value">{{ strtoupper($tenant->locale) }}</span>
                     </li>
                     @endif
+                    @if($tenant->admin_email)
+                    <li>
+                        <span class="info-label">{{ __('central.AdminEmail') }}</span>
+                        <span class="info-value">{{ $tenant->admin_email }}</span>
+                    </li>
+                    @endif
+                    <li>
+                        <span class="info-label">{{ __('central.OwnerPhone') }}</span>
+                        <span class="info-value">{{ $tenant->owner_phone ?: '—' }}</span>
+                    </li>
                     <li>
                         <span class="info-label">{{ __('super.tenants.created') }}</span>
                         <span class="info-value">{{ $tenant->created_at->format('M d, Y \a\t h:i A') }}</span>
@@ -219,7 +229,7 @@
                     <div class="d-flex flex-column gap-2">
                         @foreach($tenant->domains as $d)
                         @php
-                            $fullDomain = str_contains($d->domain, '.') ? $d->domain : $d->domain . '.' . (parse_url(config('app.url', 'http://localhost'), PHP_URL_HOST) ?? 'localhost');
+                            $fullDomain = str_contains($d->domain, '.') ? $d->domain : $d->domain . '.' . (preg_replace('/^www\./i', '', parse_url(config('app.url', 'http://localhost'), PHP_URL_HOST) ?? 'localhost'));
                         @endphp
                         <div class="d-flex align-items-center justify-content-between p-3 rounded-3 domain-card">
                             <div class="d-flex align-items-center gap-2">
@@ -262,7 +272,7 @@
                 @endif
 
                 {{-- Add subdomain form --}}
-                @php $baseDomain = parse_url(config('app.url', 'http://localhost'), PHP_URL_HOST) ?? 'localhost'; @endphp
+                @php $baseDomain = preg_replace('/^www\./i', '', parse_url(config('app.url', 'http://localhost'), PHP_URL_HOST) ?? 'localhost'); @endphp
                 <div class="border-top-border mt-3 pt-3">
                     <form method="POST" action="{{ route('super.tenants.domains.store', $tenant) }}" id="add-subdomain-form">
                         @csrf
@@ -522,8 +532,9 @@
 </div>
 @endif
 
-{{-- Admin Actions (only for provisioned tenants) --}}
-@if(in_array($tenant->status, ['active', 'suspended', 'cancelled']))
+{{-- Admin Actions (provisioned tenants + failed tenants so a broken
+     provision can be retried via Re-provision / Reset / Re-seed). --}}
+@if(in_array($tenant->status, ['active', 'suspended', 'cancelled', 'failed']))
 <div class="content-card mt-4">
     <div class="card-header-custom">
         <h2><i class="bi bi-gear-wide-connected me-2 text-muted"></i>{{ __('central.AdminActions') }}</h2>
@@ -647,7 +658,7 @@
             <div class="mb-3 p-2 rounded-2 notice-warning">
                 <p class="mb-0 d-flex align-items-center gap-2 fs-xs3 text-warning-dark">
                     <i class="bi bi-info-circle-fill"></i>
-                    {{ __('central.SubdomainLabel') }}: <code class="code-badge-warning-sm">{{ $subdomainName }}.{{ parse_url(config('app.url', 'http://localhost'), PHP_URL_HOST) ?? 'localhost' }}</code>
+                    {{ __('central.SubdomainLabel') }}: <code class="code-badge-warning-sm">{{ $subdomainName }}.{{ preg_replace('/^www\./i', '', parse_url(config('app.url', 'http://localhost'), PHP_URL_HOST) ?? 'localhost') }}</code>
                     — {{ __('central.EnsureSubdomainExists') }}
                 </p>
             </div>

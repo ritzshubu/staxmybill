@@ -32,6 +32,7 @@
     <link href="{{ asset('assets_super/css/outfit.css') }}" rel="stylesheet">
     <link href="{{ asset('assets_super/css/bootstrap-icons.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets_super/css/landing-four.css') }}" rel="stylesheet">
+    @include('central.partials.landing-font')
 </head>
 <body class="l4-body">
     <header class="l4-header" id="l4Header">
@@ -44,7 +45,9 @@
                         {{ strtoupper(substr($appName, 0, 1)) }}
                     @endif
                 </span>
-                <span>{{ $appName }}</span>
+                @if($generalSettings->show_site_name ?? true)
+                    <span>{{ $appName }}</span>
+                @endif
             </a>
 
             <nav class="l4-nav-desktop" aria-label="{{ __('landing.quick_links') }}">
@@ -57,7 +60,7 @@
                 @if(!empty($pricing['is_active']))
                     <a href="#pricing">{{ __('landing.pricing') }}</a>
                 @endif
-                @if(!empty($faqs))
+                @if(!empty($faqs) && $faqs->isNotEmpty())
                     <a href="#faq">{{ __('landing.faq') }}</a>
                 @endif
             </nav>
@@ -113,7 +116,7 @@
                 @if(!empty($pricing['is_active']))
                     <a href="#pricing">{{ __('landing.pricing') }}</a>
                 @endif
-                @if(!empty($faqs))
+                @if(!empty($faqs) && $faqs->isNotEmpty())
                     <a href="#faq">{{ __('landing.faq') }}</a>
                 @endif
             </nav>
@@ -177,7 +180,7 @@
             </div>
         </section>
 
-        @if((isset($stats) && $stats->isNotEmpty()) || !empty($testimonials))
+        @if((isset($stats) && $stats->isNotEmpty()) || (!empty($testimonials) && $testimonials->isNotEmpty()))
         <section class="l4-section l4-proof" id="proof" aria-labelledby="l4-proof-title">
             <div class="l4-wrap">
                 @if(isset($stats) && $stats->isNotEmpty())
@@ -195,7 +198,7 @@
                     </div>
                 @endif
 
-                @if(!empty($testimonials))
+                @if(!empty($testimonials) && $testimonials->isNotEmpty())
                     @if(isset($stats) && $stats->isNotEmpty())
                         <div class="l4-proof__rule" aria-hidden="true"></div>
                     @else
@@ -383,7 +386,7 @@
         </section>
         @endif
 
-        @if(!empty($faqs))
+        @if(!empty($faqs) && $faqs->isNotEmpty())
         <section class="l4-section l4-faq" id="faq" aria-labelledby="l4-faq-title">
             <div class="l4-wrap">
                 <header class="l4-section__head--center l4-reveal">
@@ -431,7 +434,9 @@
         <div class="l4-wrap">
             <div class="l4-footer__grid">
                 <div>
-                    <a class="l4-footer__brand" href="{{ route('central.welcome') }}">{{ $appName }}</a>
+                    @if($generalSettings->show_site_name ?? true)
+                        <a class="l4-footer__brand" href="{{ route('central.welcome') }}">{{ $appName }}</a>
+                    @endif
                     @if($footer && $footer->footer_about)
                         <p class="l4-footer__about">{{ $footer->footer_about }}</p>
                     @endif
@@ -463,7 +468,7 @@
                         @if(!empty($pricing['is_active']))
                             <a href="#pricing">{{ __('landing.pricing') }}</a>
                         @endif
-                        @if(!empty($faqs))
+                        @if(!empty($faqs) && $faqs->isNotEmpty())
                             <a href="#faq">{{ __('landing.faq') }}</a>
                         @endif
                         <a href="{{ route('central.register') }}">{{ __('landing.sign_up') }}</a>
@@ -471,6 +476,7 @@
                             <a href="{{ route('central.login') }}">{{ __('landing.admin_login') }}</a>
                         @endif
                         <a href="{{ route('central.privacy-policy') }}">{{ __('landing.privacy_policy') }}</a>
+                        <a href="{{ route('central.terms-conditions') }}">{{ __('landing.terms_and_conditions') }}</a>
                         <a href="#" id="cookiePreferencesLink">{{ __('landing.cookie_preferences_link') }}</a>
                     </nav>
                 </div>

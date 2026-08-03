@@ -30,6 +30,7 @@ class TenantBillingPayment extends Model
         'paypal'      => 'PayPal',
         'paystack'    => 'Paystack',
         'flutterwave' => 'Flutterwave',
+        'mollie'      => 'Mollie',
         'offline'     => 'Bank Transfer',
         'manual'      => 'Manual Payment',
     ];

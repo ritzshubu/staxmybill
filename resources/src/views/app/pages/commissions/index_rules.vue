@@ -11,7 +11,8 @@
             :options="programsList"
             :placeholder="$t('Filter_by_Program')"
             label="name"
-            class="d-inline-block commission-rules-filter-width"
+            class="d-inline-block"
+            style="max-width: 280px;"
             @input="load(1)"
           />
         </div>
@@ -35,7 +36,7 @@
               size="sm"
               @click="openModal()"
             >
-              <i class="i-Add"></i> {{ $t('Add') }}
+              <lucide-icon name="plus" /> {{ $t('Add') }}
             </b-button>
           </div>
           <template slot="table-row" slot-scope="props">
@@ -48,8 +49,8 @@
               <b-badge :variant="props.row.is_active ? 'success' : 'secondary'">{{ props.row.is_active ? $t('Active') : $t('Inactive') }}</b-badge>
             </span>
             <span v-else-if="props.column.field === 'actions'">
-              <b-button v-if="currentUserPermissions && currentUserPermissions.includes('commissions_edit')" variant="link" size="sm" class="p-0 mr-2" @click="openModal(props.row)"><i class="i-Pen-2 text-success"></i></b-button>
-              <b-button v-if="currentUserPermissions && currentUserPermissions.includes('commissions_delete')" variant="link" size="sm" class="p-0" @click="confirmDelete(props.row)"><i class="i-Close-Window text-danger"></i></b-button>
+              <b-button v-if="currentUserPermissions && currentUserPermissions.includes('commissions_edit')" variant="link" size="sm" class="p-0 mr-2" @click="openModal(props.row)"><lucide-icon class="text-success" name="pen" /></b-button>
+              <b-button v-if="currentUserPermissions && currentUserPermissions.includes('commissions_delete')" variant="link" size="sm" class="p-0" @click="confirmDelete(props.row)"><lucide-icon class="text-danger" name="x" /></b-button>
             </span>
             <span v-else>{{ props.formattedRow[props.column.field] }}</span>
           </template>

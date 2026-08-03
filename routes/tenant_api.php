@@ -3,9 +3,11 @@
 use App\Http\Controllers\Api\CustomerDisplayController;
 use App\Http\Controllers\Api\Store\BannersApiController;
 use App\Http\Controllers\Api\Store\CollectionController;
+use App\Http\Controllers\Api\Store\InviteCodesController;
 use App\Http\Controllers\Api\Store\MessageController;
 use App\Http\Controllers\Api\Store\OnlineOrdersApiController;
 use App\Http\Controllers\Api\Store\PagesApiController;
+use App\Http\Controllers\Api\Store\PendingCustomersController;
 use App\Http\Controllers\Api\Store\SettingsApiController;
 use App\Http\Controllers\Api\Store\SubscriberController;
 use App\Http\Controllers\KnowledgeBaseArticleController;
@@ -68,7 +70,22 @@ Route::get('/translations/{locale}', function ($locale) {
 
 Route::get('/languages', 'LanguageController@load_language');
 
+// Incoming webhooks (public, HMAC-signature verified per source).
+// Namespaced under /webhooks/incoming/{source} — never collides with existing routes.
+Route::post('/webhooks/incoming/{source}', [\App\Http\Controllers\Webhooks\IncomingWebhooksController::class, 'handle']);
+
+// Shopify webhooks (public endpoint; every request is authenticated by its HMAC signature)
+Route::post('/shopify/webhook/{storeId}', [\App\Http\Controllers\ShopifyWebhookController::class, 'handle']);
+
 Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', 'tenant.subscribed', 'tenant.activity'])->group(function () {
+
+    // ------------------------------- WhatsApp --------------------------------\\
+    Route::get('/whatsapp/settings', [\App\Http\Controllers\WhatsAppSettingsController::class, 'show']);
+    Route::post('/whatsapp/settings', [\App\Http\Controllers\WhatsAppSettingsController::class, 'update']);
+    Route::post('/whatsapp/test', [\App\Http\Controllers\WhatsAppSettingsController::class, 'test']);
+    Route::get('/whatsapp/logs', [\App\Http\Controllers\WhatsAppLogController::class, 'index']);
+    Route::delete('/whatsapp/logs/{id}', [\App\Http\Controllers\WhatsAppLogController::class, 'destroy']);
+    Route::apiResource('whatsapp/templates', \App\Http\Controllers\WhatsAppTemplateController::class);
 
     // ---------------------- Online Orders (feature-gated) ----------------------\\
     Route::middleware('tenant.feature:online_orders')->group(function () {
@@ -80,6 +97,16 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
         Route::get('/store/orders', [OnlineOrdersApiController::class, 'index']);
         Route::get('/store/orders/{id}', [OnlineOrdersApiController::class, 'show']);
         Route::patch('/store/orders/{id}', [OnlineOrdersApiController::class, 'update']);
+
+        // Kitchen display
+        Route::get('/kitchen/orders', [\App\Http\Controllers\KitchenOrderController::class, 'index']);
+        Route::get('/kitchen/orders/poll', [\App\Http\Controllers\KitchenOrderController::class, 'poll']);
+        Route::get('/kitchen/warehouses', [\App\Http\Controllers\KitchenOrderController::class, 'warehouses']);
+        Route::get('/kitchen/orders/{id}', [\App\Http\Controllers\KitchenOrderController::class, 'show']);
+        Route::post('/kitchen/orders', [\App\Http\Controllers\KitchenOrderController::class, 'store']);
+        Route::patch('/kitchen/orders/{id}/status', [\App\Http\Controllers\KitchenOrderController::class, 'updateStatus']);
+        Route::patch('/kitchen/orders/{id}/assign', [\App\Http\Controllers\KitchenOrderController::class, 'assign']);
+        Route::patch('/kitchen/orders/{id}/dispatch', [\App\Http\Controllers\KitchenOrderController::class, 'dispatchOrder']);
 
         Route::get('/store/pages', [PagesApiController::class, 'index']);
         Route::post('/store/pages', [PagesApiController::class, 'store']);
@@ -95,6 +122,20 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
 
         Route::get('/store/subscribers', [SubscriberController::class, 'index']);
         Route::delete('/store/subscribers/{id}', [SubscriberController::class, 'destroy']);
+
+        // Invite Codes
+        Route::get('/store/invite-codes', [InviteCodesController::class, 'index']);
+        Route::post('/store/invite-codes', [InviteCodesController::class, 'store']);
+        Route::get('/store/invite-codes/{id}', [InviteCodesController::class, 'show']);
+        Route::put('/store/invite-codes/{id}', [InviteCodesController::class, 'update']);
+        Route::delete('/store/invite-codes/{id}', [InviteCodesController::class, 'destroy']);
+        Route::post('/store/invite-codes/batch', [InviteCodesController::class, 'generateBatch']);
+
+        // Pending Customers (admin approval)
+        Route::get('/store/pending-customers', [PendingCustomersController::class, 'index']);
+        Route::post('/store/pending-customers/{id}/approve', [PendingCustomersController::class, 'approve']);
+        Route::post('/store/pending-customers/{id}/reject', [PendingCustomersController::class, 'reject']);
+        Route::post('/store/pending-customers/approve-all', [PendingCustomersController::class, 'approveAll']);
 
         Route::get('/store/messages', [MessageController::class, 'index'])->name('messages.index');
         Route::get('/store/messages/{id}', [MessageController::class, 'show'])->name('messages.show');
@@ -113,14 +154,34 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
         Route::get('/admin/products', [CollectionController::class, 'searchProducts']);
     });
 
-    // Knowledge Base (read-only — managed by super admin, tenants can only view + give feedback)
+    // Knowledge Base (feature-gated; read-only — managed by super admin, tenants can only view + give feedback)
+    Route::middleware('tenant.feature:knowledge_base')->group(function () {
     Route::get('/knowledge-base/groups/for-filter', [KnowledgeBaseArticleGroupController::class, 'forFilter']);
     Route::get('/knowledge-base/articles', [KnowledgeBaseArticleController::class, 'index']);
     Route::get('/knowledge-base/articles/{id}', [KnowledgeBaseArticleController::class, 'show']);
     Route::post('/knowledge-base/articles/{id}/feedback', [KnowledgeBaseArticleController::class, 'submitFeedback']);
 
+    // Knowledge Base (full CRUD — synced from stocky)
+    Route::get('/knowledge-base/groups', [KnowledgeBaseArticleGroupController::class, 'index']);
+    Route::post('/knowledge-base/groups', [KnowledgeBaseArticleGroupController::class, 'store']);
+    Route::get('/knowledge-base/groups/{knowledge_base_article_group}', [KnowledgeBaseArticleGroupController::class, 'show']);
+    Route::put('/knowledge-base/groups/{knowledge_base_article_group}', [KnowledgeBaseArticleGroupController::class, 'update']);
+    Route::delete('/knowledge-base/groups/{knowledge_base_article_group}', [KnowledgeBaseArticleGroupController::class, 'destroy']);
+    Route::post('/knowledge-base/articles', [KnowledgeBaseArticleController::class, 'store']);
+    Route::put('/knowledge-base/articles/{knowledge_base_article}', [KnowledgeBaseArticleController::class, 'update']);
+    Route::delete('/knowledge-base/articles/{knowledge_base_article}', [KnowledgeBaseArticleController::class, 'destroy']);
+    });
+
+    // Support Tickets (tenant <-> super admin). Available to all authenticated
+    // tenant users; tickets are stored centrally and scoped by tenant_id.
+    Route::get('/support/tickets', [\App\Http\Controllers\Tenant\SupportController::class, 'index']);
+    Route::post('/support/tickets', [\App\Http\Controllers\Tenant\SupportController::class, 'store']);
+    Route::get('/support/tickets/{id}', [\App\Http\Controllers\Tenant\SupportController::class, 'show']);
+    Route::post('/support/tickets/{id}/reply', [\App\Http\Controllers\Tenant\SupportController::class, 'reply']);
+
     Route::get('dashboard_data', 'DashboardController@dashboard_data');
     Route::get('real_time_sales_counter_data', 'DashboardController@real_time_sales_counter_data');
+    Route::get('sales_3d_dashboard_data', 'Sales3DDashboardController@data');
 
     Route::get('/retrieve-customer', 'StripeController@retrieveCustomer');
     Route::post('/update-customer-stripe', 'StripeController@updateCustomer');
@@ -175,6 +236,7 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::get('report/warehouse_report', 'ReportController@Warehouse_Report');
     Route::get('report/internal_location_report', 'ReportController@Internal_Location_Report');
     Route::get('report/sales_warehouse', 'ReportController@Sales_Warehouse');
+    Route::get('report/purchases_warehouse', 'ReportController@Purchases_Warehouse');
     Route::get('report/quotations_warehouse', 'ReportController@Quotations_Warehouse');
     Route::get('report/returns_sale_warehouse', 'ReportController@Returns_Sale_Warehouse');
     Route::get('report/returns_purchase_warehouse', 'ReportController@Returns_Purchase_Warehouse');
@@ -225,6 +287,24 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::get('report/inactive_customers', 'ReportController@inactiveCustomers');
     Route::get('report/zero_sales_products', 'ReportController@zeroSalesProducts');
     Route::get('report/dead_stock', 'ReportController@deadStock');
+    Route::get('report/expiry', 'ReportController@expiryReport');
+    // Pharmacy batch reports — register (cross-batch list) + history (per-batch movement log).
+    Route::get('report/batches/register', 'BatchReportController@register');
+    Route::get('report/batches/{id}/history', 'BatchReportController@history');
+    // ------------------------------- Serial / IMEI tracking ------------------------\\
+    // Purely additive module: opt-in per product (is_imei) + global show_serial_tracking.
+    Route::get('serial_numbers/available', 'SerialNumberController@available');
+    Route::get('serial_numbers/for_sale', 'SerialNumberController@forSale');
+    Route::get('serial_numbers/for_purchase', 'SerialNumberController@forPurchase');
+    Route::post('serial_numbers/{id}/status', 'SerialNumberController@changeStatus');
+    Route::resource('serial_numbers', 'SerialNumberController')->only(['index', 'show']);
+
+    // Serial / IMEI reports
+    Route::get('report/serials/available', 'SerialNumberReportController@available');
+    Route::get('report/serials/sold', 'SerialNumberReportController@sold');
+    Route::get('report/serials/movements', 'SerialNumberReportController@movements');
+    Route::get('report/serials/inventory', 'SerialNumberReportController@inventory');
+
     Route::get('report/draft_invoices', 'ReportController@draftInvoices');
     Route::get('report/discount_summary', 'ReportController@discountSummary');
     Route::get('report/tax_summary', 'ReportController@taxSummary');
@@ -236,7 +316,7 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::get('report/stock_adjustment', 'ReportController@stockAdjustmentReport');
     Route::get('report/top_suppliers', 'ReportController@topSuppliersReport');
     Route::get('report/customer_loyalty_points', 'ReportController@customerLoyaltyPoints');
-    Route::get('get_product_detail/{id}', 'ReportController@Get_Products_Details');
+    Route::get('get_product_detail/{id}', 'ProductsController@Get_Products_Details');
 
     // Negative Stock
     Route::get('report/negative_stock', 'ReportController@negative_stock_report');
@@ -251,6 +331,23 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::middleware('tenant.feature:service_maintenance')->group(function () {
         Route::resource('service_jobs', 'ServiceJobController');
         Route::resource('service_technicians', 'ServiceTechnicianController')->only(['index', 'store', 'update', 'destroy']);
+
+        // Repair workflow actions
+        Route::post('service_jobs/{id}/approve_quote', 'ServiceJobController@approveQuote');
+        Route::post('service_jobs/{id}/decline_quote', 'ServiceJobController@declineQuote');
+        Route::post('service_jobs/{id}/mark_delivered', 'ServiceJobController@markDelivered');
+        Route::post('service_jobs/{id}/create_quotation', 'ServiceJobController@createQuotation');
+
+        // Service job payments
+        Route::get('service_jobs/{service_job}/payments', 'ServiceJobPaymentController@index');
+        Route::post('service_jobs/{service_job}/payments', 'ServiceJobPaymentController@store');
+        Route::put('service_jobs/{service_job}/payments/{id}', 'ServiceJobPaymentController@update');
+        Route::delete('service_jobs/{service_job}/payments/{id}', 'ServiceJobPaymentController@destroy');
+
+        // Service job photos
+        Route::get('service_jobs/{service_job}/photos', 'ServiceJobPhotoController@index');
+        Route::post('service_jobs/{service_job}/photos', 'ServiceJobPhotoController@store');
+        Route::delete('service_jobs/{service_job}/photos/{id}', 'ServiceJobPhotoController@destroy');
 
         Route::get('service_checklist/categories', 'ServiceChecklistController@categoriesIndex');
         Route::post('service_checklist/categories', 'ServiceChecklistController@categoriesStore');
@@ -319,6 +416,12 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
 
         Route::resource('payroll', 'hrm\PayrollController');
 
+        // ------------------------------- Payroll Documents --------------------------\\
+        Route::get('payroll/{id}/documents', 'hrm\PayrollController@getDocuments');
+        Route::post('payroll/{id}/documents', 'hrm\PayrollController@uploadDocuments');
+        Route::get('payroll/documents/{id}/download', 'hrm\PayrollController@downloadDocument');
+        Route::delete('payroll/documents/{id}', 'hrm\PayrollController@deleteDocument');
+
         Route::prefix('core')->group(function () {
             Route::get('get_departments_by_company', "hrm\CoreController@Get_departments_by_company");
             Route::get('get_designations_by_department', "hrm\CoreController@Get_designations_by_department");
@@ -339,6 +442,7 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::get('get_client_store_data/{id}', 'ClientController@get_client_store_data');
     Route::get('get_points_client/{id}', 'ClientController@getPoints');
     Route::post('customers/{id}/update-points', 'ClientController@updatePoints');
+    Route::post('customers/{id}/adjust-opening-balance', 'ClientController@adjustOpeningBalance');
 
     // Customer Ledger (separate endpoints)
     Route::get('/sales_client', 'ClientController@salesByClient');
@@ -387,6 +491,7 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::middleware('tenant.feature:pos')->group(function () {
         Route::post('pos/create_pos', 'PosController@CreatePOS');
         Route::get('pos/get_products_pos', 'PosController@GetProductsByParametre');
+        Route::get('pos/get_products_pos_changes', 'PosController@GetProductsChanges');
         Route::get('pos/data_create_pos', 'PosController@GetELementPos');
 
         // ----------------------Draft -------------------------------------\\
@@ -405,7 +510,8 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     });
     Route::get('report/warranty_guarantee', 'ReportController@warrantyGuaranteeReport');
 
-    // ------------------------------- Contracts -----------------------\\
+    // ------------------------------- Contracts (feature-gated) -----------------------\\
+    Route::middleware('tenant.feature:contracts')->group(function () {
     Route::get('contracts/dashboard', 'ContractController@dashboard');
     Route::get('contracts/merge-fields', 'ContractController@mergeFields');
     Route::get('contracts/{id}/pdf', 'ContractController@pdf');
@@ -431,12 +537,14 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::put('contracts-templates/{templateId}', 'ContractController@templatesUpdate');
     Route::delete('contracts-templates/{templateId}', 'ContractController@templatesDestroy');
     Route::get('contracts/{contractId}/templates/{templateId}/render', 'ContractController@templateRender');
+    Route::get('contracts/{contractId}/templates/{templateId}/pdf', 'ContractController@templatePdf');
     Route::post('contracts/delete/by_selection', 'ContractController@delete_by_selection');
     Route::resource('contracts', 'ContractController');
+    });
 
-    // ------------------------------- Project -----------------------\\
+    // ------------------------------- Project (feature-gated) -----------------------\\
     // ----------------------------------------------------------------\\
-
+    Route::middleware('tenant.feature:projects')->group(function () {
     Route::resource('projects', 'ProjectController');
 
     Route::post('projects/delete/by_selection', 'ProjectController@delete_by_selection');
@@ -450,7 +558,7 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::post('project_documents', 'ProjectController@Create_project_documents');
     Route::delete('project_documents/{id}', 'ProjectController@destroy_project_documents');
 
-    // ------------------------------- Task -----------------------\\
+    // ------------------------------- Task (feature-gated with projects) -----------------------\\
     // ----------------------------------------------------------------\\
 
     Route::resource('tasks', 'TaskController');
@@ -465,9 +573,11 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
 
     Route::post('task_documents', 'TaskController@Create_task_documents');
     Route::delete('task_documents/{id}', 'TaskController@destroy_task_documents');
+    });
 
-    // ------------------------------- Bookings (simple) -----------------------\\
+    // ------------------------------- Bookings (feature-gated) -----------------------\\
     // ------------------------------------------------------------------------\\
+    Route::middleware('tenant.feature:bookings')->group(function () {
     Route::get('bookings', 'BookingController@index');
     Route::post('bookings', 'BookingController@store');
     Route::get('bookings/create', 'BookingController@create');
@@ -477,10 +587,11 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::delete('bookings/{id}', 'BookingController@destroy');
     Route::put('bookings/{id}/status', 'BookingController@changeStatus');
     Route::post('bookings_send_email', 'BookingController@Send_Email');
+    });
 
-    // ------------------------------- Assets --------------------------\\
+    // ------------------------------- Assets (feature-gated) --------------------------\\
     // ------------------------------------------------------------------\\
-
+    Route::middleware('tenant.feature:assets')->group(function () {
     Route::get('assets/due', 'AssetController@due');
     Route::get('assets/schedule-info', 'AssetController@scheduleInfo');
     Route::post('assets/run-validation-due', 'AssetController@runValidationDue');
@@ -491,6 +602,7 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     // ------------------------------- Assets Category --------------------------\\
     // ------------------------------------------------------------------\\
     Route::resource('assets_category', 'CategoryAssetController');
+    });
 
     // ------------------------------- PRODUCTS --------------------------\\
     // ------------------------------------------------------------------\\
@@ -558,6 +670,15 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::resource('warehouse_locations', 'WarehouseLocationController');
     Route::get('warehouse_locations/by_warehouse/{id}', 'WarehouseLocationController@by_warehouse');
 
+    // ------------------------------- PRODUCT BATCHES (Pharmacy mode) --------------------------\\
+    Route::get('product_batches', 'ProductBatchController@index');
+    Route::put('product_batches/{id}', 'ProductBatchController@update');
+    Route::post('product_batches/{id}/writeoff', 'ProductBatchController@writeOff');
+    Route::delete('product_batches/{id}', 'ProductBatchController@destroy');
+    // Opening Batch & Expiry: label pre-tracking stock with batches (no stock movement)
+    Route::get('products/{id}/opening_batches', 'ProductBatchController@openingMeta');
+    Route::post('products/{id}/opening_batches', 'ProductBatchController@storeOpening');
+
     // ------------------------------- PURCHASES --------------------------\\
     // ------------------------------------------------------------------\\
 
@@ -571,6 +692,7 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::post('purchase_send_whatsapp', 'PurchasesController@purchase_send_whatsapp');
 
     Route::get('get_import_purchases', 'PurchasesController@get_import_purchases');
+    Route::post('preview_import_purchases', 'PurchasesController@preview_import_purchases');
     Route::post('store_import_purchases', 'PurchasesController@store_import_purchases');
     
     // ------------------------------- Purchase Documents --------------------------\\
@@ -587,12 +709,27 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::post('payment_purchase_send_email', 'PaymentPurchasesController@SendEmail');
     Route::post('payment_purchase_send_sms', 'PaymentPurchasesController@Send_SMS');
 
+    // -------------------------------  Promotions --------------------------\\
+    // ------------------------------------------------------------------\\
+
+    Route::middleware('tenant.feature:promotions')->group(function () {
+        Route::post('promotions/preview_warehouses', 'PromotionsController@previewWarehouses');
+        Route::post('promotions/applicable', 'PromotionsController@applicable');
+        Route::post('promotions/validate_code', 'PromotionsController@validateCode');
+        Route::get('promotions/usages', 'PromotionsController@usages');
+        Route::get('promotions/usages_summary', 'PromotionsController@usageSummary');
+        Route::post('promotions/{id}/toggle', 'PromotionsController@toggle');
+        Route::resource('promotions', 'PromotionsController');
+    });
+
     // -------------------------------  Sales --------------------------\\
     // ------------------------------------------------------------------\\
 
     Route::resource('sales', 'SalesController');
     Route::get('get_import_sales', 'SalesController@get_import_sales');
     Route::post('store_import_sales', 'SalesController@store_import_sales');
+    Route::post('preview_import_sales', 'SalesController@preview_import_sales');
+    Route::get('batches_for_sale/{product_id}/{warehouse_id}/{variant_id?}', 'SalesController@batches_for_sale');
     Route::get('convert_to_sale_data/{id}', 'SalesController@Elemens_Change_To_Sale');
     Route::get('get_payments_by_sale/{id}', 'SalesController@Payments_Sale');
     Route::post('sales_send_email', 'SalesController@Send_Email');
@@ -621,7 +758,8 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::post('payment_sale_send_email', 'PaymentSalesController@SendEmail');
     Route::post('payment_sale_send_sms', 'PaymentSalesController@Send_SMS');
 
-    // ------------------------------- Commission Program --------------------------\\
+    // ------------------------------- Commission Program (feature-gated) --------------------------\\
+    Route::middleware('tenant.feature:commissions')->group(function () {
     Route::resource('commission_programs', 'Commission\CommissionProgramController');
     Route::resource('sales_agents', 'Commission\SalesAgentController');
     Route::get('sales_agents_list_for_select', 'Commission\SalesAgentController@listForSelect');
@@ -636,6 +774,7 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::post('commissions/calculate_for_sale/{saleId}', 'Commission\CommissionController@calculateForSale');
     Route::post('commissions/approve', 'Commission\CommissionController@approve');
     Route::post('commissions/cancel', 'Commission\CommissionController@cancel');
+    });
 
     // ------------------------------- Expenses --------------------------\\
     // ------------------------------------------------------------------\\
@@ -677,17 +816,23 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::resource('deposits_category', 'CategoryDepositController');
     Route::post('deposits_category_delete_by_selection', 'CategoryDepositController@delete_by_selection');
 
-    // ------------------------------- Quotations --------------------------\\
+    // ------------------------------- Quotations (feature-gated) --------------------------\\
     // ------------------------------------------------------------------\\
+    Route::middleware('tenant.feature:quotations')->group(function () {
     Route::resource('quotations', 'QuotationsController');
     Route::post('quotations_send_email', 'QuotationsController@SendEmail');
     Route::post('quotations_send_sms', 'QuotationsController@Send_SMS');
     Route::post('quotations_delete_by_selection', 'QuotationsController@delete_by_selection');
     Route::post('quotation_send_whatsapp', 'QuotationsController@quotation_send_whatsapp');
+    Route::get('batches_for_quotation/{product_id}/{warehouse_id}/{variant_id?}', 'QuotationsController@batches_for_quotation');
+    });
 
     // ------------------------------- Sales Return --------------------------\\
     // ------------------------------------------------------------------\\
 
+    // Declared before the resource so this single-segment GET is not captured
+    // by the resource's show route (returns/sale/{sale}).
+    Route::get('returns/sale/pos_search_sales', 'SalesReturnController@pos_search_sales');
     Route::resource('returns/sale', 'SalesReturnController');
     Route::post('returns/sale/send/email', 'SalesReturnController@Send_Email');
     Route::post('returns/sale/send/sms', 'SalesReturnController@Send_SMS');
@@ -729,6 +874,7 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::resource('adjustments', 'AdjustmentController');
     Route::get('adjustments/detail/{id}', 'AdjustmentController@Adjustment_detail');
     Route::post('adjustments/delete/by_selection', 'AdjustmentController@delete_by_selection');
+    Route::get('batches_for_adjustment/{product_id}/{warehouse_id}/{variant_id?}', 'AdjustmentController@batches_for_adjustment');
 
     // ------------------------------- Damages --------------------------\\
     // ------------------------------------------------------------------\\
@@ -736,6 +882,7 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::resource('damages', 'DamageController');
     Route::get('damages/detail/{id}', 'DamageController@Damage_detail');
     Route::post('damages/delete/by_selection', 'DamageController@delete_by_selection');
+    Route::get('batches_for_damage/{product_id}/{warehouse_id}/{variant_id?}', 'DamageController@batches_for_damage');
 
     // ------------------------------- Transfers (feature-gated) --------------------------\\
     Route::middleware('tenant.feature:transfers')->group(function () {
@@ -743,12 +890,14 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
         Route::post('transfers/delete/by_selection', 'TransferController@delete_by_selection');
         Route::post('transfers/{id}/approve', 'TransferController@approve');
         Route::post('transfers/{id}/reject', 'TransferController@reject');
+        Route::get('batches_for_transfer/{product_id}/{warehouse_id}/{variant_id?}', 'TransferController@batches_for_transfer');
     });
 
     // ------------------------------- Users --------------------------\\
     // ------------------------------------------------------------------\\
 
     Route::get('get_user_auth', 'UserController@GetUserAuth');
+    Route::get('users_list_for_select', 'UserController@listForSelect');
     Route::resource('users', 'UserController')->middleware('tenant.limit:max_users');
     Route::put('users_switch_activated/{id}', 'UserController@IsActivated');
     Route::get('Get_user_profile', 'UserController@GetInfoProfile');
@@ -787,6 +936,11 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::get('get_appearance_settings', 'SettingsController@get_appearance_settings');
     Route::put('update_appearance_settings/{id}', 'SettingsController@update_appearance_settings');
 
+    // ------------------------------- PWA Settings ------------------------\\
+
+    Route::get('get_pwa_settings', 'SettingsController@get_pwa_settings');
+    Route::post('update_pwa_settings', 'SettingsController@update_pwa_settings');
+
     // ------------------------------- Profile Password ------------------------\\
     Route::post('update_user_password', 'UserController@updatePassword');
 
@@ -804,6 +958,7 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::post('update_nexmo_config', 'Sms_SettingsController@update_nexmo_config');
     Route::post('update_infobip_config', 'Sms_SettingsController@update_infobip_config');
     Route::post('update_termi_config', 'Sms_SettingsController@update_termi_config');
+    Route::post('update_custom_config', 'Sms_SettingsController@update_custom_config');
 
     Route::put('update_Default_SMS', 'Sms_SettingsController@update_Default_SMS');
 
@@ -892,14 +1047,36 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
         Route::post('woocommerce/reset-products-sync', 'WooCommerceSyncController@resetProductsSync');
         Route::post('woocommerce/reset-categories-sync', 'WooCommerceSyncController@resetCategoriesSync');
         Route::post('woocommerce/products/fix-categories', 'WooCommerceSyncController@fixProductCategories');
+        Route::post('woocommerce/products/auto-link', 'WooCommerceSyncController@autoLinkProductsBySku');
+        Route::get('woocommerce/products/unmapped-report', 'WooCommerceSyncController@getUnmappedItemsReport');
         Route::post('woocommerce/reset-stock-sync', 'WooCommerceSyncController@resetStockSync');
+    });
+
+    // ---------------- Shopify Integration (feature-gated, multi-store) ----------------
+    Route::middleware('tenant.feature:shopify')->group(function () {
+        Route::get('shopify/stores', 'ShopifySyncController@stores');
+        Route::post('shopify/stores', 'ShopifySyncController@createStore');
+        Route::put('shopify/stores/{id}', 'ShopifySyncController@updateStore');
+        Route::delete('shopify/stores/{id}', 'ShopifySyncController@deleteStore');
+        Route::post('shopify/stores/{id}/test-connection', 'ShopifySyncController@testConnection');
+        Route::get('shopify/stores/{id}/locations', 'ShopifySyncController@locations');
+        Route::post('shopify/stores/{id}/register-webhooks', 'ShopifySyncController@registerWebhooks');
+        Route::get('shopify/stores/{id}/stats', 'ShopifySyncController@stats');
+        Route::post('shopify/stores/{id}/reset-mappings', 'ShopifySyncController@resetMappings');
+        Route::post('shopify/sync/products', 'ShopifySyncController@syncProducts');
+        Route::post('shopify/sync/inventory', 'ShopifySyncController@syncInventory');
+        Route::post('shopify/sync/customers', 'ShopifySyncController@syncCustomers');
+        Route::post('shopify/sync/orders', 'ShopifySyncController@syncOrders');
+        Route::get('shopify/logs', 'ShopifySyncController@logs');
+        Route::delete('shopify/logs', 'ShopifySyncController@clearLogs');
     });
 
     // Customer Display: secure token generation
     Route::post('customer-display/generate', [CustomerDisplayController::class, 'generate']);
 
-    // ------------------------------- QuickBooks Integration ------------------------\\
+    // ------------------------------- QuickBooks Integration (feature-gated) ------------------------\\
     // ------------------------------------------------------------------\\
+    Route::middleware('tenant.feature:quickbooks')->group(function () {
     Route::get('quickbooks/status', 'QuickBooksController@status');
     Route::post('quickbooks/disconnect', 'QuickBooksController@disconnect');
     Route::get('quickbooks/settings', 'QuickBooksController@quickbookgetSettings');
@@ -908,6 +1085,35 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'token.timeout', '
     Route::get('quickbooks/clients-stats', 'QuickBooksController@clientsStats');
     Route::get('quickbooks/clients-unsynced', 'QuickBooksController@clientsUnsynced');
     Route::post('quickbooks/sync-clients', 'QuickBooksController@syncClients');
+    });
+
+    // ------------------------------- ZATCA Phase 2 (Fatoora, feature-gated) ------------------------\\
+    Route::middleware('tenant.feature:zatca')->group(function () {
+    Route::get('zatca/settings', 'ZatcaController@settings');
+    Route::post('zatca/settings', 'ZatcaController@saveSettings');
+    Route::post('zatca/onboard', 'ZatcaController@onboard');
+    Route::post('zatca/csr/regenerate', 'ZatcaController@regenerateCsr');
+    Route::get('zatca/documents', 'ZatcaController@documents');
+    Route::get('zatca/documents/{id}/xml', 'ZatcaController@downloadXml');
+    Route::post('zatca/sales/{id}/submit', 'ZatcaController@submitSale');
+    Route::post('zatca/sale_returns/{id}/submit', 'ZatcaController@submitSaleReturn');
+    Route::get('zatca/logs', 'ZatcaController@logs');
+    });
+
+    // ------------------------------- Webhooks (outgoing, feature-gated) ------------------------\\
+    // Fully additive module: manages outgoing webhooks, logs, and delivery retries.
+    Route::middleware('tenant.feature:webhooks')->group(function () {
+    Route::get('webhooks/available-events', [\App\Http\Controllers\Webhooks\WebhooksController::class, 'availableEvents']);
+    Route::get('webhooks/deliveries', [\App\Http\Controllers\Webhooks\WebhooksController::class, 'deliveries']);
+    Route::get('webhooks/deliveries/{id}', [\App\Http\Controllers\Webhooks\WebhooksController::class, 'deliveryShow']);
+    Route::get('webhooks/incoming-logs', [\App\Http\Controllers\Webhooks\WebhooksController::class, 'incomingLogs']);
+    Route::get('webhooks/incoming-logs/{id}', [\App\Http\Controllers\Webhooks\WebhooksController::class, 'incomingLogShow']);
+    Route::get('webhooks/{id}/deliveries', [\App\Http\Controllers\Webhooks\WebhooksController::class, 'deliveries']);
+    Route::post('webhooks/{id}/test', [\App\Http\Controllers\Webhooks\WebhooksController::class, 'test']);
+    Route::post('webhooks/{id}/regenerate-secret', [\App\Http\Controllers\Webhooks\WebhooksController::class, 'regenerateSecret']);
+    Route::post('webhooks/{id}/toggle', [\App\Http\Controllers\Webhooks\WebhooksController::class, 'toggle']);
+    Route::apiResource('webhooks', \App\Http\Controllers\Webhooks\WebhooksController::class);
+    });
 
 });
 
@@ -919,6 +1125,7 @@ Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'tenant.subscribed
         // Chart of Accounts
         Route::get('coa', 'AccountingV2\\ChartOfAccountsController@index');
         Route::post('coa', 'AccountingV2\\ChartOfAccountsController@store');
+        Route::post('coa/import', 'AccountingV2\\ChartOfAccountsController@import');
         Route::put('coa/{id}', 'AccountingV2\\ChartOfAccountsController@update');
         Route::delete('coa/{id}', 'AccountingV2\\ChartOfAccountsController@destroy');
 
@@ -972,6 +1179,7 @@ Route::get('quote_pdf/{id}', 'QuotationsController@Quotation_pdf');
 Route::get('quote_print_html/{id}', 'QuotationsController@Quotation_PDF_Inline');
 Route::get('booking_pdf/{id}', 'BookingController@booking_pdf');
 Route::get('service_job_pdf/{id}', 'ServiceJobController@service_job_pdf');
+Route::get('service_quote_pdf/{id}', 'ServiceJobController@service_quote_pdf');
 Route::get('purchase_pdf/{id}', 'PurchasesController@Purchase_pdf');
 Route::get('purchase_print_html/{id}', 'PurchasesController@Purchase_PDF_Inline');
 Route::get('return_sale_pdf/{id}', 'SalesReturnController@Return_pdf');
@@ -981,8 +1189,163 @@ Route::get('payment_return_sale_pdf/{id}', 'PaymentSaleReturnsController@payment
 Route::get('payment_return_purchase_pdf/{id}', 'PaymentPurchaseReturnsController@payment_return');
 Route::get('payment_sale_pdf/{id}', 'PaymentSalesController@payment_sale');
 Route::get('sales_print_invoice/{id}', 'SalesController@Print_Invoice_POS');
+Route::post('direct_network_print/{id}', 'SalesController@Direct_Network_Print_POS');
 Route::get('transfer_pdf/{id}', 'TransferController@transfer_pdf');
 Route::get('adjustment_pdf/{id}', 'AdjustmentController@adjustment_pdf');
 Route::get('damage_pdf/{id}', 'DamageController@damage_pdf');
 
 // Route::get('/available-modules', 'ModuleSettingsController@get_modules_enabled');
+
+// ======================== RECRUIT ========================
+// Available to all subscribed tenants, gated by user permissions (no plan feature gate).
+Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'tenant.subscribed', 'tenant.feature:recruitment'])->prefix('recruit')->group(function () {
+
+    // Dashboard & Reports
+    Route::get('dashboard', 'RecruitController@dashboard');
+    Route::get('reports', 'RecruitController@reports');
+
+    // Job Categories
+    Route::get('categories', 'RecruitController@categories_index');
+    Route::get('categories_all', 'RecruitController@categories_all');
+    Route::post('categories', 'RecruitController@categories_store');
+    Route::put('categories/{id}', 'RecruitController@categories_update');
+    Route::delete('categories/{id}', 'RecruitController@categories_destroy');
+    Route::post('categories/delete/by_selection', 'RecruitController@categories_delete_by_selection');
+
+    // Jobs
+    Route::get('jobs', 'RecruitController@jobs_index');
+    Route::get('jobs_all', 'RecruitController@jobs_all');
+    Route::post('jobs', 'RecruitController@jobs_store');
+    Route::put('jobs/{id}', 'RecruitController@jobs_update');
+    Route::delete('jobs/{id}', 'RecruitController@jobs_destroy');
+    Route::post('jobs/delete/by_selection', 'RecruitController@jobs_delete_by_selection');
+
+    // Candidates
+    Route::get('candidates', 'RecruitController@candidates_index');
+    Route::get('candidates_all', 'RecruitController@candidates_all');
+    Route::post('candidates', 'RecruitController@candidates_store');
+    Route::put('candidates/{id}', 'RecruitController@candidates_update');
+    Route::delete('candidates/{id}', 'RecruitController@candidates_destroy');
+    Route::post('candidates/delete/by_selection', 'RecruitController@candidates_delete_by_selection');
+
+    // Applications
+    Route::get('applications', 'RecruitController@applications_index');
+    Route::get('applications_all', 'RecruitController@applications_all');
+    Route::post('applications', 'RecruitController@applications_store');
+    Route::put('applications/{id}', 'RecruitController@applications_update');
+    Route::put('applications/{id}/stage', 'RecruitController@applications_update_stage');
+    Route::delete('applications/{id}', 'RecruitController@applications_destroy');
+    Route::post('applications/delete/by_selection', 'RecruitController@applications_delete_by_selection');
+
+    // Interviews
+    Route::get('interviews', 'RecruitController@interviews_index');
+    Route::post('interviews', 'RecruitController@interviews_store');
+    Route::put('interviews/{id}', 'RecruitController@interviews_update');
+    Route::delete('interviews/{id}', 'RecruitController@interviews_destroy');
+    Route::post('interviews/delete/by_selection', 'RecruitController@interviews_delete_by_selection');
+});
+
+// ======================== REAL ESTATE ========================
+Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'tenant.subscribed'])->prefix('realestate')->group(function () {
+
+    // Dashboard
+    Route::get('dashboard', 'RealEstateController@dashboard');
+
+    // Properties
+    Route::get('properties', 'RealEstateController@properties_index');
+    Route::get('properties/{id}', 'RealEstateController@properties_show');
+    Route::post('properties', 'RealEstateController@properties_store');
+    Route::post('properties/{id}', 'RealEstateController@properties_update'); // POST for multipart (images) updates
+    Route::put('properties/{id}', 'RealEstateController@properties_update');
+    Route::delete('properties/{id}', 'RealEstateController@properties_destroy');
+    Route::post('properties/delete/by_selection', 'RealEstateController@properties_delete_by_selection');
+
+    // Categories
+    Route::get('categories', 'RealEstateController@categories_index');
+    Route::get('categories_all', 'RealEstateController@categories_all');
+    Route::post('categories', 'RealEstateController@categories_store');
+    Route::post('categories/{id}', 'RealEstateController@categories_update'); // POST for multipart (image) updates
+    Route::put('categories/{id}', 'RealEstateController@categories_update');
+    Route::delete('categories/{id}', 'RealEstateController@categories_destroy');
+
+    // Inquiries
+    Route::get('inquiries', 'RealEstateController@inquiries_index');
+    Route::get('inquiries/{id}', 'RealEstateController@inquiries_show');
+    Route::put('inquiries/{id}/status', 'RealEstateController@inquiries_update_status');
+    Route::delete('inquiries/{id}', 'RealEstateController@inquiries_destroy');
+    Route::post('inquiries/delete/by_selection', 'RealEstateController@inquiries_delete_by_selection');
+});
+
+// ======================== MEETING ========================
+Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'tenant.subscribed', 'tenant.feature:meetings'])->prefix('meeting')->group(function () {
+
+    // Dashboard, Calendar & Reports
+    Route::get('dashboard', 'MeetingController@dashboard');
+    Route::get('calendar', 'MeetingController@calendar');
+    Route::get('reports', 'MeetingController@reports');
+
+    // Meetings
+    Route::get('meetings', 'MeetingController@meetings_index');
+    Route::get('meetings_all', 'MeetingController@meetings_all');
+    Route::get('meetings/{id}', 'MeetingController@meetings_show');
+    Route::post('meetings', 'MeetingController@meetings_store');
+    Route::put('meetings/{id}', 'MeetingController@meetings_update');
+    Route::put('meetings/{id}/status', 'MeetingController@meetings_update_status');
+    Route::delete('meetings/{id}', 'MeetingController@meetings_destroy');
+    Route::post('meetings/delete/by_selection', 'MeetingController@meetings_delete_by_selection');
+
+    // Invitations
+    Route::post('meetings/{id}/invitations', 'MeetingController@meetings_send_invitations');
+
+    // Attendance
+    Route::post('meetings/{id}/attendance', 'MeetingController@attendance_update');
+
+    // Notes / Minutes / Action items
+    Route::post('notes', 'MeetingController@notes_store');
+    Route::put('notes/{id}', 'MeetingController@notes_update');
+    Route::delete('notes/{id}', 'MeetingController@notes_destroy');
+
+    // Attachments
+    Route::post('attachments', 'MeetingController@attachments_store');
+    Route::delete('attachments/{id}', 'MeetingController@attachments_destroy');
+});
+
+// ======================== MARKETING ========================
+Route::middleware(['auth:api', 'Is_Active', 'request.safety', 'tenant.subscribed', 'tenant.feature:marketing'])->prefix('marketing')->group(function () {
+
+    // Dashboard, Reports & Activity
+    Route::get('dashboard', 'MarketingController@dashboard');
+    Route::get('reports', 'MarketingController@reports');
+    Route::get('activity_logs', 'MarketingController@activity_logs');
+
+    // Campaigns
+    Route::get('campaigns', 'MarketingController@campaigns_index');
+    Route::get('campaigns/{id}', 'MarketingController@campaigns_show');
+    Route::post('campaigns', 'MarketingController@campaigns_store');
+    Route::post('campaigns/{id}', 'MarketingController@campaigns_update'); // POST for multipart (attachment) updates
+    Route::put('campaigns/{id}', 'MarketingController@campaigns_update');
+    Route::put('campaigns/{id}/status', 'MarketingController@campaigns_update_status');
+    Route::post('campaigns/{id}/send', 'MarketingController@campaigns_send');
+    Route::delete('campaigns/{id}', 'MarketingController@campaigns_destroy');
+    Route::post('campaigns/delete/by_selection', 'MarketingController@campaigns_delete_by_selection');
+
+    // Segments
+    Route::get('segments', 'MarketingController@segments_index');
+    Route::get('segments_all', 'MarketingController@segments_all');
+    Route::post('segments', 'MarketingController@segments_store');
+    Route::put('segments/{id}', 'MarketingController@segments_update');
+    Route::delete('segments/{id}', 'MarketingController@segments_destroy');
+    Route::post('segments/preview', 'MarketingController@segments_preview');
+
+    // Templates
+    Route::get('templates', 'MarketingController@templates_index');
+    Route::get('templates_all', 'MarketingController@templates_all');
+    Route::post('templates', 'MarketingController@templates_store');
+    Route::put('templates/{id}', 'MarketingController@templates_update');
+    Route::post('templates/{id}/duplicate', 'MarketingController@templates_duplicate');
+    Route::delete('templates/{id}', 'MarketingController@templates_destroy');
+
+    // Settings
+    Route::get('settings', 'MarketingController@settings_show');
+    Route::post('settings', 'MarketingController@settings_update');
+});

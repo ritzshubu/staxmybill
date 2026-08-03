@@ -1548,21 +1548,56 @@
 }
 
 /* ── Price Input Wrapper ───────────────────────────────────── */
+/* Flex layout so the amount never collides with the currency symbol,
+   regardless of how wide that symbol is (e.g. "$", "MAD", "ر.س"). */
 .price-input-wrap {
     position: relative;
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    border: 1px solid #e2e8f0;
+    border-radius: var(--radius-sm);
+    background: #fff;
+    transition: all var(--transition);
+}
+
+.price-input-wrap:focus-within {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-primary-light);
 }
 
 .price-input-symbol {
-    position: absolute;
-    left: 0.75rem;
-    top: 50%;
-    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    padding: 0 0.4rem 0 0.9rem;
     color: var(--color-muted);
     font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
 }
 
 .price-input-wrap .price-input.form-control {
-    padding-left: 1.75rem;
+    flex: 1;
+    min-width: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    padding-left: 0.25rem;
+}
+
+.price-input-wrap .price-input.form-control:focus {
+    border-color: transparent;
+    box-shadow: none;
+}
+
+body.dark-mode .price-input-wrap {
+    background: rgba(255,255,255,0.04);
+    border-color: rgba(255,255,255,0.1);
+}
+
+body.dark-mode .price-input-wrap:focus-within {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--color-primary-light);
 }
 
 /* ── Email Template Styles ─────────────────────────────────── */

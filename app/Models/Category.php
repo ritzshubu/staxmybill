@@ -15,5 +15,21 @@ class Category extends Model
         'code',
         'name',
         'icon',
+        'show_in_store',
     ];
+
+    protected $casts = [
+        'show_in_store' => 'boolean',
+    ];
+
+    public function subcategories()
+    {
+        return $this->hasMany(SubCategory::class, 'category_id');
+    }
+
+    public function products()
+    {
+        return $this->belongsToMany(Product::class, 'category_product')
+            ->withTimestamps();
+    }
 }

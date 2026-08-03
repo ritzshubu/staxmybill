@@ -1,6 +1,6 @@
 <template>
   <!-- NEW FEATURE - SAFE ADDITION -->
-  <div class="main-content accounting-page">
+  <div class="main-content">
     <div class="d-flex align-items-center justify-content-between mb-3">
       <div>
         <h4 class="mb-1">{{ $t('Chart_of_Accounts_Title') }}</h4>
@@ -24,8 +24,12 @@
       >
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button @click="openCreate()" class="btn-rounded" variant="btn btn-primary btn-icon m-1">
-            <i class="i-Add"></i>
+            <lucide-icon name="plus" />
             {{ $t('Add') }}
+          </b-button>
+          <b-button @click="openImport()" class="btn-rounded" variant="btn btn-outline-primary btn-icon m-1">
+            <lucide-icon name="upload" />
+            {{ $t('Import_Chart_of_Accounts') }}
           </b-button>
         </div>
 
@@ -36,10 +40,10 @@
           </span>
           <span v-else-if="props.column.field == 'actions'">
             <a @click="openEdit(props.row)" :title="$t('Edit')" v-b-tooltip.hover>
-              <i class="i-Edit text-25 text-success cursor-pointer"></i>
+              <lucide-icon class="text-25 text-success cursor-pointer" name="pencil" />
             </a>
             <a :title="$t('Delete')" v-b-tooltip.hover @click="confirmRemove(props.row)">
-              <i class="i-Close-Window text-25 text-danger cursor-pointer"></i>
+              <lucide-icon class="text-25 text-danger cursor-pointer" name="x" />
             </a>
           </span>
         </template>
@@ -47,7 +51,7 @@
     </div>
 
     <!-- Create / Edit Modal -->
-    <div class="modal fade" tabindex="-1" role="dialog" :class="{ show: showModal, 'd-block': showModal }">
+    <div class="modal fade" tabindex="-1" role="dialog" :class="{ show: showModal }" :style="{ display: showModal ? 'block' : 'none' }">
       <div class="modal-dialog" role="document">
         <div class="modal-content">
           <div class="modal-header">
@@ -102,8 +106,65 @@
       </div>
     </div>
 
+    <!-- Import CSV Modal -->
+    <div class="modal fade" tabindex="-1" role="dialog" :class="{ show: showImport }" :style="{ display: showImport ? 'block' : 'none' }">
+      <div class="modal-dialog" role="document">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">{{ $t('Import_Chart_of_Accounts') }}</h5>
+            <button type="button" class="close" @click="closeImport"><span>&times;</span></button>
+          </div>
+          <div class="modal-body">
+            <div class="form-group">
+              <input type="file" accept=".csv,text/csv" @change="onImportFileChange" />
+              <small class="form-text text-muted">{{ $t('Only_CSV_allowed') }}</small>
+            </div>
+
+            <div v-if="importErrors.length" class="alert alert-danger" style="max-height: 220px; overflow-y: auto;">
+              <ul class="mb-0 pl-3">
+                <li v-for="(err, i) in importErrors" :key="i">{{ err }}</li>
+              </ul>
+            </div>
+
+            <table class="table table-bordered table-sm mt-3 mb-0">
+              <tbody>
+                <tr>
+                  <td>{{ $t('Code') }}</td>
+                  <th><span class="badge badge-outline-success">{{ $t('Field_is_required') }}</span></th>
+                </tr>
+                <tr>
+                  <td>{{ $t('Name') }}</td>
+                  <th><span class="badge badge-outline-success">{{ $t('Field_is_required') }}</span></th>
+                </tr>
+                <tr>
+                  <td>{{ $t('Type') }} (asset, liability, equity, income, expense)</td>
+                  <th><span class="badge badge-outline-success">{{ $t('Field_is_required') }}</span></th>
+                </tr>
+                <tr>
+                  <td>{{ $t('Parent_Code') }}</td>
+                  <th><span class="badge badge-outline-secondary">{{ $t('Optional') }}</span></th>
+                </tr>
+                <tr>
+                  <td>{{ $t('Active') }} (1/0)</td>
+                  <th><span class="badge badge-outline-secondary">{{ $t('Optional') }}</span></th>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="modal-footer">
+            <b-button :href="'/import/exemples/chart_of_accounts.csv'" variant="info" size="sm">{{ $t('Download_exemple') }}</b-button>
+            <button type="button" class="btn btn-outline-secondary" @click="closeImport" :disabled="importLoading">{{ $t('Cancel') }}</button>
+            <button type="button" class="btn btn-primary" @click="submitImport" :disabled="importLoading || !importFile">
+              <span v-if="importLoading" class="spinner-border spinner-border-sm mr-2"></span>
+              <span>{{ $t('submit') }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Delete Confirm Modal -->
-    <div class="modal fade" tabindex="-1" role="dialog" :class="{ show: confirmOpen, 'd-block': confirmOpen }">
+    <div class="modal fade" tabindex="-1" role="dialog" :class="{ show: confirmOpen }" :style="{ display: confirmOpen ? 'block' : 'none' }">
       <div class="modal-dialog" role="document">
         <div class="modal-content">
           <div class="modal-header">
@@ -150,6 +211,10 @@ export default {
       confirmOpen: false,
       toDelete: null,
       btnLoading: false,
+      showImport: false,
+      importFile: null,
+      importErrors: [],
+      importLoading: false,
     };
   },
   computed: {
@@ -160,7 +225,7 @@ export default {
         { label: this.$t('Parent'), field: 'parent', sortable: false, tdClass: 'text-left', thClass: 'text-left' },
         { label: this.$t('Type'), field: 'type', tdClass: 'text-left', thClass: 'text-left' },
         { label: this.$t('Active'), field: 'active', sortable: false, tdClass: 'text-center', thClass: 'text-center' },
-        { label: this.$t('Action'), field: 'actions', sortable: false, tdClass: 'text-right', thClass: 'text-right' },
+        { label: this.$t('Action'), field: 'actions', sortable: false, tdClass: 'text-left', thClass: 'text-left' },
       ];
     },
     canSave() { return this.form.code && this.form.name && this.form.type; }
@@ -213,6 +278,35 @@ export default {
       this.showModal = true;
     },
     closeModal() { this.btnLoading = false; this.showModal = false; },
+    openImport() {
+      this.importFile = null;
+      this.importErrors = [];
+      this.importLoading = false;
+      this.showImport = true;
+    },
+    closeImport() { if (!this.importLoading) this.showImport = false; },
+    onImportFileChange(e) {
+      this.importFile = (e.target.files && e.target.files[0]) || null;
+      this.importErrors = [];
+    },
+    async submitImport() {
+      if (!this.importFile) return;
+      this.importLoading = true;
+      this.importErrors = [];
+      const formData = new FormData();
+      formData.append('file', this.importFile);
+      try {
+        await axios.post('/accounting/v2/coa/import', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+        this.makeToast('success', this.$t('Successfully_Imported'), this.$t('Success'));
+        this.showImport = false;
+        this.Get_Coa(this.serverParams.page);
+      } catch (e) {
+        const errs = e.response && e.response.data && e.response.data.errors;
+        this.importErrors = Array.isArray(errs) && errs.length ? errs : [this.$t('Operation_Failed')];
+      } finally {
+        this.importLoading = false;
+      }
+    },
     async save() {
       try {
         this.btnLoading = true;
@@ -241,5 +335,11 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.sortable { cursor: pointer; }
+.modal { background: rgba(0,0,0,.35); }
+</style>
+
 
 

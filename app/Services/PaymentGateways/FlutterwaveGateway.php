@@ -311,7 +311,7 @@ class FlutterwaveGateway implements PaymentGatewayInterface
     /**
      * Verify a Flutterwave v3 transaction by tx_ref.
      *
-     * @return array{success: bool, transaction_id: string}
+     * @return array{success: bool, transaction_id: string, status: string, amount: float|null, currency: string|null}
      */
     public function verifyTransaction(string $reference): array
     {
@@ -325,7 +325,7 @@ class FlutterwaveGateway implements PaymentGatewayInterface
                 ]);
         } catch (\Throwable $e) {
             Log::error('Flutterwave v3 verify_by_reference failed', ['error' => $e->getMessage()]);
-            return ['success' => false, 'transaction_id' => ''];
+            return ['success' => false, 'transaction_id' => '', 'status' => '', 'amount' => null, 'currency' => null];
         }
 
         $body   = $response->json() ?? [];
@@ -335,6 +335,9 @@ class FlutterwaveGateway implements PaymentGatewayInterface
         return [
             'success'        => in_array($status, ['successful', 'succeeded', 'completed'], true),
             'transaction_id' => (string) ($data['id'] ?? ''),
+            'status'         => $status,
+            'amount'         => isset($data['amount']) ? (float) $data['amount'] : null,
+            'currency'       => $data['currency'] ?? null,
         ];
     }
 
@@ -422,6 +425,8 @@ class FlutterwaveGateway implements PaymentGatewayInterface
             $result['tenant_id']          = $meta['tenant_id'] ?? null;
             $result['registration_id']    = $meta['registration_id'] ?? null;
             $result['status']             = 'paid';
+            $result['amount']             = isset($data['amount']) ? (float) $data['amount'] : null;
+            $result['currency']           = $data['currency'] ?? null;
         }
 
         if ($eventType === 'charge.completed' && $chargeStatus === 'failed') {

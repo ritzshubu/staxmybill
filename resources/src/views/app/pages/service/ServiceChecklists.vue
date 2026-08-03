@@ -9,7 +9,7 @@
             <b-row class="mb-3">
               <b-col md="12" class="d-flex justify-content-end">
                 <b-button size="sm" variant="primary" @click="openModal">
-                  <i class="i-Add"></i> {{ $t('Add') }}
+                  <lucide-icon name="plus" /> {{ $t('Add') }}
                 </b-button>
               </b-col>
             </b-row>
@@ -29,14 +29,14 @@
                     class="mr-2"
                     @click.stop="editItem(props.row)"
                   >
-                    <i class="i-Edit"></i>
+                    <lucide-icon name="pencil" />
                   </b-button>
                   <b-button
                     size="sm"
                     variant="outline-danger"
                     @click.stop="removeItem(props.row)"
                   >
-                    <i class="i-Close-Window"></i>
+                    <lucide-icon name="x" />
                   </b-button>
                 </span>
               </template>

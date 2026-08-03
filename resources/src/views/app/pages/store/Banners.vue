@@ -19,7 +19,7 @@
       >
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button @click="$router.push({name:'StoreBannerEdit', params:{id:'new'}})" size="sm" class="btn-rounded" variant="btn btn-primary btn-icon m-1">
-            <i class="i-Add"></i> {{ $t('Add') }}
+            <lucide-icon name="plus" /> {{ $t('Add') }}
           </b-button>
         </div>
 
@@ -32,10 +32,10 @@
           </span>
           <span v-else-if="props.column.field==='actions'">
             <a v-b-tooltip.hover :title="$t('Edit')" @click="$router.push({name:'StoreBannerEdit', params:{id:props.row.id}})">
-              <i class="i-Edit text-20 text-info"></i>
+              <lucide-icon class="text-20 text-info" name="pencil" />
             </a>
             <a v-b-tooltip.hover :title="$t('Delete')" class="ml-2" @click="remove(props.row.id)">
-              <i class="i-Close-Window text-20 text-danger"></i>
+              <lucide-icon class="text-20 text-danger" name="x" />
             </a>
           </span>
           <span v-else>{{ props.formattedRow[props.column.field] }}</span>

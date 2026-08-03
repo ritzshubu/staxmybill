@@ -41,10 +41,10 @@
 
        <div slot="table-actions" class="mt-2 mb-3">
         <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-          <i class="i-Printer"></i> {{ $t("print") }}
+          <lucide-icon name="printer" /> {{ $t("print") }}
         </b-button>
           <b-button @click="stock_report_PDF()" size="sm" variant="outline-success ripple m-1">
-            <i class="i-File-Copy"></i> PDF
+            <lucide-icon name="copy" /> PDF
           </b-button>
            <vue-excel-xlsx
               class="btn btn-sm btn-outline-danger ripple m-1"
@@ -54,7 +54,7 @@
               :file-type="'xlsx'"
               :sheet-name="'stock_report'"
               >
-              <i class="i-File-Excel"></i> EXCEL
+              <lucide-icon name="file-spreadsheet" /> EXCEL
           </vue-excel-xlsx>
         </div>
 
@@ -75,6 +75,7 @@
 import NProgress from "nprogress";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { getPriceDecimals } from "../../../../utils/priceFormat";
 
 export default {
   metaInfo: {
@@ -102,6 +103,10 @@ export default {
   },
 
   computed: {
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     columns() {
       return [
         {
@@ -134,8 +139,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];

@@ -9,6 +9,7 @@ class PaymentGatewayFactory
         'paypal'      => PaypalGateway::class,
         'paystack'    => PaystackGateway::class,
         'flutterwave' => FlutterwaveGateway::class,
+        'mollie'      => MollieGateway::class,
         'offline'     => OfflineGateway::class,
     ];
 
@@ -135,6 +136,10 @@ class PaymentGatewayFactory
                 'supported_currencies' => ['NGN', 'GHS', 'ZAR', 'KES', 'TZS', 'UGX', 'RWF', 'XOF', 'XAF'],
                 'default_currency'     => 'NGN',
             ],
+            'mollie' => [
+                'supported_currencies' => ['EUR', 'USD', 'GBP', 'CHF', 'DKK', 'NOK', 'SEK', 'PLN', 'CAD', 'AUD', 'HUF', 'CZK'],
+                'default_currency'     => 'EUR',
+            ],
         ];
     }
 
@@ -232,6 +237,14 @@ class PaymentGatewayFactory
                     'label'       => 'Secret Hash (Webhook)',
                     'placeholder' => 'Set in Flutterwave Dashboard > Webhooks',
                     'secret'      => true,
+                ],
+            ],
+            'mollie' => [
+                'api_key' => [
+                    'label'       => 'API Key',
+                    'placeholder' => 'test_... or live_...',
+                    'secret'      => true,
+                    'help'        => 'From Mollie Dashboard > Developers > API keys. Use a test_ key for sandbox, live_ for production.',
                 ],
             ],
             'offline' => [],

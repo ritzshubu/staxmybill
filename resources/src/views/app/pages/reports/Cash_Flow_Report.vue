@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page p-2 p-md-4">
+  <div class="main-content p-2 p-md-4">
     <breadcumb :page="$t('Cash_Flow_Report')" :folder="$t('Reports')" />
 
     <!-- Toolbar -->
@@ -19,7 +19,7 @@
           >
             <template v-slot:input="picker">
               <b-button variant="light" class="btn-pill date-btn" :class="{ 'w-100': isMobile }">
-                <i class="i-Calendar-4 mr-1"></i>
+                <lucide-icon class="mr-1" name="calendar-days" />
                 <span class="d-none d-sm-inline">{{ fmt(picker.startDate) }} — {{ fmt(picker.endDate) }}</span>
                 <span class="d-inline d-sm-none">{{ fmtShort(picker.startDate) }}–{{ fmtShort(picker.endDate) }}</span>
               </b-button>
@@ -51,7 +51,7 @@
 
         <div class="ml-auto mb-2 d-flex">
           <b-button variant="success" class="btn-pill mr-2" @click="exportPDF">
-            <i class="i-File-PDF mr-1"></i> {{ $t('Export_PDF') }}
+            <lucide-icon class="mr-1" name="file-text" /> {{ $t('Export_PDF') }}
           </b-button>
 
           <vue-excel-xlsx
@@ -62,7 +62,7 @@
             :file-type="'xlsx'"
             :sheet-name="'CashFlow'"
           >
-            <i class="i-File-Excel mr-1"></i> {{ $t('EXCEL') }}
+            <lucide-icon class="mr-1" name="file-spreadsheet" /> {{ $t('EXCEL') }}
           </vue-excel-xlsx>
         </div>
       </div>
@@ -87,7 +87,7 @@
                 <div class="text-muted small">{{ $t('TotalInflow') }}</div>
                 <div class="h5 mb-0">{{ money(totalInflow) }}</div>
               </div>
-              <i class="i-Add-UserStar text-success cashflow-icon"></i>
+              <lucide-icon class="text-success" name="user-plus" style="font-size:28px" />
             </div>
           </b-card>
         </b-col>
@@ -98,7 +98,7 @@
                 <div class="text-muted small">{{ $t('TotalOutflow') }}</div>
                 <div class="h5 mb-0">{{ money(totalOutflow) }}</div>
               </div>
-              <i class="i-Remove-User text-danger cashflow-icon"></i>
+              <lucide-icon class="text-danger" name="user-minus" style="font-size:28px" />
             </div>
           </b-card>
         </b-col>
@@ -109,7 +109,7 @@
                 <div class="text-muted small">{{ $t('NetCashFlow') }}</div>
                 <div class="h5 mb-0">{{ money(netCashFlow) }}</div>
               </div>
-              <i class="i-Money-Bag text-primary cashflow-icon"></i>
+              <lucide-icon class="text-primary" name="wallet" style="font-size:28px" />
             </div>
           </b-card>
         </b-col>
@@ -147,7 +147,7 @@
         >
           <div slot="table-actions" class="mt-2 mb-3">
             <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-              <i class="i-Printer"></i> {{ $t("print") }}
+              <lucide-icon name="printer" /> {{ $t("print") }}
             </b-button>
           </div>
           <template slot="table-row" slot-scope="p">
@@ -185,7 +185,8 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
@@ -230,6 +231,10 @@ export default {
 
   computed: {
     ...mapGetters(["currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     currency(){ return (this.currentUser && this.currentUser.currency) || "USD"; },
 
     groupOptions(){
@@ -408,7 +413,7 @@ export default {
           this.price_format_key = key;
         }
         const effectiveKey = key || null;
-        const formatted = formatPriceDisplayHelper(n, 2, effectiveKey);
+        const formatted = formatPriceDisplayHelper(n, this.priceDecimals, effectiveKey);
         return `${this.currency} ${formatted}`;
       } catch(e) {
         try {
@@ -435,7 +440,7 @@ export default {
       rtl ? doc.text(range, pageW - marginX, 58, { align:'right' }) : doc.text(range, marginX, 58);
 
       const head = [[ this.$t('Group'), this.$t('Inflow'), this.$t('Outflow'), this.$t('Net') ]];
-      const body = (this.rows||[]).map(r => ([ r.group, Number(r.inflow||0).toFixed(2), Number(r.outflow||0).toFixed(2), Number(r.net||0).toFixed(2) ]));
+      const body = (this.rows||[]).map(r => ([ r.group, Number(r.inflow||0).toFixed(this.priceDecimals), Number(r.outflow||0).toFixed(this.priceDecimals), Number(r.net||0).toFixed(this.priceDecimals) ]));
 
       autoTable(doc, {
         startY: 80,
@@ -445,9 +450,9 @@ export default {
         columnStyles: { 1:{ halign:'right' }, 2:{ halign:'right' }, 3:{ halign:'right' } },
         foot: [[
           { content: this.$t('Totals'), styles:{ font:'Vazirmatn', fontStyle:'bold', halign: rtl ? 'right':'left' } },
-          { content: Number(this.totalInflow||0).toFixed(2), styles:{ halign:'right', fontStyle:'bold' } },
-          { content: Number(this.totalOutflow||0).toFixed(2), styles:{ halign:'right', fontStyle:'bold' } },
-          { content: Number(this.netCashFlow||0).toFixed(2), styles:{ halign:'right', fontStyle:'bold' } },
+          { content: Number(this.totalInflow||0).toFixed(this.priceDecimals), styles:{ halign:'right', fontStyle:'bold' } },
+          { content: Number(this.totalOutflow||0).toFixed(this.priceDecimals), styles:{ halign:'right', fontStyle:'bold' } },
+          { content: Number(this.netCashFlow||0).toFixed(this.priceDecimals), styles:{ halign:'right', fontStyle:'bold' } },
         ]],
         margin: { left: marginX, right: marginX }
       });
@@ -486,7 +491,22 @@ export default {
 };
 </script>
 
+<style scoped>
+.rounded-xl { border-radius: 1rem; }
+.shadow-soft { box-shadow: 0 12px 24px rgba(0,0,0,.06), 0 2px 6px rgba(0,0,0,.05); }
+.toolbar-card { background: #fff; }
+.btn-pill { border-radius: 999px; }
+.min-160 { min-width: 160px; }
+.min-200 { min-width: 200px; }
 
+.date-range-filter { min-width: 240px; }
+@media (max-width: 575.98px) {
+  .date-range-filter { width: 100%; }
+  .date-btn { justify-content: center; }
+  .quick-ranges { display:flex !important; flex-wrap:wrap; width:100%; }
+  .quick-ranges .btn { flex:1 1 calc(50% - 6px); margin-bottom:6px; }
+}
+</style>
 
 
 

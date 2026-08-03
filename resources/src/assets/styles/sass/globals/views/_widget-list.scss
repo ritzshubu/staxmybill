@@ -146,8 +146,7 @@
   color: $gray-500;
 }
 .ul-widget-notification-item::after {
-  content: "\f07d";
-  font-family: "iconsmind";
+  content: "\203A"; // ›
   position: absolute;
   /* top: 16px; */
   right: 0;

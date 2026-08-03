@@ -18,6 +18,7 @@ use DB;
 use GuzzleHttp\Client as Client_termi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use PDF;
 use Twilio\Rest\Client as Client_Twilio;
@@ -36,7 +37,7 @@ class PaymentSaleReturnsController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $helpers = new helpers;
         $user = Auth::user();
         // New way: Check user's record_view field (user-level boolean)
@@ -434,53 +435,19 @@ class PaymentSaleReturnsController extends BaseController
         $receiverNumber = $payment['SaleReturn']['client']->phone;
         $message = 'Dear'.' '.$payment['SaleReturn']['client']->name." \n We are contacting you in regard to a Payment #".$payment['SaleReturn']->Ref.' '.$url.' '."that has been created on your account. \n We look forward to conducting future business with you.";
 
-        // twilio
-        if ($gateway->title == 'twilio') {
-            try {
-
-                $account_sid = env('TWILIO_SID');
-                $auth_token = env('TWILIO_TOKEN');
-                $twilio_number = env('TWILIO_FROM');
-
-                $client = new Client_Twilio($account_sid, $auth_token);
-                $client->messages->create($receiverNumber, [
-                    'from' => $twilio_number,
-                    'body' => $message]);
-
-            } catch (Exception $e) {
-                return response()->json(['message' => $e->getMessage()], 500);
-            }
-
+        if (! $gateway) {
+            return response()->json(['status' => 'error', 'message' => 'SMS gateway is not configured'], 500);
         }
-        // termii
-        elseif ($default_sms_gateway->title == 'termii') {
 
-            $client = new Client_termi;
-            $url = 'https://api.ng.termii.com/api/sms/send';
+        // credentials are resolved from the tenant's own sms_settings table
+        try {
+            app(\App\Services\SmsOtpSender::class)->sendVia($gateway->title, $receiverNumber, $message);
+        } catch (\Throwable $e) {
+            Log::error('SMS Error: '.$e->getMessage());
 
-            $payload = [
-                'to' => $receiverNumber,
-                'from' => env('TERMI_SENDER'),
-                'sms' => $message_text,
-                'type' => 'plain',
-                'channel' => 'generic',
-                'api_key' => env('TERMI_KEY'),
-            ];
-
-            try {
-                $response = $client->post($url, [
-                    'json' => $payload,
-                ]);
-
-                $result = json_decode($response->getBody(), true);
-
-                return response()->json($result);
-            } catch (\Exception $e) {
-                Log::error('Termii SMS Error: '.$e->getMessage());
-
-                return response()->json(['status' => 'error', 'message' => 'Failed to send SMS'], 500);
-            }
-
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
+
+        return response()->json(['success' => true]);
     }
 }

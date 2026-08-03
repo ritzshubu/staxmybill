@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content create-sale-page">
+  <div class="main-content">
     <breadcumb :page="$t('AddSale')" :folder="$t('ListSales')"/>
     <div v-if="isLoading" class="loading_page spinner spinner-primary mr-3"></div>
 
@@ -14,7 +14,7 @@
                   <qrcode-scanner
                     :qrbox="250" 
                     :fps="10" 
-                    class="qrcode-scanner-modal-host"
+                    style="width: 100%; height: calc(100vh - 56px);"
                     @result="onScan"
                   />
                 </b-modal>
@@ -64,7 +64,7 @@
                             :title="$t('Quick_Add_Customer')"
                             class="category-add-btn"
                           >
-                            <i class="i-Add"></i>
+                            <lucide-icon name="plus" />
                           </b-button>
                         </b-input-group-append>
                       </b-input-group>
@@ -147,7 +147,7 @@
                           <th scope="col">{{$t('Tax')}}</th>
                           <th scope="col">{{$t('SubTotal')}}</th>
                           <th scope="col" class="text-center">
-                            <i class="i-Close-Window text-25"></i>
+                            <lucide-icon class="text-25" name="x" />
                           </th>
                         </tr>
                       </thead>
@@ -155,16 +155,21 @@
                         <tr v-if="details.length <=0">
                           <td colspan="9">{{$t('NodataAvailable')}}</td>
                         </tr>
-                        <tr v-for="detail  in details" >
+                        <template v-for="detail in details">
+                        <tr :key="'row-' + detail.detail_id">
                           <td >{{detail.detail_id}}</td>
                           <td>
                             <span>{{detail.code}}</span>
                             <br>
                             <span class="badge badge-success">{{detail.name}}</span>
-                            <div v-if="detail.warehouse_location" class="text-muted mt-1 warehouse-location-hint">
+                            <div v-if="detail.warehouse_location" class="text-muted mt-1" style="font-size: 12px;">
                               {{ $t('Warehouse_Locations') }}: <strong>{{ detail.warehouse_location }}</strong>
                             </div>
-                           
+                            <div v-if="detail.is_batch_tracked" class="mt-1">
+                              <span class="badge" style="background: #eef2ff; color: #4f46e5; font-weight: 600; letter-spacing: 0.3px;">
+                                <lucide-icon name="package" style="margin-right: 3px;" />{{ $t('Batches') || 'Batches' }}
+                              </span>
+                            </div>
                           </td>
                           <td>
                             <div class="d-flex align-items-center">
@@ -176,15 +181,28 @@
                                 >{{ $t('Price_below_min_not_allowed') }}</small>
                               </div>
                               <v-select
-                                class="ml-2 detail-price-type-select"
+                                class="ml-2"
                                 :options="[
                                   {label: $t('Retail Price'), value: 'retail'},
                                   {label: $t('Wholesale Price'), value: 'wholesale'}
                                 ]"
                                 :reduce="opt => opt.value"
                                 v-model="detail.price_type"
+                                style="min-width: 160px"
                                 @input="val => onChangePriceType(detail, val)"
                               />
+                              <select
+                                v-if="detail.packs && detail.packs.length"
+                                class="form-control form-control-sm ml-2"
+                                style="min-width: 160px"
+                                v-model="detail.product_pack_id"
+                                @change="onChangePack(detail)"
+                                :title="$t('Pack')"
+                              >
+                                <option v-for="pack in detail.packs" :key="'pk-'+detail.detail_id+'-'+pack.id" :value="pack.id" :disabled="!isOversellingAllowed && detail.product_type !== 'is_service' && Number(pack.multiplier) > 1 && Number(pack.multiplier) > Number(detail.stock)">
+                                  {{ pack.name }} (×{{ pack.multiplier }})<template v-if="!isOversellingAllowed && detail.product_type !== 'is_service' && Number(pack.multiplier) > 1 && Number(pack.multiplier) > Number(detail.stock)"> — {{ $t('Out_of_Stock') || 'out of stock' }}</template>
+                                </option>
+                              </select>
                             </div>
                           </td>
                           <td>
@@ -220,11 +238,136 @@
                           <td>{{currentUser.currency}} {{formatNumber(detail.taxe  * detail.quantity, 2)}}</td>
                           <td>{{currentUser.currency}} {{detail.subtotal.toFixed(2)}}</td>
                           <td>
-                            <i v-if="currentUserPermissions && currentUserPermissions.includes('edit_product_sale')"
-                             @click="Modal_Updat_Detail(detail)" class="i-Edit text-25 text-success cursor-pointer"></i>
-                            <i @click="delete_Product_Detail(detail.detail_id)" class="i-Close-Window text-25 text-danger cursor-pointer"></i>
+                            <lucide-icon class="text-25 text-success cursor-pointer" name="pencil" v-if="currentUserPermissions && currentUserPermissions.includes('edit_product_sale')" @click="Modal_Updat_Detail(detail)" />
+                            <lucide-icon class="text-25 text-danger cursor-pointer" name="x" @click="delete_Product_Detail(detail.detail_id)" />
                           </td>
                         </tr>
+
+                        <!-- Batch selection row for batch-tracked products -->
+                        <tr v-if="detail.is_batch_tracked" :key="'batches-' + detail.detail_id" style="background: transparent;">
+                          <td colspan="9" style="padding: 0; border-top: 0;">
+                            <div style="margin: 6px 8px 14px 8px; border: 1px solid #e0e7ff; border-radius: 10px; overflow: hidden; background: linear-gradient(180deg, #f8faff 0%, #ffffff 100%);">
+                              <div style="display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); color: #fff; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px;">
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                  <lucide-icon name="package" />
+                                  <span>{{ $t('Batches') || 'Batches' }}</span>
+                                  <span style="background: rgba(255,255,255,0.22); padding: 1px 8px; border-radius: 10px; font-size: 10px; font-weight: 600;">
+                                    {{ (detail.batches || []).length }} {{ $t('items') || 'items' }}
+                                    <span v-if="(detail.batches || []).length" style="margin-left: 4px;">
+                                      · {{ $t('Total') }}: {{ formatNumber(batch_total_qty(detail), 2) }} / {{ formatNumber(Number(detail.quantity) || 0, 2) }}
+                                    </span>
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  @click="add_batch_to_detail(detail)"
+                                  style="padding: 4px 10px; font-size: 11px; font-weight: 600; background: #ffffff; color: #4f46e5; border: none; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center;"
+                                >
+                                  <lucide-icon name="plus" style="margin-right: 4px;" />{{ $t('Add') || 'Add' }}
+                                </button>
+                              </div>
+
+                              <div v-if="detail.batches_loading" style="padding: 10px 14px; text-align: center; color: #6b7280; font-size: 12px;">
+                                <div class="spinner sm spinner-primary" style="display: inline-block; margin-right: 8px;"></div>
+                                {{ $t('Loading') || 'Loading...' }}
+                              </div>
+
+                              <div v-else-if="!(detail.available_batches && detail.available_batches.length)" style="padding: 12px 14px; text-align: center; color: #b91c1c; font-size: 12px; background: #fef2f2;">
+                                <lucide-icon name="info" style="margin-right: 6px;" />
+                                {{ $t('No_Batches_Available') || 'No available batches for this product in the selected warehouse' }}
+                              </div>
+
+                              <div v-else-if="!detail.batches || detail.batches.length === 0" style="padding: 12px 14px; text-align: center; color: #6b7280; font-size: 12px;">
+                                <lucide-icon name="info" style="margin-right: 6px;" />
+                                {{ $t('Click_Add_To_Pick_Batch') || 'Click "Add" to pick a batch' }}
+                              </div>
+
+                              <table v-else style="width: 100%; border-collapse: collapse; font-size: 12px;">
+                                <thead>
+                                  <tr style="background: #eef2ff;">
+                                    <th style="padding: 7px 10px; text-align: left; color: #3730a3; font-weight: 700; text-transform: uppercase; font-size: 10px; letter-spacing: 0.3px;">{{ $t('Batch_No') }} *</th>
+                                    <th style="padding: 7px 10px; text-align: left; color: #3730a3; font-weight: 700; text-transform: uppercase; font-size: 10px; letter-spacing: 0.3px;">{{ $t('Expiry_Date') }}</th>
+                                    <th style="padding: 7px 10px; text-align: right; color: #3730a3; font-weight: 700; text-transform: uppercase; font-size: 10px; letter-spacing: 0.3px;">{{ $t('Available') || 'Available' }}</th>
+                                    <th style="padding: 7px 10px; text-align: right; color: #3730a3; font-weight: 700; text-transform: uppercase; font-size: 10px; letter-spacing: 0.3px;">{{ $t('Quantity') }} *</th>
+                                    <th style="padding: 7px 10px; width: 40px;"></th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  <tr v-for="(b, bIdx) in detail.batches" :key="'b-' + detail.detail_id + '-' + bIdx" :style="{ background: bIdx % 2 === 1 ? '#f8faff' : '#ffffff', borderTop: '1px solid #e0e7ff' }">
+                                    <td style="padding: 6px 8px; vertical-align: middle; min-width: 220px;">
+                                      <v-select
+                                        :value="b.product_batch_id"
+                                        :options="detail.available_batches.map(ab => ({
+                                          label: ab.batch_no + (ab.expiry_date ? ' · ' + $t('Exp') + ' ' + ab.expiry_date : '') + ' · ' + ab.qty_available,
+                                          value: ab.id
+                                        }))"
+                                        :reduce="opt => opt.value"
+                                        :placeholder="$t('Choose_Batch') || 'Choose batch'"
+                                        :append-to-body="true"
+                                        @input="val => on_batch_select(detail, bIdx, val)"
+                                        style="font-size: 12px;"
+                                      />
+                                    </td>
+                                    <td style="padding: 6px 8px; vertical-align: middle;">
+                                      <span v-if="b.expiry_date" :style="expiry_pill_style(b.expiry_date)">
+                                        {{ b.expiry_date }}
+                                      </span>
+                                      <span v-else style="color: #9ca3af;">—</span>
+                                    </td>
+                                    <td style="padding: 6px 8px; vertical-align: middle; text-align: right; font-weight: 600; color: #3730a3;">
+                                      {{ formatNumber(Number(b.qty_available) || 0, 2) }}
+                                    </td>
+                                    <td style="padding: 6px 8px; vertical-align: middle;">
+                                      <b-form-input
+                                        size="sm"
+                                        type="text"
+                                        inputmode="decimal"
+                                        lang="en"
+                                        pattern="[0-9]*[.,]?[0-9]*"
+                                        :value="b.qty"
+                                        @input="val => on_batch_qty_input(b, val)"
+                                        placeholder="0"
+                                        :style="{ textAlign: 'right', fontSize: '12px', padding: '5px 8px', height: '30px', borderRadius: '6px', borderColor: (Number(b.qty) > (Number(b.qty_available) || 0)) ? '#fca5a5' : undefined }"
+                                      ></b-form-input>
+                                    </td>
+                                    <td style="padding: 6px 8px; vertical-align: middle; text-align: center;">
+                                      <button
+                                        type="button"
+                                        @click="remove_batch_from_detail(detail, bIdx)"
+                                        style="width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 6px; cursor: pointer; font-size: 12px;"
+                                      >
+                                        <lucide-icon name="x" />
+                                      </button>
+                                    </td>
+                                  </tr>
+                                </tbody>
+                              </table>
+
+                              <div v-if="detail.available_batches && detail.available_batches.length && batch_qty_mismatch(detail)" style="padding: 8px 14px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 600; border-top: 1px solid #fde68a; display: flex; align-items: center;">
+                                <lucide-icon name="info" style="margin-right: 6px;" />
+                                {{ $t('Total_batch_qty_mismatch') || 'Total batch quantity does not match the line quantity' }}
+                                ({{ formatNumber(batch_total_qty(detail), 2) }} / {{ formatNumber(Number(detail.quantity) || 0, 2) }})
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+
+                        <!-- Serial / IMEI selection sub-row -->
+                        <tr v-if="detail.is_imei" :key="'serials-' + detail.detail_id" style="background: transparent;">
+                          <td colspan="9" style="padding: 0 8px 16px 8px; border: none;">
+                            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #0ea5e9; border-radius: 10px; padding: 14px 18px;">
+                              <serial-numbers-field
+                                mode="select"
+                                v-model="detail.serial_numbers"
+                                :required-count="detail.quantity"
+                                :product-id="detail.product_id"
+                                :product-variant-id="detail.product_variant_id"
+                                :warehouse-id="sale.warehouse_id"
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                        </template>
                       </tbody>
                     </table>
                   </div>
@@ -305,7 +448,7 @@
                     v-slot="validationContext"
                   >
                     <b-form-group :label="$t('Discount')">
-                      <div class="d-flex sale-discount-row">
+                      <div class="d-flex" style="gap:8px; align-items:center;">
                         <b-input-group :append="sale.discount_Method === '1' ? '%' : currentUser.currency" class="flex-grow-1">
                           <b-form-input
                             :state="getValidationState(validationContext)"
@@ -317,11 +460,11 @@
                         </b-input-group>
                         <b-form-select
                           v-model="sale.discount_Method"
-                          class="sale-discount-method-select"
                           :options="[
                             { text: 'Fixed', value: '2' },
                             { text: 'Percent %', value: '1' }
                           ]"
+                          style="max-width: 110px;"
                         ></b-form-select>
                       </div>
                       <b-form-invalid-feedback
@@ -348,7 +491,7 @@
                     <div class="hint mt-1">Total available: <strong>{{ selectedClientPoints }}</strong> pts</div>
                   </div>
 
-                  <div class="actions d-flex align-items-center sale-points-actions">
+                  <div class="actions d-flex align-items-center" style="gap:10px;">
                     <b-button
                       :variant="pointsConverted ? 'secondary' : 'dark'"
                       @click="convertPointsToDiscount"
@@ -366,6 +509,35 @@
                   </div>
 
                   <input type="hidden" name="discount_from_points" :value="discount_from_points">
+                </b-col>
+
+                <!-- Promo code -->
+                <b-col lg="4" md="4" sm="12" class="mb-3" v-if="currentUserPermissions && currentUserPermissions.includes('edit_tax_discount_shipping_sale')">
+                  <b-form-group :label="$t('PromoCode') || 'Promo code'">
+                    <div class="d-flex" style="gap:8px; align-items:center;">
+                      <b-form-input
+                        v-model="promotionCode"
+                        :placeholder="$t('EnterCode') || 'Enter code'"
+                        @keyup.enter="Apply_Promotion_Code"
+                        class="flex-grow-1"
+                      ></b-form-input>
+                      <b-button variant="primary" size="sm" @click="Apply_Promotion_Code">
+                        {{ $t('Apply') || 'Apply' }}
+                      </b-button>
+                      <b-button v-if="promotionCode" variant="outline-secondary" size="sm" @click="Clear_Promotion_Code">×</b-button>
+                    </div>
+                    <small
+                      v-if="promotionCodeStatus"
+                      :class="promotionCodeStatus === 'ok' ? 'text-success' : 'text-danger'"
+                      class="d-block mt-1"
+                    >{{ promotionCodeMessage }}</small>
+                    <small
+                      v-if="Number(promotionDiscount) > 0"
+                      class="text-success d-block mt-1"
+                    >
+                      ✅ {{ $t('Promotions') || 'Promotions' }}<span v-if="appliedPromotions.length"> ({{ appliedPromotions.map(p => p.name).join(', ') }})</span>: −{{ formatNumber(promotionDiscount, 2) }} {{ currentUser.currency }}
+                    </small>
+                  </b-form-group>
                 </b-col>
 
                 <!-- Shipping  -->
@@ -541,9 +713,16 @@
                   </b-form-group>
                 </b-col>
 
+                <b-col md="12" v-if="sale.statut === 'completed' && hasBatchValidationErrors">
+                  <div style="padding: 10px 14px; background: #fef3c7; color: #92400e; border: 1px solid #fde68a; border-radius: 10px; font-size: 13px; font-weight: 600; display: flex; align-items: center; margin-bottom: 14px;">
+                    <lucide-icon name="info" style="margin-right: 8px; font-size: 16px;" />
+                    {{ firstBatchErrorMessage }}
+                  </div>
+                </b-col>
+
                 <b-col md="12">
                   <b-form-group>
-                    <b-button variant="primary" :disabled="paymentProcessing || hasMinPriceViolation" @click="Submit_Sale"><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+                    <b-button variant="primary" :disabled="paymentProcessing || hasMinPriceViolation || (sale.statut === 'completed' && hasBatchValidationErrors)" @click="Submit_Sale"><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
                     <div v-once class="typo__p" v-if="paymentProcessing">
                     <div class="spinner sm spinner-primary mt-3"></div>
                   </div>
@@ -817,16 +996,7 @@
               </validation-provider>
             </b-col>
 
-             <!-- Imei or serial numbers -->
-              <b-col lg="12" md="12" sm="12" v-show="detail.is_imei">
-                <b-form-group :label="$t('Add_product_IMEI_Serial_number')">
-                  <b-form-input
-                    label="Add_product_IMEI_Serial_number"
-                    v-model="detail.imei_number"
-                    :placeholder="$t('Add_product_IMEI_Serial_number')"
-                  ></b-form-input>
-                </b-form-group>
-            </b-col>
+            <!-- Serial / IMEI numbers are selected inline in the order table (serial sub-row). -->
 
             <b-col md="12">
               <b-form-group>
@@ -834,7 +1004,7 @@
                   variant="primary"
                   type="submit"
                   :disabled="Submit_Processing_detail || detailHasMinPriceViolation"
-                ><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+                ><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
                 <div v-once class="typo__p" v-if="Submit_Processing_detail">
                   <div class="spinner sm spinner-primary mt-3"></div>
                 </div>
@@ -867,6 +1037,12 @@ export default {
       Submit_Processing_detail:false,
       SubmitProcessing: false,
       isLoading: true,
+      // POS settings — only `allow_overselling` is consumed here, but we keep
+      // the same shape as elsewhere for future-proofing. Default OFF preserves
+      // the historical strict stock-check behavior for upgraded installs.
+      pos_settings: {
+        allow_overselling: false,
+      },
       warehouses: [],
       clients: [],
       accounts: [],
@@ -934,6 +1110,14 @@ export default {
       timer:null,
       total: 0,
       GrandTotal: 0,
+      // Promotions (auto-applied based on cart context)
+      promotionDiscount: 0,
+      appliedPromotions: [],
+      promotionCode: "",
+      promotionCodeStatus: null, // 'ok' | 'error' | null
+      promotionCodeMessage: "",
+      _promotionRefreshTimer: null,
+      CalculTotal_skipPromoRefresh: false,
       units:[],
       product: {
         id: "",
@@ -968,6 +1152,10 @@ export default {
         product_variant_id: "",
         is_imei: "",
         imei_number:"",
+        is_batch_tracked: false,
+        batches: [],
+        available_batches: [],
+        batches_loading: false,
       }
     };
   },
@@ -984,6 +1172,74 @@ export default {
 
     hasMinPriceViolation() {
       return this.details.some(d => (d.min_price || 0) > 0 && d.Net_price < d.min_price);
+    },
+
+    // Serial / IMEI: a serialized line must have exactly quantity-many serials selected.
+    hasSerialValidationErrors() {
+      if (!Array.isArray(this.details)) return false;
+      return this.details.some(d => this.serialCountMismatch(d));
+    },
+
+    firstSerialErrorMessage() {
+      if (!Array.isArray(this.details)) return "";
+      const d = this.details.find(x => this.serialCountMismatch(x));
+      if (!d) return "";
+      return this.$t("Serials_Count_Mismatch") + " — " + (d.name || d.code || "");
+    },
+
+    hasBatchValidationErrors() {
+      if (!Array.isArray(this.details)) return false;
+      for (const d of this.details) {
+        if (!d || !d.is_batch_tracked) continue;
+        const batches = Array.isArray(d.batches) ? d.batches : [];
+        if (batches.length === 0) return true;
+        for (const b of batches) {
+          if (!b.product_batch_id) return true;
+          const q = Number(b.qty);
+          if (!(q > 0)) return true;
+          if (q > (Number(b.qty_available) || 0)) return true;
+        }
+        if (this.batch_duplicates(d)) return true;
+        if (this.batch_qty_mismatch(d)) return true;
+      }
+      return false;
+    },
+
+    firstBatchErrorMessage() {
+      if (!Array.isArray(this.details)) return "";
+      for (const d of this.details) {
+        if (!d || !d.is_batch_tracked) continue;
+        const batches = Array.isArray(d.batches) ? d.batches : [];
+        const label = d.name || d.code || "";
+        if (batches.length === 0) {
+          return (this.$t("Select_Batch_Required_For") || "Select a batch for") + " " + label;
+        }
+        for (const b of batches) {
+          if (!b.product_batch_id) {
+            return (this.$t("Select_Batch_Required_For") || "Select a batch for") + " " + label;
+          }
+          const q = Number(b.qty);
+          if (!(q > 0)) {
+            return (this.$t("Batch_Qty_Required_For") || "Batch quantity must be greater than 0 for") + " " + label;
+          }
+          if (q > (Number(b.qty_available) || 0)) {
+            return (this.$t("Batch_Qty_Exceeds_Available") || "Batch quantity exceeds available stock for") + " " + label;
+          }
+        }
+        if (this.batch_duplicates(d)) {
+          return (this.$t("Duplicate_Batch_Selected") || "The same batch is selected twice for") + " " + label;
+        }
+        if (this.batch_qty_mismatch(d)) {
+          return (this.$t("Total_batch_qty_mismatch") || "Total batch quantity does not match the line quantity") + " — " + label;
+        }
+      }
+      return "";
+    },
+
+    // Overselling Control: when ON, all stock checks on this page are bypassed
+    // (matches POS behavior). Default OFF preserves the strict check.
+    isOversellingAllowed() {
+      return !!(this.pos_settings && this.pos_settings.allow_overselling);
     },
 
     // Disable modal submit if the edited detail would violate min price
@@ -1021,6 +1277,18 @@ export default {
     'sale.discount_Method'(newVal, oldVal) {
       // Ensure totals reflect the new interpretation of sale.discount and discount_from_points
       this.CalculTotal();
+    },
+    // Promotions are warehouse-scoped; re-evaluate on change.
+    'sale.warehouse_id'(newVal, oldVal) {
+      if (newVal !== oldVal) {
+        this.Schedule_Refresh_Promotions && this.Schedule_Refresh_Promotions();
+      }
+    },
+    // Per-customer caps depend on the selected client.
+    selectedClientId(newVal, oldVal) {
+      if (newVal !== oldVal) {
+        this.Schedule_Refresh_Promotions && this.Schedule_Refresh_Promotions();
+      }
     }
   },
  
@@ -1382,8 +1650,12 @@ export default {
               }
             }
 
-            if (this.details[i].stock < this.details[i].quantity) {
+            // When overselling is allowed, do not cap quantity to the
+            // recalculated stock after a unit change — preserve user intent.
+            if (!this.isOversellingAllowed && this.details[i].stock < this.details[i].quantity) {
               this.details[i].quantity = this.details[i].stock;
+            } else if (this.details[i].stock < this.details[i].quantity) {
+              // overselling allowed: keep user quantity as-is
             } else {
               this.details[i].quantity =1;
             }
@@ -1591,6 +1863,16 @@ export default {
       this.search_input= '';
       this.product_filter = [];
       this.Get_Products_By_Warehouse(value);
+
+      // Refresh batch availability on existing batch-tracked lines since it is warehouse-specific.
+      if (Array.isArray(this.details)) {
+        for (const d of this.details) {
+          if (d && d.is_batch_tracked) {
+            this.$set(d, "batches", []);
+            this.fetch_batches_for_detail(d);
+          }
+        }
+      }
     },
 
     // ---------------- Quick Add Customer (like POS) ---------------- \\
@@ -1703,9 +1985,158 @@ export default {
       }
 
       this.details.push(this.product);
-      if(this.product.is_imei){
-        this.Modal_Updat_Detail(this.product);
+    },
+
+    //----------------------------------------- Batch handling -------------------------\\
+    fetch_batches_for_detail(detail) {
+      if (!detail) return;
+      // Ensure all batch-related fields are reactive on the detail (some are added post-push via
+      // direct assignment, which in Vue 2 is non-reactive — $set fixes that).
+      if (!("batches_loading" in detail)) this.$set(detail, "batches_loading", false);
+      if (!("available_batches" in detail)) this.$set(detail, "available_batches", []);
+      if (!Array.isArray(detail.batches)) this.$set(detail, "batches", []);
+
+      if (!detail.is_batch_tracked) {
+        this.$set(detail, "batches_loading", false);
+        return;
       }
+      const wid = this.sale && this.sale.warehouse_id;
+      if (!wid || !detail.product_id) {
+        // Can't fetch yet — make sure we're not stuck in loading.
+        this.$set(detail, "batches_loading", false);
+        return;
+      }
+      const variantSeg = (detail.product_variant_id != null && detail.product_variant_id !== "")
+        ? detail.product_variant_id
+        : 0;
+      this.$set(detail, "batches_loading", true);
+      axios
+        .get(`batches_for_sale/${detail.product_id}/${wid}/${variantSeg}`, { timeout: 15000 })
+        .then(response => {
+          const list = (response && response.data && Array.isArray(response.data.batches))
+            ? response.data.batches
+            : [];
+          this.$set(detail, "available_batches", list);
+          if (!Array.isArray(detail.batches)) this.$set(detail, "batches", []);
+          // Seed a first empty batch row if we have availability and the row is empty.
+          if (detail.batches.length === 0 && list.length > 0) {
+            this.add_batch_to_detail(detail);
+          }
+        })
+        .catch(() => {
+          this.$set(detail, "available_batches", []);
+        })
+        .then(() => {
+          // finally-equivalent: always clear the loading flag, even if unexpected errors slip through.
+          this.$set(detail, "batches_loading", false);
+        });
+    },
+
+    add_batch_to_detail(detail) {
+      if (!Array.isArray(detail.batches)) this.$set(detail, "batches", []);
+      detail.batches.push({
+        product_batch_id: null,
+        batch_no: "",
+        expiry_date: null,
+        qty_available: 0,
+        qty: detail.batches.length === 0 ? (Number(detail.quantity) || 0) : 0,
+      });
+    },
+
+    remove_batch_from_detail(detail, idx) {
+      if (!Array.isArray(detail.batches)) return;
+      detail.batches.splice(idx, 1);
+    },
+
+    on_batch_select(detail, idx, batchId) {
+      const list = Array.isArray(detail.available_batches) ? detail.available_batches : [];
+      const row = detail.batches[idx];
+      if (!row) return;
+      const picked = list.find(b => b.id === batchId);
+      row.product_batch_id = batchId || null;
+      if (picked) {
+        row.batch_no = picked.batch_no;
+        row.expiry_date = picked.expiry_date;
+        row.qty_available = Number(picked.qty_available) || 0;
+      } else {
+        row.batch_no = "";
+        row.expiry_date = null;
+        row.qty_available = 0;
+      }
+    },
+
+    on_batch_qty_input(batchRow, raw) {
+      let s = raw == null ? "" : String(raw);
+      s = s.replace(",", ".").replace(/[^0-9.]/g, "");
+      const firstDot = s.indexOf(".");
+      if (firstDot !== -1) {
+        s = s.slice(0, firstDot + 1) + s.slice(firstDot + 1).replace(/\./g, "");
+      }
+      this.$set(batchRow, "qty", s);
+    },
+
+    batch_total_qty(detail) {
+      if (!detail || !Array.isArray(detail.batches)) return 0;
+      return detail.batches.reduce((sum, b) => {
+        const n = Number(b.qty);
+        return sum + (Number.isFinite(n) ? n : 0);
+      }, 0);
+    },
+
+    batch_qty_mismatch(detail) {
+      if (!detail || !detail.is_batch_tracked) return false;
+      const lineQty = Number(detail.quantity) || 0;
+      return Math.abs(this.batch_total_qty(detail) - lineQty) > 0.0001;
+    },
+
+    // Serial / IMEI: true when a serialized line's selected serial count != quantity.
+    serialCountMismatch(detail) {
+      if (!detail || !detail.is_imei) return false;
+      const count = Array.isArray(detail.serial_numbers) ? detail.serial_numbers.length : 0;
+      return count !== Math.round(Number(detail.quantity) || 0);
+    },
+
+    batch_over_allocates(detail) {
+      if (!detail || !detail.is_batch_tracked) return false;
+      if (!Array.isArray(detail.batches)) return false;
+      for (const b of detail.batches) {
+        const q = Number(b.qty) || 0;
+        const avail = Number(b.qty_available) || 0;
+        if (q > avail) return true;
+      }
+      return false;
+    },
+
+    expiry_pill_style(dateStr) {
+      const base = {
+        display: "inline-block",
+        padding: "2px 8px",
+        fontSize: "11px",
+        fontWeight: "600",
+        borderRadius: "10px",
+      };
+      if (!dateStr) return Object.assign(base, { background: "#f3f4f6", color: "#6b7280" });
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const exp = new Date(dateStr);
+      if (isNaN(exp.getTime())) return Object.assign(base, { background: "#f3f4f6", color: "#6b7280" });
+      exp.setHours(0, 0, 0, 0);
+      const diffDays = Math.round((exp - today) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) return Object.assign(base, { background: "#fee2e2", color: "#991b1b" });
+      if (diffDays <= 30) return Object.assign(base, { background: "#fef3c7", color: "#92400e" });
+      return Object.assign(base, { background: "#dcfce7", color: "#166534" });
+    },
+
+    batch_duplicates(detail) {
+      if (!detail || !detail.is_batch_tracked) return false;
+      if (!Array.isArray(detail.batches)) return false;
+      const seen = {};
+      for (const b of detail.batches) {
+        if (!b.product_batch_id) continue;
+        if (seen[b.product_batch_id]) return true;
+        seen[b.product_batch_id] = true;
+      }
+      return false;
     },
 
     //-----------------------------------Verified QTY ------------------------------\\
@@ -1716,9 +2147,12 @@ export default {
             this.details[i].quantity = detail.stock;
           }
 
-          if (detail.quantity > detail.stock) {
+          // Stock cap skipped when overselling is allowed. For packs the cap is
+          // in base units: quantity × pack_multiplier must fit available stock.
+          const _mult = Number(detail.pack_multiplier) || 1;
+          if (!this.isOversellingAllowed && detail.quantity * _mult > detail.stock) {
             this.makeToast("warning", this.$t("LowStock"), this.$t("Warning"));
-            this.details[i].quantity = detail.stock;
+            this.details[i].quantity = _mult > 1 ? Math.floor(detail.stock / _mult) : detail.stock;
           } else {
             this.details[i].quantity = detail.quantity;
           }
@@ -1733,7 +2167,9 @@ export default {
     increment(detail, id) {
       for (var i = 0; i < this.details.length; i++) {
         if (this.details[i].detail_id == id) {
-          if (detail.quantity + 1 > detail.stock) {
+          // Stock guard skipped when overselling is allowed. Packs consume
+          // pack_multiplier base units per pack.
+          if (!this.isOversellingAllowed && (detail.quantity + 1) * (Number(detail.pack_multiplier) || 1) > detail.stock) {
             this.makeToast("warning", this.$t("LowStock"), this.$t("Warning"));
           } else {
             this.formatNumber(this.details[i].quantity++, 2);
@@ -1750,7 +2186,8 @@ export default {
       for (var i = 0; i < this.details.length; i++) {
         if (this.details[i].detail_id == id) {
           if (detail.quantity - 1 > 0) {
-            if (detail.quantity - 1 > detail.stock) {
+            // Stock guard skipped when overselling is allowed.
+            if (!this.isOversellingAllowed && detail.quantity - 1 > detail.stock) {
               this.makeToast(
                 "warning",
                 this.$t("LowStock"),
@@ -1815,8 +2252,11 @@ export default {
         discountAmount = manualDiscount + pointsDiscount;
       }
 
+      // Subtract auto-applied promotions on top of the manual discount, capped to
+      // the remaining cart subtotal so the line can never go negative.
+      const promoDiscount = Math.min(Number(this.promotionDiscount || 0), Math.max(this.total - discountAmount, 0));
       const total_without_discount = parseFloat(
-        (this.total - discountAmount).toFixed(2)
+        (this.total - discountAmount - promoDiscount).toFixed(2)
       );
       this.sale.TaxNet = parseFloat(
         (total_without_discount * this.sale.tax_rate) / 100
@@ -1832,6 +2272,120 @@ export default {
           this.payment.amount = this.formatNumber(this.GrandTotal, 2);
       }
 
+      // Re-fetch applicable promotions when the cart changes — unless this
+      // CalculTotal was itself triggered by a fresh promotion result.
+      if (!this.CalculTotal_skipPromoRefresh) {
+        this.Schedule_Refresh_Promotions && this.Schedule_Refresh_Promotions();
+      }
+    },
+
+    //----------------- Promotions (auto-applied) -----------------
+
+    Schedule_Refresh_Promotions() {
+      if (this._promotionRefreshTimer) {
+        clearTimeout(this._promotionRefreshTimer);
+      }
+      this._promotionRefreshTimer = setTimeout(() => {
+        this.Refresh_Promotions();
+      }, 250);
+    },
+
+    Refresh_Promotions() {
+      // No warehouse / empty cart → nothing to evaluate.
+      if (!this.sale.warehouse_id || !this.details || this.details.length === 0) {
+        if (this.promotionDiscount !== 0 || this.appliedPromotions.length > 0) {
+          this.promotionDiscount = 0;
+          this.appliedPromotions = [];
+          this.$nextTick(() => {
+            this.CalculTotal_skipPromoRefresh = true;
+            this.CalculTotal && this.CalculTotal();
+            this.CalculTotal_skipPromoRefresh = false;
+          });
+        }
+        return;
+      }
+
+      const productIds = [];
+      let itemCount = 0;
+      for (let i = 0; i < this.details.length; i++) {
+        const d = this.details[i];
+        if (d && d.product_id) productIds.push(Number(d.product_id));
+        itemCount += Number(d.quantity || 0);
+      }
+
+      const payload = {
+        warehouse_id: this.sale.warehouse_id,
+        subtotal: Number(this.total || 0),
+        item_count: itemCount,
+        product_ids: productIds,
+        code: this.promotionCode || null,
+        client_id: this.selectedClientId || null,
+      };
+
+      axios
+        .post("promotions/applicable", payload)
+        .then(response => {
+          const data = response && response.data ? response.data : {};
+          const newDiscount = Number(data.total_discount || 0);
+          const newApplied = Array.isArray(data.applied) ? data.applied : [];
+          const changed = newDiscount !== this.promotionDiscount
+            || newApplied.length !== this.appliedPromotions.length;
+          this.promotionDiscount = newDiscount;
+          this.appliedPromotions = newApplied;
+          if (changed) {
+            this.$nextTick(() => {
+              this.CalculTotal_skipPromoRefresh = true;
+              this.CalculTotal();
+              this.CalculTotal_skipPromoRefresh = false;
+            });
+          }
+        })
+        .catch(() => {
+          // Silent fail: promotions are optional, the sale can still be created.
+        });
+    },
+
+    Apply_Promotion_Code() {
+      const code = (this.promotionCode || "").trim();
+      if (!code) {
+        this.promotionCodeStatus = null;
+        this.promotionCodeMessage = "";
+        this.Refresh_Promotions();
+        return;
+      }
+      if (!this.sale.warehouse_id) {
+        this.promotionCodeStatus = "error";
+        this.promotionCodeMessage = this.$t("Select_Warehouse") || "Select a warehouse first.";
+        return;
+      }
+      axios
+        .post("promotions/validate_code", {
+          code: code,
+          warehouse_id: this.sale.warehouse_id,
+          client_id: this.selectedClientId || null,
+        })
+        .then(response => {
+          const data = response && response.data ? response.data : {};
+          if (data.ok) {
+            this.promotionCodeStatus = "ok";
+            this.promotionCodeMessage = (data.promotion && data.promotion.name) || (this.$t("CodeApplied") || "Code applied");
+            this.Refresh_Promotions();
+          } else {
+            this.promotionCodeStatus = "error";
+            this.promotionCodeMessage = data.reason || (this.$t("InvalidCode") || "Invalid code");
+          }
+        })
+        .catch(() => {
+          this.promotionCodeStatus = "error";
+          this.promotionCodeMessage = this.$t("InvalidCode") || "Invalid code";
+        });
+    },
+
+    Clear_Promotion_Code() {
+      this.promotionCode = "";
+      this.promotionCodeStatus = null;
+      this.promotionCodeMessage = "";
+      this.Refresh_Promotions();
     },
 
     //-----------------------------------Delete Detail Product ------------------------------\\
@@ -1857,13 +2411,16 @@ export default {
       } else {
         var count = 0;
         for (var i = 0; i < this.details.length; i++) {
+          // Empty/zero quantity is always invalid; the stock-exceeded branch
+          // is skipped when overselling is allowed.
+          const overStock = !this.isOversellingAllowed && this.details[i].quantity > this.details[i].stock;
           if (
             this.details[i].quantity == "" ||
             this.details[i].quantity === 0 ||
-            this.details[i].quantity > this.details[i].stock
+            overStock
           ) {
             count += 1;
-            if(this.details[i].quantity > this.details[i].stock){
+            if (overStock) {
               this.makeToast("warning", this.$t("LowStock"), this.$t("Warning"));
               return false;
             }
@@ -1985,12 +2542,43 @@ export default {
           this.makeToast('warning', msg, this.$t ? this.$t('Warning') : 'Warning');
           return;
         }
+
+        // Batch validation for batch-tracked products (only enforced when completed).
+        if (this.sale.statut === 'completed' && this.hasBatchValidationErrors) {
+          this.makeToast('warning', this.firstBatchErrorMessage, this.$t('Warning') || 'Warning');
+          return;
+        }
+
+        // Serial / IMEI validation (only enforced when completed).
+        if (this.sale.statut === 'completed' && this.hasSerialValidationErrors) {
+          this.makeToast('warning', this.firstSerialErrorMessage, this.$t('Warning') || 'Warning');
+          return;
+        }
+
         // Start the progress bar.
         NProgress.start();
         NProgress.set(0.1);
-       
+
         {
           this.paymentProcessing = true;
+          const detailsPayload = this.details.map(d => {
+            const out = Object.assign({}, d);
+            // Strip helper UI-only fields and pass clean batches
+            delete out.available_batches;
+            delete out.batches_loading;
+            if (d.is_batch_tracked && Array.isArray(d.batches)) {
+              out.batches = d.batches
+                .filter(b => b && b.product_batch_id && Number(b.qty) > 0)
+                .map(b => ({
+                  product_batch_id: Number(b.product_batch_id),
+                  qty: Number(b.qty),
+                  unit_price: d.Unit_price,
+                }));
+            } else {
+              out.batches = [];
+            }
+            return out;
+          });
           axios
             .post("sales", {
               date: this.sale.date,
@@ -2005,13 +2593,17 @@ export default {
               discount_Method: String(this.sale.discount_Method || '2'), // '1' = percent, '2' = fixed
               shipping: this.sale.shipping?this.sale.shipping:0,
               GrandTotal: this.GrandTotal,
-              details: this.details,
+              details: detailsPayload,
               payment: this.payment,
               amount: parseFloat(this.payment.amount).toFixed(2),
               received_amount: parseFloat(this.payment.received_amount).toFixed(2),
               change: parseFloat(this.payment.received_amount - this.payment.amount).toFixed(2),
               discount_from_points: this.discount_from_points,
               used_points: this.used_points,
+              promotion_code: this.promotionCode || null,
+              promotion_subtotal: Number(this.total || 0),
+              promotion_item_count: this.details.reduce((n, d) => n + Number(d.quantity || 0), 0),
+              promotion_product_ids: this.details.map(d => Number(d.product_id)).filter(Boolean),
             })
             .then(response => {
               this.makeToast(
@@ -2074,6 +2666,7 @@ export default {
         this.product.sale_unit_id = response.data.sale_unit_id;
         this.product.is_imei = response.data.is_imei;
         this.product.imei_number = '';
+        this.$set(this.product, "serial_numbers", []);
         this.product.warehouse_location = response.data.warehouse_location
           ? (response.data.warehouse_location.name
               ? `${response.data.warehouse_location.code} - ${response.data.warehouse_location.name}`
@@ -2081,15 +2674,39 @@ export default {
           : null;
         this.product.price_type = 'retail';
         this.applyPriceType(this.product);
-        
+
+        // Multi-Pack Selling: attach available packs and pre-select the default.
+        const packs = response.data.packs || [];
+        const defPack = packs.find(p => p.is_default) || null;
+        this.$set(this.product, "packs", packs);
+        this.$set(this.product, "product_pack_id", defPack ? defPack.id : null);
+        this.$set(this.product, "pack_multiplier", 1);
+        this.$set(this.product, "pack_name", defPack ? defPack.name : null);
+
         // ensure min price respected
         if (this.product.Net_price < (this.product.min_price || 0)) {
           this.product.price_type = 'retail';
           this.applyPriceType(this.product);
         }
 
+        // Reset batch data for this product; will be hydrated after push if batch-tracked.
+        // Use $set so Vue 2 tracks these fields reactively even though this.product was
+        // reassigned to a bare {} in SearchProduct (direct assignment afterwards is non-reactive).
+        this.$set(this.product, "is_batch_tracked", !!response.data.is_batch_tracked);
+        this.$set(this.product, "batches", []);
+        this.$set(this.product, "available_batches", []);
+        this.$set(this.product, "batches_loading", false);
+
         this.add_product();
         this.CalculTotal();
+
+        if (this.product.is_batch_tracked) {
+          // Fetch available batches for the just-added line (last detail).
+          const last = this.details[this.details.length - 1];
+          if (last) {
+            this.fetch_batches_for_detail(last);
+          }
+        }
       });
     },
 
@@ -2130,6 +2747,14 @@ export default {
       if (newType) {
         detail.price_type = newType;
       }
+      // Multi-Pack Selling: a non-default pack fixes the price, ignoring retail/wholesale.
+      const selPack = this.getSelectedPack(detail);
+      if (selPack && !selPack.is_default) {
+        this.applyPackPrice(detail);
+        this.$forceUpdate();
+        this.CalculTotal();
+        return;
+      }
       this.applyPriceType(detail);
       // enforce min price rule on change
       if(detail.Net_price < detail.min_price){
@@ -2137,6 +2762,65 @@ export default {
         // revert to retail if wholesale violates minimum
         detail.price_type = 'retail';
         this.applyPriceType(detail);
+      }
+      this.$forceUpdate();
+      this.CalculTotal();
+    },
+
+    //--------------------------- Multi-Pack Selling helpers ---------------------------\\
+    getSelectedPack(detail){
+      if (!detail || !detail.packs || !detail.product_pack_id) return null;
+      return detail.packs.find(p => String(p.id) === String(detail.product_pack_id)) || null;
+    },
+
+    // Recompute a line's price from the selected pack. The default pack follows the
+    // retail/wholesale baseline; any other pack uses its own fixed price. Always
+    // keeps pack_multiplier / pack_name in sync for the backend stock math.
+    applyPackPrice(detail){
+      const pack = this.getSelectedPack(detail);
+      if (!pack || pack.is_default) {
+        detail.product_pack_id = pack ? pack.id : null;
+        detail.pack_multiplier = 1;
+        detail.pack_name = pack ? pack.name : null;
+        this.applyPriceType(detail);
+        return;
+      }
+      detail.pack_multiplier = pack.multiplier;
+      detail.pack_name = pack.name;
+      detail.Unit_price = parseFloat(pack.price) || 0;
+
+      if (detail.discount_Method == "2") {
+        detail.DiscountNet = parseFloat(detail.discount || 0);
+      } else {
+        detail.DiscountNet = parseFloat(((parseFloat(detail.Unit_price) || 0) * (parseFloat(detail.discount) || 0)) / 100);
+      }
+      const unitAfterDiscount = (parseFloat(detail.Unit_price) || 0) - (parseFloat(detail.DiscountNet) || 0);
+      const taxPercent = parseFloat(detail.tax_percent) || 0;
+      if (detail.tax_method == "1") {
+        detail.Net_price = parseFloat(unitAfterDiscount);
+        detail.taxe = parseFloat((taxPercent * unitAfterDiscount) / 100);
+      } else {
+        detail.taxe = parseFloat(unitAfterDiscount * (taxPercent / 100));
+        detail.Net_price = parseFloat((parseFloat(detail.Unit_price) || 0) - (parseFloat(detail.taxe) || 0) - (parseFloat(detail.DiscountNet) || 0));
+      }
+    },
+
+    onChangePack(detail){
+      this.applyPackPrice(detail);
+      // Stock guard: a pack consumes pack_multiplier base units per pack.
+      if (!this.isOversellingAllowed && detail.product_type !== 'is_service') {
+        const mult = Number(detail.pack_multiplier) || 1;
+        const avail = Number(detail.stock) || 0;
+        if (mult > 1 && mult > avail) {
+          // Not enough stock for even a single pack → revert to the default pack.
+          this.makeToast('warning', this.$t('Pack_Stock_Insufficient') || 'Not enough stock for this pack', this.$t('Warning'));
+          const def = (detail.packs || []).find(p => p.is_default) || null;
+          detail.product_pack_id = def ? def.id : null;
+          this.applyPackPrice(detail);
+        } else if (mult > 1 && Number(detail.quantity) * mult > avail) {
+          detail.quantity = Math.floor(avail / mult);
+          this.makeToast('warning', this.$t('LowStock'), this.$t('Warning'));
+        }
       }
       this.$forceUpdate();
       this.CalculTotal();
@@ -2160,6 +2844,19 @@ export default {
             this.isLoading = false;
           }, 500);
         });
+
+      // Load POS settings to read the `allow_overselling` flag. Runs in parallel
+      // with the main GetElements call. Failures are silent — page works as
+      // before (strict stock checks) when the setting cannot be retrieved.
+      axios
+        .get("get_pos_Settings")
+        .then(response => {
+          const ps = response && response.data && response.data.pos_settings;
+          if (ps) {
+            this.pos_settings = { ...this.pos_settings, ...ps };
+          }
+        })
+        .catch(() => { /* ignore — fall back to default OFF */ });
     }
   },
 
@@ -2169,3 +2866,66 @@ export default {
   }
 };
 </script>
+
+<style>
+
+  .input-with-icon {
+    display: flex;
+    align-items: center;
+  }
+
+  .scan-icon {
+    width: 50px; /* Adjust size as needed */
+    height: 50px;
+    margin-right: 8px; /* Adjust spacing as needed */
+    cursor: pointer;
+  }
+
+  /* Points section helpers (lightweight, scoped to this page) */
+  .hint { font-size: 13px; color: #6b7280; }
+  .hint strong { color: #111827; }
+  .warn { color: #b45309; font-size: 12px; }
+  .ok { color: #065f46; font-size: 12px; }
+  .result { font-size: 13px; color: #1e3a8a; background: #eef2ff; border: 1px dashed #c7d2fe; border-radius: 10px; padding: 8px 10px; }
+
+  .table-responsive::after {
+    content: '';
+    display: block;
+    height: 150px; /* gives breathing space for last dropdown */
+  }
+
+  /* ===== v-select in input-group =====
+     A global rule (specificity 0,4,0) sets
+       .input-group:not(.input-group-sm):not(.input-group-lg) .btn { height: 42px }
+     which makes the quick-add button 42px and — via align-items: stretch —
+     drags the whole input-group to 42px, while the standalone warehouse
+     v-select beside it stays at its natural height. Override only the
+     button height (with !important to beat that 0,4,0 global selector)
+     so the customer select matches the warehouse select. */
+  .input-group.category-input-group {
+    display: flex;
+    align-items: stretch;
+    flex-wrap: nowrap;
+  }
+
+  .input-group.category-input-group .v-select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .input-group.category-input-group .v-select .vs__dropdown-toggle {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .input-group.category-input-group .input-group-append {
+    align-items: stretch;
+  }
+
+  .input-group.category-input-group .category-add-btn {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    white-space: nowrap;
+    height: calc(1.5em + 0.7rem + 0px) !important;
+  }
+</style>

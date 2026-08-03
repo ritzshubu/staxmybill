@@ -106,6 +106,7 @@ class ReportQuestionService
         // Build base query
         $query = SaleDetail::join('sales as s', 's.id', '=', 'sale_details.sale_id')
             ->join('products as p', 'p.id', '=', 'sale_details.product_id')
+            ->leftJoin('product_variants as pv', 'pv.id', '=', 'sale_details.product_variant_id')
             ->whereNull('s.deleted_at')
             ->where('s.statut', 'completed')
             ->whereBetween('sale_details.date', [$dateFrom, $dateTo]);
@@ -127,7 +128,7 @@ class ReportQuestionService
                 DB::raw('COALESCE(NULLIF(TRIM(p.name), ""), CONCAT("Product #", sale_details.product_id)) as name'),
                 DB::raw('SUM(sale_details.quantity) as qty'),
                 DB::raw('SUM(sale_details.total) as revenue'),
-                DB::raw('SUM(sale_details.quantity * p.cost) as cost')
+                DB::raw('SUM(sale_details.quantity * COALESCE(NULLIF(pv.cost, 0), p.cost, 0)) as cost')
             )
             ->groupBy('sale_details.product_id', 'p.name')
             ->get()

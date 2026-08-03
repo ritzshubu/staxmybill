@@ -25,14 +25,19 @@ class CentralUser extends Authenticatable
         'tenants'         => 'Tenants',
         'plans'           => 'Plans',
         'subscriptions'   => 'Subscriptions',
+        'reminders'       => 'Subscription Reminders',
         'admins'          => 'Super Admins',
         'payments'        => 'Payments',
+        'support'         => 'Support Tickets',
         'reports'         => 'Reports',
         'knowledge_base'  => 'Knowledge Base',
+        'how_it_works'    => 'How It Works',
         'cms'             => 'CMS / Landing Page',
         'email_templates' => 'Email Templates',
+        'sms_templates'   => 'SMS Templates',
         'logs_health'     => 'Logs & System Health',
         'settings'        => 'Settings',
+        'whatsapp'        => 'WhatsApp Settings',
     ];
 
     protected $fillable = ['name', 'email', 'password', 'avatar', 'role', 'permissions'];

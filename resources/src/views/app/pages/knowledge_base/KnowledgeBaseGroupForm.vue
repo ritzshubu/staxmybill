@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content kb-page kb-group-form-page">
+  <div class="main-content kb-page">
     <breadcumb
       :page="isEdit ? ($t('Edit') + ' ' + $t('Group')) : ($t('New') + ' ' + $t('Group'))"
       :folder="$t('Knowledge_Base') || 'Knowledge Base'"
@@ -22,7 +22,7 @@
               <b-form-textarea id="description" rows="3" v-model.trim="form.description" class="kb-input" />
             </b-form-group>
             <b-form-group :label="$t('Sort_order') || 'Sort order'" label-for="sort_order">
-              <b-form-input id="sort_order" type="number" v-model.number="form.sort_order" min="0" class="kb-input kb-input-sort" />
+              <b-form-input id="sort_order" type="number" v-model.number="form.sort_order" min="0" class="kb-input" style="max-width: 120px;" />
             </b-form-group>
           </b-col>
           </b-row>
@@ -92,3 +92,14 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.kb-page { padding-bottom: 2rem; min-height: 400px; }
+.kb-card { border-radius: 12px; border: none; }
+.kb-card .card-body { padding: 1.5rem; }
+.kb-form-header { margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid #eee; }
+.kb-form-title { margin: 0; font-weight: 600; color: #2d3748; }
+.kb-input { border-radius: 8px; }
+.kb-form-actions { margin-top: 1.5rem; display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.kb-btn-primary { border-radius: 8px; }
+</style>

@@ -495,7 +495,7 @@ class DashboardController extends Controller
             })
             ->sum('GrandTotal');
 
-        $data['return_purchases'] = number_format($return_purchases_total, 2, '.', ',');
+        $data['return_purchases'] = number_format($return_purchases_total, \App\utils\helpers::price_decimals(), '.', ',');
 
         // ------------------------- today invoices (count) --------
 
@@ -517,7 +517,7 @@ class DashboardController extends Controller
 
         // ------------------------- today profit (ProfitNet FIFO) ------------------
         // Use same ProfitNet (FIFO) logic as the Profit & Loss report:
-        // profit_fifo = salesSum - COGS_FIFO - expenses
+        // profit_fifo = salesSum - COGS_FIFO - expenses + service job profit
 
         $expenses_total = Expense::where('deleted_at', '=', null)
             ->whereBetween('date', [$request->from, $request->to])
@@ -539,9 +539,17 @@ class DashboardController extends Controller
         $cogsPack = $this->calcCogsAndAvgCostFast($request->from, $request->to, (int) $warehouse_id, $array_warehouses_id);
         $cogsFIFO = (float) ($cogsPack['fifo'] ?? 0.0);
 
-        $today_profit_numeric = $completedSalesTotal - $cogsFIFO - $expenses_total;
+        // Service / repair jobs delivered in the period, using the same helper as the
+        // Profit & Loss report so both screens agree.
+        $service = $this->serviceJobTotals($request->from, $request->to, (int) $warehouse_id, $array_warehouses_id);
+
+        $today_profit_numeric = $completedSalesTotal - $cogsFIFO - $expenses_total + $service['profit'];
         // Return raw numeric value for frontend price formatting
         $data['today_profit'] = $today_profit_numeric;
+        $data['today_service_revenue'] = (float) $service['revenue'];
+        $data['today_service_parts_cost'] = (float) $service['parts_cost'];
+        $data['today_service_profit'] = (float) $service['profit'];
+        $data['today_service_jobs'] = (int) $service['count'];
 
         $last_sales = [];
 
@@ -978,7 +986,8 @@ class DashboardController extends Controller
     }
 
     /**
-     * Real-time sales counter: today's count, total, and last sale time.
+     * Real-time sales counter: today's count, total, last sale, hourly breakdown,
+     * recent sales, top products, payment-status split and yesterday's total for trend.
      */
     public function real_time_sales_counter_data(Request $request)
     {
@@ -995,36 +1004,197 @@ class DashboardController extends Controller
             : UserWarehouse::where('user_id', $user->id)->pluck('warehouse_id')->toArray();
 
         $warehouse_id = (int) ($request->warehouse_id ?? 0);
+        if ($warehouse_id !== 0 && !in_array($warehouse_id, $array_warehouses_id, true)) {
+            $warehouse_id = 0;
+        }
+
         $todayStart = Carbon::today()->startOfDay();
         $todayEnd = Carbon::today()->endOfDay();
+        $yesterdayStart = Carbon::yesterday()->startOfDay();
+        $yesterdayEnd = Carbon::yesterday()->endOfDay();
 
-        $base = Sale::where('sales.deleted_at', null)
-            ->whereBetween('sales.date', [$todayStart, $todayEnd])
-            ->where(function ($query) use ($view_records) {
-                if (!$view_records) {
-                    $query->where('sales.user_id', Auth::id());
-                }
-            })
-            ->where(function ($query) use ($warehouse_id, $array_warehouses_id) {
-                if ($warehouse_id !== 0) {
-                    $query->where('sales.warehouse_id', $warehouse_id);
-                } else {
-                    $query->whereIn('sales.warehouse_id', $array_warehouses_id);
-                }
-            });
+        $applyScope = function ($query) use ($view_records, $warehouse_id, $array_warehouses_id) {
+            $query->where('sales.deleted_at', null)
+                ->where(function ($q) use ($view_records) {
+                    if (!$view_records) {
+                        $q->where('sales.user_id', Auth::id());
+                    }
+                })
+                ->where(function ($q) use ($warehouse_id, $array_warehouses_id) {
+                    if ($warehouse_id !== 0) {
+                        $q->where('sales.warehouse_id', $warehouse_id);
+                    } else {
+                        $q->whereIn('sales.warehouse_id', $array_warehouses_id);
+                    }
+                });
+            return $query;
+        };
 
-        $todayCount = (clone $base)->count();
-        $todayTotal = (float) ((clone $base)->sum('GrandTotal') ?? 0);
-        $lastSale = (clone $base)->orderBy('date', 'desc')->orderBy('id', 'desc')->first();
+        $todayBase = Sale::query()->whereBetween('sales.date', [$todayStart, $todayEnd]);
+        $applyScope($todayBase);
+
+        $todayCount = (clone $todayBase)->count();
+        $todayTotal = (float) ((clone $todayBase)->sum('GrandTotal') ?? 0);
+
+        $paidTotal = (float) ((clone $todayBase)->sum('paid_amount') ?? 0);
+        $dueTotal = max(0, $todayTotal - $paidTotal);
+
+        $statusCounts = (clone $todayBase)
+            ->select('payment_statut', DB::raw('count(*) as c'))
+            ->groupBy('payment_statut')
+            ->pluck('c', 'payment_statut');
+
+        $lastSale = (clone $todayBase)
+            ->orderBy('sales.date', 'desc')
+            ->orderBy('sales.id', 'desc')
+            ->first();
+
         $lastSaleAt = null;
         if ($lastSale) {
-            $lastSaleAt = $lastSale->date ? Carbon::parse($lastSale->date)->toIso8601String() : ($lastSale->created_at ? $lastSale->created_at->toIso8601String() : null);
+            $lastSaleAt = $lastSale->date
+                ? Carbon::parse(trim($lastSale->date . ' ' . ($lastSale->time ?? '')))->toIso8601String()
+                : ($lastSale->created_at ? $lastSale->created_at->toIso8601String() : null);
         }
+
+        $hourlyRows = (clone $todayBase)
+            ->select(
+                DB::raw('HOUR(sales.date) as hour'),
+                DB::raw('count(*) as count'),
+                DB::raw('COALESCE(SUM(GrandTotal),0) as total')
+            )
+            ->groupBy(DB::raw('HOUR(sales.date)'))
+            ->get();
+
+        $hourly = [];
+        for ($h = 0; $h < 24; $h++) {
+            $hourly[$h] = ['hour' => $h, 'count' => 0, 'total' => 0.0];
+        }
+        foreach ($hourlyRows as $row) {
+            $h = (int) $row->hour;
+            if ($h >= 0 && $h < 24) {
+                $hourly[$h]['count'] = (int) $row->count;
+                $hourly[$h]['total'] = (float) $row->total;
+            }
+        }
+
+        $recentSalesQuery = (clone $todayBase)
+            ->leftJoin('clients', 'sales.client_id', '=', 'clients.id')
+            ->leftJoin('warehouses', 'sales.warehouse_id', '=', 'warehouses.id')
+            ->orderBy('sales.date', 'desc')
+            ->orderBy('sales.id', 'desc')
+            ->limit(10)
+            ->get([
+                'sales.id',
+                'sales.Ref',
+                'sales.date',
+                'sales.time',
+                'sales.GrandTotal',
+                'sales.paid_amount',
+                'sales.payment_statut',
+                'sales.is_pos',
+                'clients.name as client_name',
+                'warehouses.name as warehouse_name',
+            ]);
+
+        $recentSales = $recentSalesQuery->map(function ($s) {
+            $grand = (float) $s->GrandTotal;
+            $paid = (float) $s->paid_amount;
+            $dateTime = $s->date
+                ? Carbon::parse(trim($s->date . ' ' . ($s->time ?? '')))->toIso8601String()
+                : null;
+            return [
+                'id' => $s->id,
+                'ref' => $s->Ref,
+                'date' => $dateTime,
+                'grand_total' => $grand,
+                'paid_amount' => $paid,
+                'due_amount' => max(0, $grand - $paid),
+                'payment_status' => $s->payment_statut,
+                'is_pos' => (int) $s->is_pos,
+                'client_name' => $s->client_name,
+                'warehouse_name' => $s->warehouse_name,
+            ];
+        });
+
+        $todaySaleIds = (clone $todayBase)->pluck('sales.id');
+        $topProducts = collect();
+        if ($todaySaleIds->isNotEmpty()) {
+            $topProducts = SaleDetail::leftJoin('products', 'sale_details.product_id', '=', 'products.id')
+                ->whereIn('sale_details.sale_id', $todaySaleIds)
+                ->select(
+                    'products.id as product_id',
+                    'products.name as product_name',
+                    DB::raw('SUM(sale_details.quantity) as quantity'),
+                    DB::raw('SUM(sale_details.total) as total')
+                )
+                ->groupBy('products.id', 'products.name')
+                ->orderByDesc('quantity')
+                ->limit(5)
+                ->get()
+                ->map(function ($r) {
+                    return [
+                        'product_id' => $r->product_id,
+                        'product_name' => $r->product_name ?: '-',
+                        'quantity' => (float) $r->quantity,
+                        'total' => (float) $r->total,
+                    ];
+                });
+        }
+
+        $yesterdayBase = Sale::query()->whereBetween('sales.date', [$yesterdayStart, $yesterdayEnd]);
+        $applyScope($yesterdayBase);
+        $yesterdayTotal = (float) ($yesterdayBase->sum('GrandTotal') ?? 0);
+
+        // Per-warehouse breakdown for the "Sales by Location" panel.
+        // Reuses $todayBase (already scoped by user permissions and the
+        // optional warehouse_id filter) so a cashier with limited access
+        // only sees branches they're allowed to view.
+        $salesByLocation = (clone $todayBase)
+            ->leftJoin('warehouses', 'sales.warehouse_id', '=', 'warehouses.id')
+            ->select(
+                'sales.warehouse_id',
+                'warehouses.name as warehouse_name',
+                DB::raw('COUNT(*) as total_invoice'),
+                DB::raw('COALESCE(SUM(sales.GrandTotal),0) as amount'),
+                DB::raw("MAX(CONCAT(sales.date, ' ', COALESCE(sales.time, '00:00:00'))) as last_sale")
+            )
+            ->groupBy('sales.warehouse_id', 'warehouses.name')
+            ->orderByDesc('amount')
+            ->get()
+            ->map(function ($r) {
+                return [
+                    'warehouse_id' => $r->warehouse_id,
+                    'name' => $r->warehouse_name ?: '—',
+                    'total_invoice' => (int) $r->total_invoice,
+                    'amount' => (float) $r->amount,
+                    'last_sale' => $r->last_sale ? Carbon::parse($r->last_sale)->toIso8601String() : null,
+                ];
+            });
+
+        $warehouses = Warehouse::where('deleted_at', null)
+            ->whereIn('id', $array_warehouses_id)
+            ->orderBy('name')
+            ->get(['id', 'name']);
 
         return response()->json([
             'today_count' => $todayCount,
             'today_total' => $todayTotal,
+            'today_paid' => $paidTotal,
+            'today_due' => $dueTotal,
             'last_sale_at' => $lastSaleAt,
+            'yesterday_total' => $yesterdayTotal,
+            'payment_status_counts' => [
+                'paid' => (int) ($statusCounts['paid'] ?? 0),
+                'partial' => (int) ($statusCounts['partial'] ?? 0),
+                'unpaid' => (int) ($statusCounts['unpaid'] ?? 0),
+            ],
+            'hourly' => array_values($hourly),
+            'recent_sales' => $recentSales,
+            'top_products' => $topProducts,
+            'sales_by_location' => $salesByLocation,
+            'warehouses' => $warehouses,
+            'selected_warehouse_id' => $warehouse_id,
+            'server_time' => Carbon::now()->toIso8601String(),
         ]);
     }
 }

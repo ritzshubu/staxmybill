@@ -8,35 +8,35 @@
       <!-- Dashboard counters -->
       <div class="stats-dashboard mb-4">
         <div class="stat-card active">
-          <div class="stat-icon-wrapper"><i class="i-Yes stat-icon"></i></div>
+          <div class="stat-icon-wrapper"><lucide-icon class="stat-icon" name="check" /></div>
           <div class="stat-content">
             <div class="stat-value">{{ count_active }}</div>
             <div class="stat-label">Active</div>
           </div>
         </div>
         <div class="stat-card expired">
-          <div class="stat-icon-wrapper"><i class="i-Close stat-icon"></i></div>
+          <div class="stat-icon-wrapper"><lucide-icon class="stat-icon" name="x" /></div>
           <div class="stat-content">
             <div class="stat-value">{{ count_expired }}</div>
             <div class="stat-label">Expired</div>
           </div>
         </div>
         <div class="stat-card about-to-expire">
-          <div class="stat-icon-wrapper"><i class="i-Danger stat-icon"></i></div>
+          <div class="stat-icon-wrapper"><lucide-icon class="stat-icon" name="alert-triangle" /></div>
           <div class="stat-content">
             <div class="stat-value">{{ count_about_to_expire }}</div>
             <div class="stat-label">About to Expire</div>
           </div>
         </div>
         <div class="stat-card recently-added">
-          <div class="stat-icon-wrapper"><i class="i-Add stat-icon"></i></div>
+          <div class="stat-icon-wrapper"><lucide-icon class="stat-icon" name="plus" /></div>
           <div class="stat-content">
             <div class="stat-value">{{ count_recently_added }}</div>
             <div class="stat-label">Recently Added</div>
           </div>
         </div>
         <div class="stat-card trash">
-          <div class="stat-icon-wrapper"><i class="i-Trash stat-icon"></i></div>
+          <div class="stat-icon-wrapper"><lucide-icon class="stat-icon" name="trash-2" /></div>
           <div class="stat-content">
             <div class="stat-value">{{ count_trash }}</div>
             <div class="stat-label">Trash</div>
@@ -63,7 +63,7 @@
       <!-- Table -->
       <div class="control-bar mb-3">
         <router-link to="/app/contracts/store" class="btn btn-primary">
-          <i class="i-Add"></i> {{ $t('Add') || 'Add' }} Contract
+          <lucide-icon name="plus" /> {{ $t('Add') || 'Add' }} Contract
         </router-link>
       </div>
 
@@ -83,12 +83,17 @@
         >
           <template slot="table-row" slot-scope="props">
             <span v-if="props.column.field === 'actions'">
-              <router-link :to="'/app/contracts/view/' + props.row.id" class="btn btn-sm btn-info mr-1" title="View"><i class="i-Eye"></i></router-link>
-              <router-link :to="'/app/contracts/edit/' + props.row.id" class="btn btn-sm btn-primary mr-1" title="Edit"><i class="i-Edit"></i></router-link>
-              <b-button size="sm" variant="danger" @click="Remove_Contract(props.row.id)" title="Delete"><i class="i-Close-Window"></i></b-button>
+              <router-link :to="'/app/contracts/view/' + props.row.id" class="btn btn-sm btn-info mr-1" title="View"><lucide-icon name="eye" /></router-link>
+              <router-link :to="'/app/contracts/edit/' + props.row.id" class="btn btn-sm btn-primary mr-1" title="Edit"><lucide-icon name="pencil" /></router-link>
+              <b-button size="sm" variant="danger" @click="Remove_Contract(props.row.id)" title="Delete"><lucide-icon name="x" /></b-button>
             </span>
             <span v-else-if="props.column.field === 'status'">
               <span :class="['badge', 'status-' + props.row.status]">{{ props.row.status }}</span>
+            </span>
+            <span v-else-if="props.column.field === 'party_type'">
+              <span :class="['badge', 'party-' + (props.row.party_type || 'customer')]">
+                {{ (props.row.party_type || 'customer') === 'employee' ? ($t('Employee') || 'Employee') : ($t('Customer') || 'Customer') }}
+              </span>
             </span>
             <span v-else-if="props.column.field === 'value'">
               ${{ Number(props.row.value).toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
@@ -132,17 +137,21 @@ export default {
       return [
         { label: this.$t("Contract_Number") || "Contract #", field: "contract_number", thClass: "text-left" },
         { label: this.$t("Subject") || "Subject", field: "subject", thClass: "text-left" },
-        { label: this.$t("Customer") || "Customer", field: "client_name", thClass: "text-left" },
+        { label: this.$t("Party_Type") || "Party", field: "party_type", thClass: "text-left" },
+        { label: this.$t("Name") || "Name", field: "party_name", thClass: "text-left" },
         { label: this.$t("Value") || "Value", field: "value", thClass: "text-right" },
         { label: this.$t("Type") || "Type", field: "type", thClass: "text-left" },
         { label: this.$t("start_date") || "Start", field: "start_date", thClass: "text-left" },
         { label: this.$t("Finish_Date") || "End", field: "end_date", thClass: "text-left" },
         { label: this.$t("Status") || "Status", field: "status", thClass: "text-left" },
-        { label: this.$t("Action") || "Actions", field: "actions", sortable: false, thClass: "text-right" },
+        { label: this.$t("Action") || "Actions", field: "actions", sortable: false, thClass: "text-left" },
       ];
     },
   },
   methods: {
+    makeToast(variant, msg, title) {
+      this.$bvToast.toast(msg, { title: title || this.$t("Notice") || "Notice", variant: variant, solid: true });
+    },
     updateParams(newProps) {
       this.serverParams = Object.assign({}, this.serverParams, newProps);
     },
@@ -156,7 +165,8 @@ export default {
       this.Get_Contracts(1);
     },
     onSortChange(params) {
-      const field = params[0].field === "client_name" ? "client_id" : params[0].field;
+      let field = params[0].field;
+      if (field === "client_name" || field === "party_name") field = "client_id";
       this.updateParams({ sort: { type: params[0].type, field } });
       this.Get_Contracts(this.serverParams.page);
     },
@@ -206,9 +216,9 @@ export default {
       }).then(ok => {
         if (ok) {
           axios.delete("contracts/" + id).then(() => {
-            this.$toast.success(this.$t("Deleted_in_successfully"));
+            this.makeToast("success", this.$t("Deleted_in_successfully") || "Deleted successfully", this.$t("Success") || "Success");
             this.Get_Contracts(this.serverParams.page);
-          }).catch(() => this.$toast.error(this.$t("Something_went_wrong")));
+          }).catch(() => this.makeToast("danger", this.$t("Something_went_wrong") || "Something went wrong", this.$t("Failed") || "Failed"));
         }
       });
     },
@@ -218,3 +228,20 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+.stats-dashboard { display: flex; flex-wrap: wrap; gap: 1rem; }
+.stat-card { flex: 1; min-width: 120px; padding: 1rem; border-radius: 8px; display: flex; align-items: center; gap: 0.75rem; }
+.stat-card.active { background: #d1fae5; color: #065f46; }
+.stat-card.expired { background: #fee2e2; color: #991b1b; }
+.stat-card.about-to-expire { background: #fef3c7; color: #92400e; }
+.stat-card.recently-added { background: #dbeafe; color: #1e40af; }
+.stat-card.trash { background: #e5e7eb; color: #374151; }
+.stat-value { font-size: 1.5rem; font-weight: 700; }
+.badge.status-active { background: #10b981; }
+.badge.status-expired { background: #ef4444; }
+.badge.status-draft { background: #6b7280; }
+.badge.status-cancelled { background: #f59e0b; }
+.badge.party-customer { background: #3b82f6; color: #fff; }
+.badge.party-employee { background: #8b5cf6; color: #fff; }
+</style>

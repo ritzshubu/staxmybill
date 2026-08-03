@@ -34,11 +34,11 @@
         </div>
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button variant="outline-info ripple m-1" size="sm" v-b-toggle.sidebar-right>
-            <i class="i-Filter-2"></i>
+            <lucide-icon name="filter" />
             {{ $t("Filter") }}
           </b-button>
           <b-button @click="Purchase_PDF()" size="sm" variant="outline-success ripple m-1">
-            <i class="i-File-Copy"></i> PDF
+            <lucide-icon name="copy" /> PDF
           </b-button>
           <vue-excel-xlsx
               class="btn btn-sm btn-outline-danger ripple m-1"
@@ -48,7 +48,7 @@
               :file-type="'xlsx'"
               :sheet-name="'purchases'"
               >
-              <i class="i-File-Excel"></i> EXCEL
+              <lucide-icon name="file-spreadsheet" /> EXCEL
           </vue-excel-xlsx>
           <router-link
             class="btn-sm btn btn-primary ripple btn-icon m-1"
@@ -56,7 +56,7 @@
             to="/app/purchases/store"
           >
             <span class="ul-btn__icon">
-              <i class="i-Add"></i>
+              <lucide-icon name="plus" />
             </span>
             <span class="ul-btn__text ml-1">{{$t('Add')}}</span>
           </router-link>
@@ -79,7 +79,7 @@
                   <span class="_dot _r_block-dot bg-dark"></span>
                 </template>
                   <b-dropdown-item title="Show" :to="'/app/purchases/detail/'+props.row.id">
-                    <i class="nav-icon i-Eye font-weight-bold mr-2"></i>
+                    <lucide-icon class="nav-icon font-weight-bold mr-2" name="eye" />
                     {{$t('PurchaseDetail')}}
                   </b-dropdown-item>
 
@@ -88,7 +88,7 @@
                   v-if="currentUserPermissions.includes('Purchases_edit') && props.row.purchase_has_return == 'no'"
                   :to="'/app/purchases/edit/'+props.row.id"
                 >
-                  <i class="nav-icon i-Pen-2 font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="pen" />
                   {{$t('EditPurchase')}}
                 </b-dropdown-item>
 
@@ -97,7 +97,7 @@
                   v-if="currentUserPermissions.includes('Purchase_Returns_add') && props.row.purchase_has_return == 'no' && props.row.statut == 'received'"
                   :to="'/app/purchases/purchase_return/'+props.row.id"
                 >
-                  <i class="nav-icon i-Back font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="arrow-left" />
                   {{$t('Purchase_Return')}}
                 </b-dropdown-item>
 
@@ -106,7 +106,7 @@
                   v-if="currentUserPermissions.includes('Purchase_Returns_add') && props.row.purchase_has_return == 'yes'"
                   :to="'/app/purchase_return/edit/'+props.row.purchasereturn_id+'/'+props.row.id"
                 >
-                  <i class="nav-icon i-Back font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="arrow-left" />
                   {{$t('Purchase_Return')}}
                 </b-dropdown-item>
 
@@ -114,7 +114,7 @@
                   v-if="currentUserPermissions.includes('payment_purchases_view')"
                   @click="Show_Payments(props.row.id , props.row)"
                 >
-                  <i class="nav-icon i-Money-Bag font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="wallet" />
                   {{$t('ShowPayment')}}
                 </b-dropdown-item>
 
@@ -122,12 +122,12 @@
                   v-if="currentUserPermissions.includes('payment_purchases_add') && props.row.statut == 'received'"
                   @click="New_Payment(props.row)"
                 >
-                  <i class="nav-icon i-Add font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="plus" />
                   {{$t('AddPayment')}}
                 </b-dropdown-item>
 
                 <b-dropdown-item title="PDF" @click="Invoice_PDF(props.row , props.row.id)">
-                  <i class="nav-icon i-File-TXT font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="file-text" />
                   {{$t('DownloadPdf')}}
                 </b-dropdown-item>
 
@@ -135,27 +135,27 @@
                   title="Print Barcode"
                   @click="Print_Purchase_Barcode(props.row.id)"
                 >
-                  <i class="nav-icon i-Bar-Code font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="barcode" />
                   {{$t('Printbarcode')}}
                 </b-dropdown-item>
 
                 <b-dropdown-item title=" WhatsApp Notification" @click="Send_WhatsApp(props.row.id)">
-                  <i class="nav-icon i-Envelope-2 font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="mail" />
                   WhatsApp Notification
                 </b-dropdown-item>
 
                 <b-dropdown-item title="Email" @click="Send_Email(props.row.id)">
-                  <i class="nav-icon i-Envelope-2 font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="mail" />
                   {{$t('email_notification')}}
                 </b-dropdown-item>
 
                 <b-dropdown-item title="SMS" @click="Purchase_SMS(props.row.id)">
-                  <i class="nav-icon i-Speach-Bubble font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="message-square" />
                   {{$t('sms_notification')}}
                 </b-dropdown-item>
 
                 <b-dropdown-item title="Attach Documents" @click="Manage_Documents(props.row.id)">
-                  <i class="nav-icon i-File font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="file" />
                   {{$t('Attach_Documents')}}
                 </b-dropdown-item>
 
@@ -164,7 +164,7 @@
                   v-if="currentUserPermissions.includes('Purchases_delete')"
                   @click="Remove_Purchase(props.row.id , props.row.purchase_has_return)"
                 >
-                  <i class="nav-icon i-Close-Window font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="x" />
                   {{$t('DeletePurchase')}}
                 </b-dropdown-item>
               </b-dropdown>
@@ -202,11 +202,11 @@
               >
                 <span class="ul-btn__text ml-1">{{props.row.Ref}}</span>
               </router-link> <br>
-              <small v-if="props.row.purchase_has_return == 'yes'"><i class="text-15 text-danger i-Back"></i></small>
+              <small v-if="props.row.purchase_has_return == 'yes'"><lucide-icon class="text-15 text-danger" name="arrow-left" /></small>
             </div>
             <div v-else-if="props.column.field == 'documents'">
               <span v-if="props.row.documents_count > 0" class="badge badge-info">
-                <i class="i-File"></i> {{props.row.documents_count}}
+                <lucide-icon name="file" /> {{props.row.documents_count}}
               </span>
               <span v-else class="text-muted">-</span>
             </div>
@@ -306,13 +306,13 @@
               size="sm"
               block
             >
-              <i class="i-Filter-2"></i>
+              <lucide-icon name="filter" />
               {{ $t("Filter") }}
             </b-button>
           </b-col>
           <b-col md="6" sm="12">
             <b-button @click="Reset_Filter()" variant="danger ripple m-1" size="sm" block>
-              <i class="i-Power-2"></i>
+              <lucide-icon name="power" />
               {{ $t("Reset") }}
             </b-button>
           </b-col>
@@ -351,7 +351,7 @@
                         class="btn btn-icon btn-info btn-sm"
                         @click="Payment_Purchase_PDF(facture,facture.id)"
                       >
-                        <i class="i-Billing"></i>
+                        <lucide-icon name="receipt" />
                       </span>
                       <span
                         v-if="currentUserPermissions.includes('payment_purchases_edit')"
@@ -359,21 +359,21 @@
                         class="btn btn-icon btn-success btn-sm"
                         @click="Edit_Payment(facture)"
                       >
-                        <i class="i-Pen-2"></i>
+                        <lucide-icon name="pen" />
                       </span>
                       <span
                         title="Email"
                         class="btn btn-icon btn-primary btn-sm"
                         @click="Send_Email_Payment(facture.id)"
                       >
-                        <i class="i-Envelope"></i>
+                        <lucide-icon name="mail" />
                       </span>
                       <span
                         title="SMS"
                         class="btn btn-icon btn-secondary btn-sm"
                         @click="Payment_Purchase_SMS(facture.id)"
                       >
-                        <i class="i-Speach-Bubble"></i>
+                        <lucide-icon name="message-square" />
                       </span>
                       <span
                         v-if="currentUserPermissions.includes('payment_purchases_delete')"
@@ -381,7 +381,7 @@
                         class="btn btn-icon btn-danger btn-sm"
                         @click="Remove_Payment(facture.id)"
                       >
-                        <i class="i-Close"></i>
+                        <lucide-icon name="x" />
                       </span>
                     </div>
                   </td>
@@ -502,7 +502,7 @@
               <label>{{$t('Change')}} :</label>
               <p
                 class="change_amount"
-              >{{parseFloat(facture.received_amount - facture.montant).toFixed(2)}}</p>
+              >{{parseFloat(facture.received_amount - facture.montant).toFixed(priceDecimals)}}</p>
             </b-col>
 
              <!-- Account -->
@@ -533,7 +533,7 @@
                 variant="primary"
                 type="submit"
                 :disabled="paymentProcessing"
-              ><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+              ><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
               <div v-once class="typo__p" v-if="paymentProcessing">
                 <div class="spinner sm spinner-primary mt-3"></div>
               </div>
@@ -569,7 +569,7 @@
             @click="Upload_Documents"
             :disabled="!selectedFiles || selectedFiles.length === 0 || uploadProcessing"
           >
-            <i class="i-Upload"></i> {{$t('Upload')}}
+            <lucide-icon name="upload" /> {{$t('Upload')}}
           </b-button>
           <div v-if="uploadProcessing" class="mt-2">
             <div class="spinner sm spinner-primary"></div>
@@ -595,7 +595,7 @@
                 </tr>
                 <tr v-for="document in documents" :key="document.id">
                   <td>
-                    <i class="i-File mr-1"></i>
+                    <lucide-icon class="mr-1" name="file" />
                     {{document.name}}
                   </td>
                   <td>{{formatFileSize(document.size)}}</td>
@@ -607,14 +607,14 @@
                         class="btn btn-icon btn-success btn-sm"
                         @click="Download_Document(document)"
                       >
-                        <i class="i-Download"></i>
+                        <lucide-icon name="download" />
                       </button>
                       <button
                         title="Delete"
                         class="btn btn-icon btn-danger btn-sm"
                         @click="Remove_Document(document.id)"
                       >
-                        <i class="i-Close"></i>
+                        <lucide-icon name="x" />
                       </button>
                     </div>
                   </td>
@@ -636,7 +636,8 @@ import autoTable from "jspdf-autotable";
 import Util from "../../../../utils";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
@@ -720,13 +721,17 @@ export default {
 
   computed: {
     ...mapGetters(["currentUserPermissions", "currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     columns() {
       return [
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         },
         {
@@ -981,9 +986,9 @@ export default {
         '',
         '',
         '',
-        totalGrandTotal.toFixed(2),
-        totalPaidAmount.toFixed(2),
-        totalDue.toFixed(2),
+        totalGrandTotal.toFixed(this.priceDecimals),
+        totalPaidAmount.toFixed(this.priceDecimals),
+        totalDue.toFixed(this.priceDecimals),
         ''
       ]];
 
@@ -1207,7 +1212,8 @@ export default {
     // to the existing formatNumber helper to preserve current behavior.
     formatPriceDisplay(number, dec) {
       try {
-        const decimals = Number.isInteger(dec) ? dec : 0;
+        // Money formatter: always honour the configured price precision (2 or 3).
+        const decimals = this.priceDecimals;
         const key = this.price_format_key || getPriceFormatSetting({ store: this.$store });
         if (key) {
           this.price_format_key = key;
@@ -1463,7 +1469,7 @@ export default {
       this.facture.date    = facture.date;
       this.facture.change  = facture.change;
       this.facture.montant = facture.montant;
-      this.facture.received_amount = parseFloat(facture.montant + facture.change).toFixed(2);
+      this.facture.received_amount = parseFloat(facture.montant + facture.change).toFixed(this.priceDecimals);
       this.facture.notes   = facture.notes;
       this.due = parseFloat(this.purchase_due) + facture.montant;
       this.EditPaiementMode = true;
@@ -1508,11 +1514,11 @@ export default {
           .post("payment_purchase", {
             purchase_id: this.purchase.id,
             date: this.facture.date,
-            montant: parseFloat(this.facture.montant).toFixed(2),
-            received_amount: parseFloat(this.facture.received_amount).toFixed(2),
+            montant: parseFloat(this.facture.montant).toFixed(this.priceDecimals),
+            received_amount: parseFloat(this.facture.received_amount).toFixed(this.priceDecimals),
             payment_method_id: this.facture.payment_method_id,
             account_id: this.facture.account_id,
-            change: parseFloat(this.facture.received_amount - this.facture.montant).toFixed(2),
+            change: parseFloat(this.facture.received_amount - this.facture.montant).toFixed(this.priceDecimals),
             notes: this.facture.notes
           })
           .then(response => {
@@ -1540,11 +1546,11 @@ export default {
           .put("payment_purchase/" + this.facture.id, {
             purchase_id: this.purchase.id,
             date: this.facture.date,
-            montant: parseFloat(this.facture.montant).toFixed(2),
-            received_amount: parseFloat(this.facture.received_amount).toFixed(2),
+            montant: parseFloat(this.facture.montant).toFixed(this.priceDecimals),
+            received_amount: parseFloat(this.facture.received_amount).toFixed(this.priceDecimals),
             payment_method_id: this.facture.payment_method_id,
             account_id: this.facture.account_id,
-            change: parseFloat(this.facture.received_amount - this.facture.montant).toFixed(2),
+            change: parseFloat(this.facture.received_amount - this.facture.montant).toFixed(this.priceDecimals),
             notes: this.facture.notes
           })
           .then(response => {

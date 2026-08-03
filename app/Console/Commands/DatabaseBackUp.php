@@ -2,10 +2,8 @@
 
 namespace App\Console\Commands;
 
-use App\Services\DatabaseSqlExporter;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 
 class DatabaseBackUp extends Command
 {
@@ -50,26 +48,36 @@ class DatabaseBackUp extends Command
             @unlink($path);
         }
 
+        $conn = config('database.default');
+        $dumpPath = config("database.connections.$conn.dump_path", 'mysqldump');
+        $db_user  = config("database.connections.$conn.username");
+        $db_pass  = config("database.connections.$conn.password");
+        $db_host  = config("database.connections.$conn.host");
+        $db_name  = config("database.connections.$conn.database");
+
         $filename = 'backup-'.Carbon::now()->format('Y-m-d').'.sql';
         $outputPath = $backupDir.'/'.$filename;
 
-        try {
-            /** @var DatabaseSqlExporter $exporter */
-            $exporter = app(DatabaseSqlExporter::class);
-            $exporter->export(DB::connection(), $outputPath);
-        } catch (\Throwable $e) {
-            if (file_exists($outputPath)) {
-                @unlink($outputPath);
+        if ($db_pass != '') {
+            $command = $dumpPath.' --user='.$db_user." --password='".$db_pass."' --host=".$db_host.' '.$db_name.' > '.$outputPath;
+        } else {
+            $command = $dumpPath.' --user='.$db_user.' --password='.$db_pass.' --host='.$db_host.' '.$db_name.' > '.$outputPath;
+        }
+
+        $output = [];
+        $returnVar = null;
+        \exec($command.' 2>&1', $output, $returnVar);
+
+        if ($returnVar !== 0) {
+            $err = 'Exit code: '.$returnVar;
+            if (!empty($output)) {
+                $err .= "\n".implode("\n", $output);
+            } elseif (file_exists($outputPath) && filesize($outputPath) > 0) {
+                $err .= "\n".trim(@file_get_contents($outputPath));
             }
-            $this->line('ERROR_DETAILS: '.$e->getMessage());
-            return 1;
+            $this->line('ERROR_DETAILS: '.$err);
         }
 
-        if (!file_exists($outputPath) || filesize($outputPath) === 0) {
-            $this->line('ERROR_DETAILS: Backup file is empty or missing after export.');
-            return 1;
-        }
-
-        return 0;
+        return $returnVar ?? 0;
     }
 }

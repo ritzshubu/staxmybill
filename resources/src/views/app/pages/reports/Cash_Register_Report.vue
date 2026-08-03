@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page">
+  <div class="main-content">
     <breadcumb :page="$t('Cash_Register_Report')" :folder="$t('Reports')"/>
 
     <div v-if="isLoading" class="loading_page spinner spinner-primary mr-3"></div>
@@ -21,7 +21,7 @@
           >
             <template v-slot:input="picker">
               <b-button variant="light" class="btn-pill">
-                <i class="i-Calendar-4 mr-1"></i>
+                <lucide-icon class="mr-1" name="calendar-days" />
                 {{ fmt(picker.startDate) }} - {{ fmt(picker.endDate) }}
               </b-button>
             </template>
@@ -60,7 +60,7 @@
       >
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-            <i class="i-Printer"></i> {{ $t("print") }}
+            <lucide-icon name="printer" /> {{ $t("print") }}
           </b-button>
         </div>
         <template slot="table-row" slot-scope="props">
@@ -97,7 +97,8 @@ import 'vue2-daterange-picker/dist/vue2-daterange-picker.css'
 import Util from '../../../../utils'
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
@@ -140,6 +141,10 @@ export default {
     }
   },
   computed: {
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     columns() {
       return [
         { label: this.$t('Cashier'), field: 'cashier', thClass: 'text-left', tdClass: 'text-left', sortable: false },
@@ -246,10 +251,10 @@ export default {
           this.price_format_key = key;
         }
         const effectiveKey = key || null;
-        return formatPriceDisplayHelper(n, 2, effectiveKey);
+        return formatPriceDisplayHelper(n, this.priceDecimals, effectiveKey);
       } catch (e) {
         const n = parseFloat(x || 0);
-        return n.toFixed(2);
+        return n.toFixed(this.priceDecimals);
       }
     },
     formatDate(x) {
@@ -362,11 +367,11 @@ export default {
       const registers = Array.isArray(this.rows[0]?.children) ? this.rows[0].children : [];
       
       // Build table header with all columns
-      let tableHTML = '<table class="report-html-export-table">';
+      let tableHTML = '<table style="width: 100%; border-collapse: collapse; font-size: 10px;">';
       tableHTML += '<thead><tr>';
       
       this.columns.forEach(col => {
-        tableHTML += `<th class="report-html-export-th">${col.label}</th>`;
+        tableHTML += `<th style="border: 1px solid #ddd; padding: 6px 8px; background-color: #f5f5f5; font-weight: bold; text-align: left;">${col.label}</th>`;
       });
       tableHTML += '</tr></thead><tbody>';
       
@@ -391,7 +396,7 @@ export default {
             cellValue = register[col.field] || '';
           }
           
-          tableHTML += `<td class="report-html-export-td">${cellValue}</td>`;
+          tableHTML += `<td style="border: 1px solid #ddd; padding: 6px 8px; text-align: left;">${cellValue}</td>`;
         });
         tableHTML += '</tr>';
       });
@@ -448,5 +453,10 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+</style>
+
+
 
 

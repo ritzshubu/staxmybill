@@ -6,7 +6,6 @@ document.addEventListener('DOMContentLoaded', function() {
     var panels = Array.prototype.slice.call(document.querySelectorAll('.settings-panel[data-panel]'));
     var titleEl = document.getElementById('settingsActionTitle');
     var subEl   = document.getElementById('settingsActionSub');
-    var STORAGE_KEY = 'super_settings_general_tab';
 
     function activateTab(name, opts) {
         opts = opts || {};
@@ -26,7 +25,6 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
         if (!matched) return;
-        try { localStorage.setItem(STORAGE_KEY, name); } catch (e) {}
         if (opts.updateHash !== false) {
             history.replaceState(null, '', '#tab=' + name);
         }
@@ -50,13 +48,10 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Determine starting tab: URL hash → localStorage → first
+    // Determine starting tab: URL hash → default (general)
     var initial = null;
     var hashMatch = (location.hash || '').match(/tab=([\w-]+)/);
     if (hashMatch) initial = hashMatch[1];
-    if (!initial) {
-        try { initial = localStorage.getItem(STORAGE_KEY); } catch (e) {}
-    }
     // If validation errors exist, jump to the first panel containing an .is-invalid input
     var invalidEl = document.querySelector('.settings-panel .is-invalid');
     if (invalidEl) {
@@ -132,6 +127,45 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
     }
+
+    // ── Tenant logo / favicon upload (defaults for new tenants) ──
+    function wireUpload(inputId, previewId, previewImgId, placeholderId, removeBtnId, removeFormId, removeConfirmKey) {
+        var input       = document.getElementById(inputId);
+        var preview     = document.getElementById(previewId);
+        var previewImg  = document.getElementById(previewImgId);
+        var placeholder = document.getElementById(placeholderId);
+        var removeBtn   = document.getElementById(removeBtnId);
+
+        if (placeholder && input) {
+            placeholder.addEventListener('click', function() { input.click(); });
+        }
+        if (input) {
+            input.addEventListener('change', function() {
+                if (this.files && this.files[0]) {
+                    var reader = new FileReader();
+                    reader.onload = function(e) {
+                        if (previewImg)  previewImg.src = e.target.result;
+                        if (preview)     preview.style.display = '';
+                        if (placeholder) placeholder.style.display = 'none';
+                    };
+                    reader.readAsDataURL(this.files[0]);
+                }
+            });
+        }
+        if (removeBtn) {
+            removeBtn.addEventListener('click', function() {
+                if (confirm(data[removeConfirmKey])) {
+                    var f = document.getElementById(removeFormId);
+                    if (f) f.submit();
+                }
+            });
+        }
+    }
+
+    wireUpload('tenantLogoInput', 'tenantLogoPreview', 'tenantLogoPreviewImg', 'tenantLogoPlaceholder',
+               'removeTenantLogoBtn', 'removeTenantLogoForm', 'removeTenantLogoConfirm');
+    wireUpload('tenantFaviconInput', 'tenantFaviconPreview', 'tenantFaviconPreviewImg', 'tenantFaviconPlaceholder',
+               'removeTenantFaviconBtn', 'removeTenantFaviconForm', 'removeTenantFaviconConfirm');
 
     // ── Hosting mode toggle ──────────────────────────
     document.querySelectorAll('input[name="hosting_mode"]').forEach(function(radio) {

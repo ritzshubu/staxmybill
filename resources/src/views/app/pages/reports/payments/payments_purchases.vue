@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page payments-purchases-report p-2 p-md-4">
+  <div class="main-content p-2 p-md-4">
     <breadcumb :page="$t('Payment_Purchases')" :folder="$t('Reports')" />
 
     <div v-if="isLoading" class="loading_page spinner spinner-primary mr-3"></div>
@@ -20,7 +20,7 @@
             >
               <template v-slot:input="picker">
                 <b-button variant="light" class="btn-pill w-100 w-sm-auto date-btn">
-                  <i class="i-Calendar-4 mr-1"></i>
+                  <lucide-icon class="mr-1" name="calendar-days" />
                   {{ fmt(picker.startDate) }} — {{ fmt(picker.endDate) }}
                 </b-button>
               </template>
@@ -42,13 +42,13 @@
           <!-- Actions -->
           <div class="ml-auto mb-2 d-flex">
             <b-button size="sm" variant="outline-info" class="btn-pill mr-2" v-b-toggle.sidebar-right>
-              <i class="i-Filter-2 mr-1"></i>{{$t('Filter')}}
+              <lucide-icon class="mr-1" name="filter" />{{$t('Filter')}}
             </b-button>
             <b-button size="sm" variant="outline-secondary" class="btn-pill mr-2" @click="printTableOnly">
-              <i class="i-Printer mr-1"></i>{{$t('print')}}
+              <lucide-icon class="mr-1" name="printer" />{{$t('print')}}
             </b-button>
             <b-button size="sm" variant="outline-success" class="btn-pill mr-2" @click="exportPDF">
-              <i class="i-File-Copy mr-1"></i>PDF
+              <lucide-icon class="mr-1" name="copy" />PDF
             </b-button>
             <vue-excel-xlsx
               class="btn btn-sm btn-outline-danger btn-pill mr-2"
@@ -58,10 +58,10 @@
               :file-type="'xlsx'"
               :sheet-name="'payments_purchases'"
             >
-              <i class="i-File-Excel mr-1"></i>EXCEL
+              <lucide-icon class="mr-1" name="file-spreadsheet" />EXCEL
             </vue-excel-xlsx>
             <b-button variant="primary" size="sm" class="btn-pill" @click="Payments_Purchases(1)">
-              <i class="i-Reload mr-1"></i>{{$t('Refresh')}}
+              <lucide-icon class="mr-1" name="refresh-cw" />{{$t('Refresh')}}
             </b-button>
           </div>
         </div>
@@ -171,12 +171,12 @@
 
           <b-col md="6" sm="12">
             <b-button @click="Payments_Purchases(1)" variant="primary ripple m-1" size="sm" block>
-              <i class="i-Filter-2"></i> {{ $t("Filter") }}
+              <lucide-icon name="filter" /> {{ $t("Filter") }}
             </b-button>
           </b-col>
           <b-col md="6" sm="12">
             <b-button @click="Reset_Filter" variant="danger ripple m-1" size="sm" block>
-              <i class="i-Power-2"></i> {{ $t("Reset") }}
+              <lucide-icon name="power" /> {{ $t("Reset") }}
             </b-button>
           </b-col>
         </b-row>
@@ -195,7 +195,8 @@ import moment from "moment";
 import VueApexCharts from "vue-apexcharts";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../../utils/priceFormat";
 
 export default {
@@ -245,6 +246,10 @@ export default {
   },
 
   computed: {
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     columns() {
       return [
         { label: this.$t("date"),            field: "date",            tdClass:"text-left", thClass:"text-left" },
@@ -349,7 +354,7 @@ export default {
     // to the existing toLocaleString behavior to preserve current behavior.
     formatPriceDisplay(number, dec) {
       try {
-        const decimals = Number.isInteger(dec) ? dec : 2;
+        const decimals = this.priceDecimals;
         const n = Number(number || 0);
         const key = this.price_format_key || getPriceFormatSetting({ store: this.$store });
         if (key) {
@@ -438,11 +443,11 @@ export default {
       const payments = Array.isArray(this.payments) ? this.payments : [];
       
       // Build table header with all columns
-      let tableHTML = '<table class="report-html-export-table">';
+      let tableHTML = '<table style="width: 100%; border-collapse: collapse; font-size: 10px;">';
       tableHTML += '<thead><tr>';
       
       this.columns.forEach(col => {
-        tableHTML += `<th class="report-html-export-th">${col.label}</th>`;
+        tableHTML += `<th style="border: 1px solid #ddd; padding: 6px 8px; background-color: #f5f5f5; font-weight: bold; text-align: left;">${col.label}</th>`;
       });
       tableHTML += '</tr></thead><tbody>';
       
@@ -473,7 +478,7 @@ export default {
             cellValue = payment[col.field] || '';
           }
           
-          tableHTML += `<td class="report-html-export-td">${cellValue}</td>`;
+          tableHTML += `<td style="border: 1px solid #ddd; padding: 6px 8px; text-align: left;">${cellValue}</td>`;
         });
         tableHTML += '</tr>';
       });
@@ -638,7 +643,7 @@ export default {
           r.provider_name || '',
           r.payment_method || '',
           r.account_name || '',
-          Number(r.montant || 0).toFixed(2),
+          Number(r.montant || 0).toFixed(this.priceDecimals),
           r.user_name || '---'
         ]));
 
@@ -670,7 +675,7 @@ export default {
           // Totals row
           foot: [[
             { content: this.$t('Totals'), colSpan: 7, styles:{ halign: 'right', fontStyle:'bold' } },
-            { content: total.toFixed(2),  styles:{ halign: 'right', fontStyle:'bold' } }
+            { content: total.toFixed(this.priceDecimals),  styles:{ halign: 'right', fontStyle:'bold' } }
           ]],
           didDrawPage: (d) => {
             // page x / N
@@ -726,3 +731,35 @@ export default {
   created() { this.Payments_Purchases(1); }
 };
 </script>
+
+<style scoped>
+.shadow-soft{ box-shadow:0 12px 24px rgba(0,0,0,.06), 0 2px 6px rgba(0,0,0,.05); }
+.btn-pill{ border-radius:999px; }
+.w-100.w-sm-auto{ width:100%; }
+@media (min-width: 576px){ .w-sm-auto{ width:auto; } }
+
+/* date-range responsiveness */
+.date-range-filter { min-width: 240px; }
+@media (max-width: 575.98px) {
+  .toolbar { flex-direction: column; align-items: stretch !important; }
+  .toolbar > div { width: 100% !important; margin-right: 0 !important; }
+  .toolbar .ml-auto { margin-left: 0 !important; }
+  .toolbar .ml-auto.d-flex { flex-wrap: wrap; gap: 8px; }
+  .toolbar .ml-auto .btn { flex: 1 1 calc(50% - 8px); min-width: 120px; }
+
+  .date-range-filter { width: 100%; }
+  .date-btn { justify-content: center; }
+  .daterangepicker {
+    left: 0 !important; right: 0 !important; margin: 0 !important;
+    width: 100vw !important; max-width: 100vw !important;
+  }
+  .daterangepicker .ranges, .daterangepicker .drp-calendar {
+    float: none !important; width: 100% !important;
+  }
+
+  /* Wrap quick range buttons into two columns */
+  .quick-ranges { display:flex !important; flex-wrap:wrap; width:100%; }
+  .quick-ranges .btn { flex:1 1 calc(50% - 6px); margin-bottom:6px; }
+
+}
+</style>

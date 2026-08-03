@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page p-2 p-md-4">
+  <div class="main-content p-2 p-md-4">
     <breadcumb :page="$t('Seller_report')" :folder="$t('Reports')" />
 
     <!-- Toolbar -->
@@ -25,7 +25,7 @@
                 class="btn-pill date-btn"
                 :class="{ 'w-100': isMobile }"
               >
-                <i class="i-Calendar-4 mr-1"></i>
+                <lucide-icon class="mr-1" name="calendar-days" />
                 <span class="d-none d-sm-inline">
                   {{ formatDateTime(picker.startDate) }} —
                   {{ formatDateTime(picker.endDate) }}
@@ -58,7 +58,7 @@
             class="btn-pill mr-2"
             @click="Seller_report_pdf"
           >
-            <i class="i-File-PDF mr-1"></i>
+            <lucide-icon class="mr-1" name="file-text" />
             {{ $t('Export_PDF') || 'PDF' }}
           </b-button>
 
@@ -70,7 +70,7 @@
             :file-type="'xlsx'"
             :sheet-name="'Seller_report'"
           >
-            <i class="i-File-Excel mr-1"></i>
+            <lucide-icon class="mr-1" name="file-spreadsheet" />
             <span>EXCEL</span>
           </vue-excel-xlsx>
 
@@ -79,7 +79,7 @@
             class="btn-pill"
             @click="Seller_report(serverParams.page)"
           >
-            <i class="i-Reload mr-1"></i>
+            <lucide-icon class="mr-1" name="refresh-cw" />
             {{ $t('Refresh') || 'Refresh' }}
           </b-button>
         </div>
@@ -97,7 +97,7 @@
       <b-row class="mb-3">
         <b-col md="3" sm="6" class="mb-3">
           <StatTile
-            icon="i-Business-ManWoman"
+            icon="users"
             :label="$t('Sellers') || 'Sellers'"
             :value="num(sellerStats.totalSellers)"
             theme="blue"
@@ -105,7 +105,7 @@
         </b-col>
         <b-col md="3" sm="6" class="mb-3">
           <StatTile
-            icon="i-Money-2"
+            icon="banknote"
             :label="$t('TotalSales')"
             :value="money(sellerStats.totalSales)"
             theme="green"
@@ -113,7 +113,7 @@
         </b-col>
         <b-col md="3" sm="6" class="mb-3">
           <StatTile
-            icon="i-Bar-Chart"
+            icon="bar-chart"
             :label="$t('AvgPerSeller') || 'Avg per seller'"
             :value="money(sellerStats.avgSales)"
             theme="indigo"
@@ -121,7 +121,7 @@
         </b-col>
         <b-col md="3" sm="6" class="mb-3">
           <StatTile
-            icon="i-Star"
+            icon="star"
             :label="$t('TopSeller') || 'Top seller'"
             :value="sellerStats.topSellerName || '-'"
             theme="teal"
@@ -242,7 +242,7 @@
         >
           <div slot="table-actions" class="mt-2 mb-3">
             <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-              <i class="i-Printer"></i> {{ $t("print") }}
+              <lucide-icon name="printer" /> {{ $t("print") }}
             </b-button>
           </div>
           <template slot="table-row" slot-scope="props">
@@ -273,7 +273,8 @@ import { mapGetters } from "vuex";
 import VueApexCharts from "vue-apexcharts";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 const StatTile = {
@@ -293,7 +294,7 @@ const StatTile = {
       },
       [
         h("div", { class: "stat-inner" }, [
-          h("div", { class: "stat-icon" }, [h("i", { class: props.icon })]),
+          h("div", { class: "stat-icon" }, [h('lucide-icon', { props: { name: props.icon } })]),
           h("div", { class: "stat-content" }, [
             h("div", { class: "stat-label" }, props.label),
             h("div", { class: "stat-value" }, props.value),
@@ -364,6 +365,11 @@ export default {
 
   computed: {
     ...mapGetters(["currentUser"]),
+
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
 
     currency() {
       return (this.currentUser && this.currentUser.currency) || "";
@@ -843,7 +849,7 @@ export default {
     // to the existing toLocaleString behavior to preserve current behavior.
     formatPriceDisplay(number, dec) {
       try {
-        const decimals = Number.isInteger(dec) ? dec : 2;
+        const decimals = this.priceDecimals;
         // Convert to number first (handles strings like "1,234.56" or numbers)
         const n = this.toNumber(number);
         const key = this.price_format_key || getPriceFormatSetting({ store: this.$store });
@@ -869,7 +875,7 @@ export default {
           this.price_format_key = key;
         }
         const effectiveKey = key || null;
-        const formatted = formatPriceDisplayHelper(n, 2, effectiveKey);
+        const formatted = formatPriceDisplayHelper(n, this.priceDecimals, effectiveKey);
         return `${this.currency} ${formatted}`;
       } catch (e) {
         const n = this.toNumber(v);
@@ -956,3 +962,104 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+.rounded-xl {
+  border-radius: 1rem;
+}
+
+.shadow-soft {
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.btn-pill {
+  border-radius: 999px;
+}
+
+.w-280 {
+  width: 280px;
+  max-width: 100%;
+}
+
+.stat-card {
+  padding: 14px 16px;
+  min-height: 100px;
+  background: #fff;
+}
+
+.stat-inner {
+  display: flex;
+  align-items: center;
+}
+
+.stat-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: #f8f9fa;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 12px;
+}
+
+.stat-icon i {
+  font-size: 22px;
+}
+
+.stat-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #666;
+}
+
+.stat-value {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: #333;
+}
+
+.theme-blue .stat-icon {
+  color: #0b5fff;
+}
+
+.theme-teal .stat-icon {
+  color: #138f7a;
+}
+
+.theme-indigo .stat-icon {
+  color: #3949ab;
+}
+
+.theme-green .stat-icon {
+  color: #2e7d32;
+}
+
+.date-range-filter {
+  min-width: 240px;
+}
+
+.date-btn {
+  display: inline-flex;
+  align-items: center;
+}
+
+@media (max-width: 575.98px) {
+  .date-range-filter {
+    width: 100%;
+  }
+
+  .daterangepicker {
+    left: 0 !important;
+    right: 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+  }
+
+  .daterangepicker .ranges,
+  .daterangepicker .drp-calendar {
+    float: none !important;
+    width: 100% !important;
+  }
+}
+</style>

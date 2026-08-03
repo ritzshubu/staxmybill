@@ -1,6 +1,6 @@
 <template>
   <!-- NEW FEATURE - SAFE ADDITION -->
-  <div class="main-content accounting-page">
+  <div class="main-content">
     <div class="d-flex align-items-center justify-content-between mb-3">
       <div>
         <h4 class="mb-1">{{ $t('Balance_Sheet_Title') }}</h4>
@@ -15,7 +15,7 @@
           <input v-model="to" type="date" class="form-control" />
         </div>
         <div class="col-md-6 mb-2 text-right">
-          <button class="btn btn-outline-primary" @click="fetch"><i class="i-Reload"></i> {{ $t('Refresh') }}</button>
+          <button class="btn btn-outline-primary" @click="fetch"><lucide-icon name="refresh-cw" /> {{ $t('Refresh') }}</button>
         </div>
       </div>
     </div>
@@ -50,7 +50,8 @@
 <script>
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../../utils/priceFormat";
 
 export default {
@@ -64,6 +65,12 @@ export default {
     };
   },
   created() { this.fetch(); },
+  computed: {
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
+  },
   methods: {
     async fetch() {
       try {
@@ -82,14 +89,19 @@ export default {
           this.price_format_key = key;
         }
         const effectiveKey = key || null;
-        return formatPriceDisplayHelper(n, 2, effectiveKey);
+        return formatPriceDisplayHelper(n, this.priceDecimals, effectiveKey);
       } catch (e) {
         const n = parseFloat(v || 0);
-        return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return n.toLocaleString(undefined, { minimumFractionDigits: this.priceDecimals, maximumFractionDigits: this.priceDecimals });
       }
     }
   }
 };
 </script>
+
+<style scoped>
+.kpi { border-left: 4px solid #663399; }
+</style>
+
 
 

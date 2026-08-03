@@ -46,8 +46,10 @@ class MyOrdersApiController extends Controller
                 'code' => $o->ref,
                 'status' => $o->status,
                 'total' => (float) $o->total,
+                'payment_method' => $o->payment_method ?? 'cod',
+                'payment_status' => $o->payment_status ?? 'pending',
                 'created_at' => optional($o->created_at)->toDateTimeString() ?: (string) $o->date,
-                'warehouse_name' => optional($o->warehouse)->name, // handy for UI
+                'warehouse_name' => optional($o->warehouse)->name,
             ];
         });
 
@@ -108,6 +110,8 @@ class MyOrdersApiController extends Controller
             'shipping' => 0.0,
             'discount' => 0.0,
             'total' => (float) $order->total,
+            'payment_method' => $order->payment_method ?? 'cod',
+            'payment_status' => $order->payment_status ?? 'pending',
 
             'items' => $order->items->map(function ($d) {
                 $name = optional($d->product)->name ?? ('#'.$d->product_id);

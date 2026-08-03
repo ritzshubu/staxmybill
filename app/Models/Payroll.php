@@ -13,6 +13,7 @@ class Payroll extends Model
 
     protected $fillable = [
         'user_id', 'date', 'employee_id', 'account_id', 'amount', 'payment_method_id', 'payment_status', 'Ref',
+        'receiver_account_number', 'payment_reference_number',
         'created_at', 'updated_at', 'deleted_at',
     ];
 

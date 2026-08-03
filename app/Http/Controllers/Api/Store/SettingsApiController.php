@@ -80,10 +80,15 @@ class SettingsApiController extends Controller
 
         $s->default_currency_id = $default_currency_id;
 
+        $pendingCustomersCount = \App\Models\EcommerceClient::where('status', 0)
+            ->whereNull('deleted_at')
+            ->count();
+
         return response()->json([
             'settings' => $s,
             'warehouses' => $warehouses,
             'currencies' => $currencies,
+            'pending_customers_count' => $pendingCustomersCount,
         ]);
     }
 
@@ -100,6 +105,13 @@ class SettingsApiController extends Controller
                 'enabled' => (int) filter_var($request->input('enabled'), FILTER_VALIDATE_BOOLEAN),
             ]);
         }
+        foreach (['registration_enabled', 'require_invite_code', 'require_admin_approval'] as $regField) {
+            if ($request->has($regField)) {
+                $request->merge([
+                    $regField => (int) filter_var($request->input($regField), FILTER_VALIDATE_BOOLEAN),
+                ]);
+            }
+        }
         if ($request->has('allow_overselling')) {
             $request->merge([
                 'allow_overselling' => (int) filter_var($request->input('allow_overselling'), FILTER_VALIDATE_BOOLEAN),
@@ -115,15 +127,25 @@ class SettingsApiController extends Controller
                 'hide_prices_for_guests' => (int) filter_var($request->input('hide_prices_for_guests'), FILTER_VALIDATE_BOOLEAN),
             ]);
         }
+        if ($request->has('show_stock')) {
+            $request->merge([
+                'show_stock' => (int) filter_var($request->input('show_stock'), FILTER_VALIDATE_BOOLEAN),
+            ]);
+        }
 
         // --- Validation ---
         $data = $request->validate([
             'enabled' => 'nullable|in:0,1',
+            'registration_enabled' => 'nullable|in:0,1',
+            'require_invite_code' => 'nullable|in:0,1',
+            'require_admin_approval' => 'nullable|in:0,1',
             'allow_overselling' => 'nullable|in:0,1',
             'hide_out_of_stock' => 'nullable|in:0,1',
             'hide_prices_for_guests' => 'nullable|in:0,1',
+            'show_stock' => 'nullable|in:0,1',
 
             'store_name' => 'nullable|string|max:190',
+            'theme' => 'nullable|string|in:default,real_estate',
             'primary_color' => 'nullable|string|max:20',
             'secondary_color' => 'nullable|string|max:20',
             'font_family' => 'nullable|string|max:100',
@@ -185,7 +207,7 @@ class SettingsApiController extends Controller
         $s = StoreSetting::first() ?: new StoreSetting;
 
         // --- Ensure storage directory exists ---
-        $targetDir = upload_public_path('store');
+        $targetDir = public_path('images/store');
         if (! File::exists($targetDir)) {
             File::makeDirectory($targetDir, 0755, true);
         }
@@ -211,7 +233,7 @@ class SettingsApiController extends Controller
                 ->encode($ext, 85)
                 ->save($targetDir.'/'.$filename);
 
-            $data['logo_path'] = upload_path('store').'/'.$filename;
+            $data['logo_path'] = 'images/store/'.$filename;
         }
 
         // --- FAVICON ---
@@ -235,7 +257,7 @@ class SettingsApiController extends Controller
                     ->save($targetDir.'/'.$filename);
             }
 
-            $data['favicon_path'] = upload_path('store').'/'.$filename;
+            $data['favicon_path'] = 'images/store/'.$filename;
         }
 
         // --- HERO IMAGE (1600x800 max) ---
@@ -255,7 +277,7 @@ class SettingsApiController extends Controller
                 ->encode($ext, 82)
                 ->save($targetDir.'/'.$filename);
 
-            $data['hero_image_path'] = upload_path('store').'/'.$filename;
+            $data['hero_image_path'] = 'images/store/'.$filename;
         }
 
         // ============================

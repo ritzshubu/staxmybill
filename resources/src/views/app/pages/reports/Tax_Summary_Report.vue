@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page p-2 p-md-4">
+  <div class="main-content p-2 p-md-4">
     <breadcumb :page="$t('Tax_Summary_Report')" :folder="$t('Reports')" />
 
     <!-- Toolbar -->
@@ -23,7 +23,7 @@
                 class="btn-pill date-btn"
                 :class="{ 'w-100': isMobile }"
               >
-                <i class="i-Calendar-4 mr-1"></i>
+                <lucide-icon class="mr-1" name="calendar-days" />
                 <span class="d-none d-sm-inline">
                   {{ fmt(picker.startDate) }} — {{ fmt(picker.endDate) }}
                 </span>
@@ -49,13 +49,13 @@
 
         <div class="ml-auto mb-2">
           <b-button variant="primary" class="btn-pill mr-2" @click="fetchReport">
-            <i class="i-Reload mr-1"></i> {{$t('Refresh')}}
+            <lucide-icon class="mr-1" name="refresh-cw" /> {{$t('Refresh')}}
           </b-button>
           <b-button variant="outline-secondary" class="btn-pill mr-2" @click="printTableOnly()">
-            <i class="i-Printer mr-1"></i>{{$t('print')}}
+            <lucide-icon class="mr-1" name="printer" />{{$t('print')}}
           </b-button>
           <b-button variant="success" class="btn-pill" @click="exportPDF">
-            <i class="i-File-PDF mr-1"></i> {{$t('Export_PDF')}}
+            <lucide-icon class="mr-1" name="file-text" /> {{$t('Export_PDF')}}
           </b-button>
         </div>
       </div>
@@ -139,7 +139,8 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
@@ -181,6 +182,10 @@ export default {
 
   computed: {
     ...mapGetters(["currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     currency(){ return (this.currentUser && this.currentUser.currency) || "USD"; },
 
     columns() {
@@ -243,7 +248,7 @@ export default {
           this.price_format_key = key;
         }
         const effectiveKey = key || null;
-        const formatted = formatPriceDisplayHelper(n, 2, effectiveKey);
+        const formatted = formatPriceDisplayHelper(n, this.priceDecimals, effectiveKey);
         return `${this.currency} ${formatted}`;
       } catch(e) {
         try {
@@ -336,8 +341,8 @@ export default {
         r.sale_id ?? '',
         r.date_time ?? '',
         r.user_name ?? '',
-        Number(r.taxable_base  || 0).toFixed(2),
-        Number(r.tax_collected || 0).toFixed(2),
+        Number(r.taxable_base  || 0).toFixed(this.priceDecimals),
+        Number(r.tax_collected || 0).toFixed(this.priceDecimals),
         fmtRate(r.effective_rate)
       ]));
 
@@ -365,8 +370,8 @@ export default {
         foot: [[
           { content: this.$t('Totals'), styles:{ font: 'Vazirmatn', fontStyle:'bold', halign: rtl ? 'right' : 'left' } },
           '', '',
-          { content: this.money ? this.money(tBase) : Number(tBase).toFixed(2), styles:{ halign:'right', fontStyle:'bold' } },
-          { content: this.money ? this.money(tTax)  : Number(tTax).toFixed(2),  styles:{ halign:'right', fontStyle:'bold' } },
+          { content: this.money ? this.money(tBase) : Number(tBase).toFixed(this.priceDecimals), styles:{ halign:'right', fontStyle:'bold' } },
+          { content: this.money ? this.money(tTax)  : Number(tTax).toFixed(this.priceDecimals),  styles:{ halign:'right', fontStyle:'bold' } },
           { content: overallRate != null ? fmtRate(overallRate) : '', styles:{ halign:'right', fontStyle:'bold' } }
         ]],
         margin: { left: marginX, right: marginX }
@@ -527,4 +532,27 @@ export default {
 };
 </script>
 
+<style scoped>
+.rounded-xl { border-radius:1rem; }
+.shadow-soft { box-shadow:0 12px 24px rgba(0,0,0,.06), 0 2px 6px rgba(0,0,0,.05); }
+.toolbar-card { background:#fff; }
+.btn-pill { border-radius:999px; }
 
+/* date-range responsiveness */
+.date-range-filter { min-width: 240px; }
+@media (max-width: 575.98px) {
+  .date-range-filter { width: 100%; }
+  .date-btn { justify-content: center; }
+  .daterangepicker {
+    left: 0 !important; right: 0 !important; margin: 0 !important;
+    width: 100vw !important; max-width: 100vw !important;
+  }
+  .daterangepicker .ranges, .daterangepicker .drp-calendar {
+    float: none !important; width: 100% !important;
+  }
+
+  /* Wrap quick range buttons into two columns */
+  .quick-ranges { display:flex !important; flex-wrap:wrap; width:100%; }
+  .quick-ranges .btn { flex:1 1 calc(50% - 6px); margin-bottom:6px; }
+}
+</style>

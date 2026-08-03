@@ -35,6 +35,7 @@ class DatabaseSeeder extends Seeder
             ReportQuestionsSeeder::class,
             EmailTemplatesForLanguagesSeeder::class,
             SmsTemplatesForLanguagesSeeder::class,
+            WhatsappTemplatesSeeder::class,
             TranslationSeeder::class,
         ]);
 

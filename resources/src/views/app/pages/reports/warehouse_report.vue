@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page">
+  <div class="main-content">
     <breadcumb :page="$t('Warehouse_report')" :folder="$t('Reports')"/>
     <div v-if="isLoading" class="loading_page spinner spinner-primary mr-3"></div>
 
@@ -20,16 +20,16 @@
 
     <b-row v-if="!isLoading">
       <b-col lg="3" md="6" sm="12" class="mb-3">
-        <StatTile icon="i-Full-Cart" :label="$t('Sales')" :value="formatPriceWithSymbol(currentUser && currentUser.currency, total.sales || 0, 2)" theme="blue" />
+        <StatTile icon="shopping-cart" :label="$t('Sales')" :value="formatPriceWithSymbol(currentUser && currentUser.currency, total.sales || 0, 2)" theme="blue" />
       </b-col>
       <b-col lg="3" md="6" sm="12" class="mb-3">
-        <StatTile icon="i-Checkout-Basket" :label="$t('Purchases')" :value="formatPriceWithSymbol(currentUser && currentUser.currency, total.purchases || 0, 2)" theme="teal" />
+        <StatTile icon="shopping-basket" :label="$t('Purchases')" :value="formatPriceWithSymbol(currentUser && currentUser.currency, total.purchases || 0, 2)" theme="teal" />
       </b-col>
       <b-col lg="3" md="6" sm="12" class="mb-3">
-        <StatTile icon="i-Turn-Left" :label="$t('PurchasesReturn')" :value="formatPriceWithSymbol(currentUser && currentUser.currency, total.ReturnPurchase || 0, 2)" theme="orange" />
+        <StatTile icon="corner-up-left" :label="$t('PurchasesReturn')" :value="formatPriceWithSymbol(currentUser && currentUser.currency, total.ReturnPurchase || 0, 2)" theme="orange" />
       </b-col>
       <b-col lg="3" md="6" sm="12" class="mb-3">
-        <StatTile icon="i-Turn-Right" :label="$t('SalesReturn')" :value="formatPriceWithSymbol(currentUser && currentUser.currency, total.ReturnSale || 0, 2)" theme="purple" />
+        <StatTile icon="corner-up-right" :label="$t('SalesReturn')" :value="formatPriceWithSymbol(currentUser && currentUser.currency, total.ReturnSale || 0, 2)" theme="purple" />
       </b-col>
     </b-row>
 
@@ -65,10 +65,10 @@
               >
                <div slot="table-actions" class="mt-2 mb-3">
                 <b-button @click="printTableOnly('quotations')" size="sm" variant="outline-secondary ripple m-1">
-                  <i class="i-Printer"></i> {{ $t("print") }}
+                  <lucide-icon name="printer" /> {{ $t("print") }}
                 </b-button>
                 <b-button @click="Quotation_PDF()" size="sm" variant="outline-success ripple m-1">
-                  <i class="i-File-Copy"></i> PDF
+                  <lucide-icon name="copy" /> PDF
                 </b-button>
               </div>
                 <template slot="table-row" slot-scope="props">
@@ -124,10 +124,10 @@
               >
                <div slot="table-actions" class="mt-2 mb-3">
                 <b-button @click="printTableOnly('sales')" size="sm" variant="outline-secondary ripple m-1">
-                  <i class="i-Printer"></i> {{ $t("print") }}
+                  <lucide-icon name="printer" /> {{ $t("print") }}
                 </b-button>
                 <b-button @click="Sales_PDF()" size="sm" variant="outline-success ripple m-1">
-                  <i class="i-File-Copy"></i> PDF
+                  <lucide-icon name="copy" /> PDF
                 </b-button>
               </div>
                 <template slot="table-row" slot-scope="props">
@@ -199,6 +199,86 @@
               </vue-good-table>
             </b-tab>
 
+            <!-- Purchases Table -->
+            <b-tab :title="$t('Purchases')">
+              <vue-good-table
+                mode="remote"
+                :columns="columns_purchases"
+                :totalRows="totalRows_purchases"
+                :rows="rows_purchases"
+                :group-options="{
+                  enabled: true,
+                  headerPosition: 'bottom',
+                }"
+                @on-page-change="PageChangePurchases"
+                @on-per-page-change="onPerPageChangePurchases"
+                @on-search="onSearch_Purchases"
+                :search-options="{
+                    placeholder: $t('Search_this_table'),
+                    enabled: true,
+                }"
+                :pagination-options="{
+                  enabled: true,
+                  mode: 'records',
+                  nextLabel: 'next',
+                  prevLabel: 'prev',
+                }"
+                styleClass="order-table vgt-table mt-2"
+              >
+               <div slot="table-actions" class="mt-2 mb-3">
+                <b-button @click="printTableOnly('purchases')" size="sm" variant="outline-secondary ripple m-1">
+                  <lucide-icon name="printer" /> {{ $t("print") }}
+                </b-button>
+                <b-button @click="Purchases_PDF()" size="sm" variant="outline-success ripple m-1">
+                  <lucide-icon name="copy" /> PDF
+                </b-button>
+              </div>
+                <template slot="table-row" slot-scope="props">
+                  <div v-if="props.column.field == 'statut'">
+                    <span
+                      v-if="props.row.statut == 'received'"
+                      class="badge badge-outline-success"
+                    >{{$t('Received')}}</span>
+                    <span
+                      v-else-if="props.row.statut == 'pending'"
+                      class="badge badge-outline-info"
+                    >{{$t('Pending')}}</span>
+                    <span v-else class="badge badge-outline-warning">{{$t('Ordered')}}</span>
+                  </div>
+                  <div v-else-if="props.column.field == 'payment_status'">
+                    <span
+                      v-if="props.row.payment_status == 'paid'"
+                      class="badge badge-outline-success"
+                    >{{$t('Paid')}}</span>
+                    <span
+                      v-else-if="props.row.payment_status == 'partial'"
+                      class="badge badge-outline-primary"
+                    >{{$t('partial')}}</span>
+                    <span v-else class="badge badge-outline-warning">{{$t('Unpaid')}}</span>
+                  </div>
+                  <span v-else-if="props.column.field == 'GrandTotal'">
+                    {{ formatPriceWithSymbol(currentUser && currentUser.currency, props.row.GrandTotal, 2) }}
+                  </span>
+                  <span v-else-if="props.column.field == 'paid_amount'">
+                    {{ formatPriceWithSymbol(currentUser && currentUser.currency, props.row.paid_amount, 2) }}
+                  </span>
+                  <span v-else-if="props.column.field == 'due'">
+                    {{ formatPriceWithSymbol(currentUser && currentUser.currency, props.row.due, 2) }}
+                  </span>
+                   <div v-else-if="props.column.field == 'Ref'">
+                    <router-link
+                      :to="'/app/purchases/detail/'+props.row.id"
+                    >
+                      <span class="ul-btn__text ml-1">{{props.row.Ref}}</span>
+                    </router-link>
+                  </div>
+                  <span v-else>
+                    {{ props.formattedRow[props.column.field] }}
+                  </span>
+                </template>
+              </vue-good-table>
+            </b-tab>
+
             <!-- Returns Sale Table -->
             <b-tab :title="$t('SalesReturn')">
               <vue-good-table
@@ -227,10 +307,10 @@
               >
                <div slot="table-actions" class="mt-2 mb-3">
                 <b-button @click="printTableOnly('returns_sale')" size="sm" variant="outline-secondary ripple m-1">
-                  <i class="i-Printer"></i> {{ $t("print") }}
+                  <lucide-icon name="printer" /> {{ $t("print") }}
                 </b-button>
                 <b-button @click="Sale_Return_PDF()" size="sm" variant="outline-success ripple m-1">
-                  <i class="i-File-Copy"></i> PDF
+                  <lucide-icon name="copy" /> PDF
                 </b-button>
               </div>
                 <template slot="table-row" slot-scope="props">
@@ -311,10 +391,10 @@
               >
                <div slot="table-actions" class="mt-2 mb-3">
                 <b-button @click="printTableOnly('returns_purchase')" size="sm" variant="outline-secondary ripple m-1">
-                  <i class="i-Printer"></i> {{ $t("print") }}
+                  <lucide-icon name="printer" /> {{ $t("print") }}
                 </b-button>
                 <b-button @click="Returns_Purchase_PDF()" size="sm" variant="outline-success ripple m-1">
-                  <i class="i-File-Copy"></i> PDF
+                  <lucide-icon name="copy" /> PDF
                 </b-button>
               </div>
                 <template slot="table-row" slot-scope="props">
@@ -395,10 +475,10 @@
               >
                <div slot="table-actions" class="mt-2 mb-3">
                 <b-button @click="printTableOnly('expenses')" size="sm" variant="outline-secondary ripple m-1">
-                  <i class="i-Printer"></i> {{ $t("print") }}
+                  <lucide-icon name="printer" /> {{ $t("print") }}
                 </b-button>
                 <b-button @click="Expense_PDF()" size="sm" variant="outline-success ripple m-1">
-                  <i class="i-File-Copy"></i> PDF
+                  <lucide-icon name="copy" /> PDF
                 </b-button>
               </div>
               <template slot="table-row" slot-scope="props">
@@ -444,7 +524,8 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
@@ -457,7 +538,7 @@ export default {
       render(h,{props}){
         return h('div',{class:['stat-card',`theme-${props.theme}`,'shadow-soft','rounded-xl']},[
           h('div',{class:'stat-inner'},[
-            h('div',{class:'stat-icon'},[ h('i',{class:[props.icon]}) ]),
+            h('div',{class:'stat-icon'},[ h('lucide-icon', { props: { name: props.icon } }) ]),
             h('div',{class:'stat-content'},[
               h('div',{class:'stat-label'},props.label),
               props.sub ? h('div',{class:'stat-sub text-muted'},props.sub) : null,
@@ -483,6 +564,7 @@ export default {
       apexValueExtra: [], // cost for tooltip
       totalRows_quotations: "",
       totalRows_sales: "",
+      totalRows_purchases: "",
       totalRows_Return_sale: "",
       totalRows_Return_purchase: "",
       totalRows_Expense: "",
@@ -490,13 +572,16 @@ export default {
       limit_returns_Sale: "10",
       limit_returns_Purchase: "10",
       limit_sales: "10",
+      limit_purchases: "10",
       limit_expenses: "10",
       search_quotation: "",
       search_sale: "",
+      search_purchase: "",
       search_expense: "",
       search_return_Sale: "",
       search_return_Purchase: "",
       sales_page: 1,
+      purchases_page: 1,
       quotations_page: 1,
       Return_sale_page: 1,
       Return_purchase_page: 1,
@@ -505,6 +590,8 @@ export default {
       Filter_warehouse: "",
       sales: [],
       rows_sales: [{ statut: '', children: [] }],
+      purchases: [],
+      rows_purchases: [{ statut: '', children: [] }],
       quotations: [],
       rows_quotations: [{ statut: '', children: [] }],
       warehouses: [],
@@ -527,6 +614,10 @@ export default {
 
   computed: {
     ...mapGetters(["currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     // ApexCharts options
     apexCountOptions() {
       return {
@@ -558,7 +649,7 @@ export default {
             formatter: (val, opts) => {
               const idx = opts && typeof opts.seriesIndex === 'number' ? opts.seriesIndex : -1;
               const extra = idx >= 0 ? (this.apexValueExtra[idx] || 0) : 0;
-              return `${this.$t('Stock_Value_by_Price') || 'Stock Value by Price'}: ${this.formatNumber(val, 2)}\n${this.$t('Stock_Value_by_Cost') || 'Stock Value by Cost'}: ${this.formatNumber(extra, 2)}`;
+              return `${this.$t('Stock_Value_by_Price') || 'Stock Value by Price'}: ${this.formatNumber(val, this.priceDecimals)}\n${this.$t('Stock_Value_by_Cost') || 'Stock Value by Cost'}: ${this.formatNumber(extra, this.priceDecimals)}`;
             }
           }
         }
@@ -675,6 +766,74 @@ export default {
           tdClass: "text-left",
           thClass: "text-left"
         },
+      ];
+    },
+    columns_purchases() {
+      return [
+        {
+          label: this.$t("date"),
+          field: "date",
+          tdClass: "text-left",
+          thClass: "text-left",
+          sortable: false
+        },
+        {
+          label: this.$t("Reference"),
+          field: "Ref",
+          tdClass: "text-left",
+          thClass: "text-left",
+          sortable: false
+        },
+        {
+          label: this.$t("Supplier"),
+          field: "provider_name",
+          tdClass: "text-left",
+          thClass: "text-left"
+        },
+        {
+          label: this.$t("warehouse"),
+          field: "warehouse_name",
+          tdClass: "text-left",
+          thClass: "text-left"
+        },
+        {
+          label: this.$t("Total"),
+          field: "GrandTotal",
+          headerField: this.sumPurchasesGrandTotal,
+          tdClass: "text-left",
+          thClass: "text-left",
+          sortable: false
+        },
+        {
+          label: this.$t("Paid"),
+          field: "paid_amount",
+          headerField: this.sumPurchasesPaidAmount,
+          tdClass: "text-left",
+          thClass: "text-left",
+          sortable: false
+        },
+        {
+          label: this.$t("Due"),
+          field: "due",
+          headerField: this.sumPurchasesDue,
+          tdClass: "text-left",
+          thClass: "text-left",
+          sortable: false
+        },
+        {
+          label: this.$t("Status"),
+          field: "statut",
+          tdClass: "text-left",
+          thClass: "text-left",
+          sortable: false
+        },
+        {
+          label: this.$t("PaymentStatus"),
+          field: "payment_status",
+          tdClass: "text-left",
+          thClass: "text-left",
+          sortable: false
+        }
       ];
     },
     columns_returns_sale() {
@@ -946,8 +1105,8 @@ export default {
           footerTotals = { GrandTotal: this.sumQuotationsGrandTotal(this.rows_quotations[0]) };
           break;
         case 'sales':
-          rowsData = (this.rows_sales && this.rows_sales[0] && this.rows_sales[0].children) 
-            ? this.rows_sales[0].children 
+          rowsData = (this.rows_sales && this.rows_sales[0] && this.rows_sales[0].children)
+            ? this.rows_sales[0].children
             : (this.sales || []);
           columns = this.columns_sales;
           title = `${this.$t("Reports")} / ${this.$t("Warehouse_report")} / ${this.$t("Sales")}`;
@@ -955,6 +1114,18 @@ export default {
             GrandTotal: this.sumSalesGrandTotal(this.rows_sales[0]),
             paid_amount: this.sumSalesPaidAmount(this.rows_sales[0]),
             due: this.sumSalesDue(this.rows_sales[0])
+          };
+          break;
+        case 'purchases':
+          rowsData = (this.rows_purchases && this.rows_purchases[0] && this.rows_purchases[0].children)
+            ? this.rows_purchases[0].children
+            : (this.purchases || []);
+          columns = this.columns_purchases;
+          title = `${this.$t("Reports")} / ${this.$t("Warehouse_report")} / ${this.$t("Purchases")}`;
+          footerTotals = {
+            GrandTotal: this.sumPurchasesGrandTotal(this.rows_purchases[0]),
+            paid_amount: this.sumPurchasesPaidAmount(this.rows_purchases[0]),
+            due: this.sumPurchasesDue(this.rows_purchases[0])
           };
           break;
         case 'returns_sale':
@@ -1222,6 +1393,38 @@ export default {
       pdf.save('Sale_List.pdf');
     },
 
+      //----------------------------------- Purchases PDF ------------------------------\\
+    Purchases_PDF() {
+      const pdf = new jsPDF('p','pt');
+      const fontPath = '/fonts/Vazirmatn-Bold.ttf';
+      try { pdf.addFont(fontPath,'Vazirmatn','normal'); pdf.addFont(fontPath,'Vazirmatn','bold'); } catch(e){}
+      pdf.setFont('Vazirmatn','normal');
+
+      const headers = [ this.$t('date'), this.$t('Reference'), this.$t('Supplier'), this.$t('warehouse'), this.$t('Status'), this.$t('Total'), this.$t('Paid'), this.$t('Due'), this.$t('PaymentStatus') ];
+      const body = (this.purchases||[]).map(r=>[ r.date, r.Ref, r.provider_name, r.warehouse_name, r.statut, r.GrandTotal, r.paid_amount, r.due, r.payment_status ]);
+
+      const marginX = 40; const rtl = (this.$i18n && ['ar','fa','ur','he'].includes(this.$i18n.locale)) || (typeof document!=='undefined' && document.documentElement.dir==='rtl');
+
+      autoTable(pdf, {
+        head:[headers], body, startY:110, theme:'striped', margin:{left:marginX,right:marginX},
+        styles:{ font:'Vazirmatn', fontSize:9, cellPadding:4, halign: rtl?'right':'left', textColor:33 },
+        headStyles:{ font:'Vazirmatn', fontStyle:'bold', fillColor:[26,86,219], textColor:255 },
+        alternateRowStyles:{ fillColor:[245,247,250] },
+        columnStyles:{ 5:{halign:'right'}, 6:{halign:'right'}, 7:{halign:'right'} },
+        didDrawPage:(d)=>{
+          const pageW = pdf.internal.pageSize.getWidth(); const pageH = pdf.internal.pageSize.getHeight();
+          pdf.setFillColor(26,86,219); pdf.rect(0,0,pageW,60,'F'); pdf.setTextColor(255); pdf.setFont('Vazirmatn','bold'); pdf.setFontSize(16);
+          const title = 'Purchase List';
+          rtl ? pdf.text(title, pageW - marginX, 38, { align:'right' }) : pdf.text(title, marginX, 38);
+          pdf.setTextColor(33); pdf.setFontSize(8);
+          const pn = `${d.pageNumber} / ${pdf.internal.getNumberOfPages()}`;
+          rtl ? pdf.text(pn, marginX, pageH - 14, { align: 'left' }) : pdf.text(pn, pageW - marginX, pageH - 14, { align: 'right' });
+        }
+      });
+
+      pdf.save('Purchase_List.pdf');
+    },
+
       //------------------------------------- Quotations PDF -------------------------\\
     Quotation_PDF() {
       var self = this;
@@ -1283,7 +1486,7 @@ export default {
     // to the existing toLocaleString behavior to preserve current behavior.
     formatPriceDisplay(number, dec) {
       try {
-        const decimals = Number.isInteger(dec) ? dec : 2;
+        const decimals = this.priceDecimals;
         const n = Number(number || 0);
         const key = this.price_format_key || getPriceFormatSetting({ store: this.$store });
         if (key) {
@@ -1354,6 +1557,49 @@ export default {
     },
 
     sumSalesDue(rowObj) {
+      if (!rowObj || !Array.isArray(rowObj.children)) {
+        return this.formatPriceWithSymbol(this.currentUser && this.currentUser.currency, 0, 2);
+      }
+      let sum = 0;
+      for (let i = 0; i < rowObj.children.length; i++) {
+        const value = Number(rowObj.children[i].due) || 0;
+        if (Number.isFinite(value)) {
+          sum += value;
+        }
+      }
+      return this.formatPriceWithSymbol(this.currentUser && this.currentUser.currency, sum, 2);
+    },
+
+    // Group footer helpers for vue-good-table - Purchases
+    sumPurchasesGrandTotal(rowObj) {
+      if (!rowObj || !Array.isArray(rowObj.children)) {
+        return this.formatPriceWithSymbol(this.currentUser && this.currentUser.currency, 0, 2);
+      }
+      let sum = 0;
+      for (let i = 0; i < rowObj.children.length; i++) {
+        const value = parseFloat(rowObj.children[i].GrandTotal || 0);
+        if (Number.isFinite(value)) {
+          sum += value;
+        }
+      }
+      return this.formatPriceWithSymbol(this.currentUser && this.currentUser.currency, sum, 2);
+    },
+
+    sumPurchasesPaidAmount(rowObj) {
+      if (!rowObj || !Array.isArray(rowObj.children)) {
+        return this.formatPriceWithSymbol(this.currentUser && this.currentUser.currency, 0, 2);
+      }
+      let sum = 0;
+      for (let i = 0; i < rowObj.children.length; i++) {
+        const value = parseFloat(rowObj.children[i].paid_amount || 0);
+        if (Number.isFinite(value)) {
+          sum += value;
+        }
+      }
+      return this.formatPriceWithSymbol(this.currentUser && this.currentUser.currency, sum, 2);
+    },
+
+    sumPurchasesDue(rowObj) {
       if (!rowObj || !Array.isArray(rowObj.children)) {
         return this.formatPriceWithSymbol(this.currentUser && this.currentUser.currency, 0, 2);
       }
@@ -1476,6 +1722,7 @@ export default {
       }
       this.Get_Reports();
       this.Get_Sales(1);
+      this.Get_Purchases(1);
       this.Get_Quotations(1);
       this.Get_Returns_Sale(1);
       this.Get_Returns_Purchase(1);
@@ -1543,6 +1790,47 @@ export default {
             this.isLoading = false;
           }, 500);
         });
+    },
+
+    //--------------------------- Purchases Event Page Change  -------------\\
+    PageChangePurchases({ currentPage }) {
+      if (this.purchases_page !== currentPage) {
+        this.Get_Purchases(currentPage);
+      }
+    },
+
+    //--------------------------- Limit Page Purchases -------------\\
+    onPerPageChangePurchases({ currentPerPage }) {
+      if (this.limit_purchases !== currentPerPage) {
+        this.limit_purchases = currentPerPage;
+        this.Get_Purchases(1);
+      }
+    },
+
+    onSearch_Purchases(value) {
+      this.search_purchase = value.searchTerm;
+      this.Get_Purchases(1);
+    },
+
+    //--------------------------- Get purchases By warehouse -------------\\
+    Get_Purchases(page) {
+      axios
+        .get(
+          "report/purchases_warehouse?page=" +
+            page +
+            "&limit=" +
+            this.limit_purchases +
+            "&warehouse_id=" +
+            this.Filter_warehouse +
+            "&search=" +
+            this.search_purchase
+        )
+        .then(response => {
+          this.purchases = response.data.purchases;
+          this.totalRows_purchases = response.data.totalRows;
+          this.rows_purchases[0].children = this.purchases;
+        })
+        .catch(response => {});
     },
 
     //--------------------------- Event Page Change -------------\\
@@ -1749,6 +2037,7 @@ export default {
     this.report_with_apex();
     this.Get_Reports();
     this.Get_Sales(1);
+    this.Get_Purchases(1);
     this.Get_Quotations(1);
     this.Get_Returns_Sale(1);
     this.Get_Returns_Purchase(1);
@@ -1757,3 +2046,30 @@ export default {
 };
 </script>
 
+<style scoped>
+.rounded-xl { border-radius: 1rem; }
+.shadow-soft { box-shadow: 0 12px 24px rgba(0,0,0,0.06), 0 2px 6px rgba(0,0,0,0.05); }
+
+.stat-card {
+  background: linear-gradient(135deg, var(--gradA,#f7f9ff), var(--gradB,#ffffff));
+  padding:14px 16px; min-height:110px; position:relative;
+}
+.stat-inner { display:flex; align-items:center; }
+.stat-icon {
+  width:48px; height:48px; border-radius:12px; margin-right:12px;
+  display:flex; align-items:center; justify-content:center;
+  background: rgba(255,255,255,0.75);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 1px 2px rgba(0,0,0,0.05);
+}
+.stat-icon i { font-size:22px; }
+.stat-label { font-size:.85rem; font-weight:600; }
+.stat-sub { font-size:.75rem; margin-top:-2px; }
+.stat-value { font-size:1.35rem; font-weight:700; line-height:1.2; margin-top:2px; }
+
+.theme-blue   { --gradA:#e6f0ff; --gradB:#ffffff; color:#0b5fff; }
+.theme-teal   { --gradA:#e6fbf6; --gradB:#ffffff; color:#138f7a; }
+.theme-indigo { --gradA:#eef0ff; --gradB:#ffffff; color:#3949ab; }
+.theme-green  { --gradA:#edf9ee; --gradB:#ffffff; color:#2e7d32; }
+.theme-orange { --gradA:#fff4e6; --gradB:#ffffff; color:#cc6b00; }
+.theme-purple { --gradA:#f5e6ff; --gradB:#ffffff; color:#6a2ecc; }
+</style>

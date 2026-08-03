@@ -37,7 +37,7 @@
                             <select name="plan_id" class="form-control" required>
                                 @foreach($plans as $p)
                                 <option value="{{ $p->id }}" {{ $subscription->plan_id == $p->id ? 'selected' : '' }}>
-                                    {{ $p->name }} — ${{ number_format($p->price, 2) }}/{{ __('super.plans.mo') }} · ${{ number_format($p->yearly_price, 2) }}/{{ __('super.plans.yr') }}{{ $p->is_private ? ' [Private]' : '' }}
+                                    {{ $p->name }} — {{ $currencySymbol }}{{ number_format($p->price, 2) }}/{{ __('super.plans.mo') }} · {{ $currencySymbol }}{{ number_format($p->yearly_price, 2) }}/{{ __('super.plans.yr') }}{{ $p->is_private ? ' [Private]' : '' }}
                                 </option>
                                 @endforeach
                             </select>

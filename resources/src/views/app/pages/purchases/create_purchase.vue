@@ -14,7 +14,7 @@
                   <qrcode-scanner
                     :qrbox="250" 
                     :fps="10" 
-                    class="qrcode-scanner-modal-host"
+                    style="width: 100%; height: calc(100vh - 56px);"
                     @result="onScan"
                   />
                 </b-modal>
@@ -166,7 +166,7 @@
                             :title="$t('Quick_Add_Supplier')"
                             class="category-add-btn"
                           >
-                            <i class="i-Add"></i>
+                            <lucide-icon name="plus" />
                           </b-button>
                         </b-input-group-append>
                       </b-input-group>
@@ -241,19 +241,22 @@
                         <tr v-if="details.length <=0">
                           <td colspan="9">{{$t('NodataAvailable')}}</td>
                         </tr>
-                        <tr v-for="detail in details">
+                        <template v-for="detail in details">
+                        <tr :key="'detail-'+detail.detail_id">
                           <td>{{detail.detail_id}}</td>
                           <td>
                             <span>{{detail.code}}</span>
                             <br>
                             <span class="badge badge-success">{{detail.name}}</span>
-                            <div v-if="detail.warehouse_location" class="text-muted mt-1 warehouse-location-hint">
+                            <div v-if="detail.warehouse_location" class="text-muted mt-1" style="font-size: 12px;">
                               {{ $t('Warehouse_Locations') }}: <strong>{{ detail.warehouse_location }}</strong>
                             </div>
-                            
+                            <div v-if="detail.is_batch_tracked" class="text-info mt-1" style="font-size: 12px;">
+                              <i class="fa fa-flask"></i> {{ $t('Track_Batches_Expiry') }}
+                            </div>
                           </td>
                           <td
-                          >{{currentUser.currency}} {{formatNumber(detail.Net_cost, 3)}}</td>
+                          >{{currentUser.currency}} {{formatNumber(detail.Net_cost, priceDecimals)}}</td>
                           <td>
                             <span
                               class="badge badge-outline-warning"
@@ -283,36 +286,370 @@
                               </b-input-group>
                             </div>
                           </td>
-                          <td>{{currentUser.currency}} {{formatNumber(detail.DiscountNet * detail.quantity, 2)}}</td>
-                          <td>{{currentUser.currency}} {{formatNumber(detail.taxe * detail.quantity, 2)}}</td>
-                          <td>{{currentUser.currency}} {{detail.subtotal.toFixed(2)}}</td>
+                          <td>{{currentUser.currency}} {{formatNumber(detail.DiscountNet * detail.quantity, priceDecimals)}}</td>
+                          <td>{{currentUser.currency}} {{formatNumber(detail.taxe * detail.quantity, priceDecimals)}}</td>
+                          <td>{{currentUser.currency}} {{detail.subtotal.toFixed(priceDecimals)}}</td>
                           <td>
-                            <i v-if="currentUserPermissions && currentUserPermissions.includes('edit_product_purchase')"
-                             @click="Modal_Updat_Detail(detail)" class="i-Edit text-25 text-success"></i>
-                            <i @click="delete_Product_Detail(detail.detail_id)" class="i-Close-Window text-25 text-danger"></i>
+                            <lucide-icon class="text-25 text-success" name="pencil" v-if="currentUserPermissions && currentUserPermissions.includes('edit_product_purchase')" @click="Modal_Updat_Detail(detail)" />
+                            <lucide-icon class="text-25 text-danger" name="x" @click="delete_Product_Detail(detail.detail_id)" />
                           </td>
                         </tr>
+                        <tr v-if="detail.is_batch_tracked" :key="'batches-'+detail.detail_id" :style="{ background: 'transparent' }">
+                          <td colspan="9" :style="{ padding: '0 8px 16px 8px', border: 'none' }">
+                            <div
+                              :style="{
+                                background: 'linear-gradient(135deg, #f0f9ff 0%, #eef2ff 100%)',
+                                border: '1px solid #e0e7ff',
+                                borderLeft: '4px solid #6366f1',
+                                borderRadius: '10px',
+                                padding: '14px 18px',
+                                boxShadow: '0 1px 3px rgba(15,23,42,0.04)'
+                              }"
+                            >
+                              <!-- Header -->
+                              <div
+                                :style="{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  marginBottom: '12px',
+                                  flexWrap: 'wrap',
+                                  gap: '8px'
+                                }"
+                              >
+                                <div :style="{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }">
+                                  <div
+                                    :style="{
+                                      width: '32px', height: '32px',
+                                      borderRadius: '8px',
+                                      background: '#6366f1',
+                                      color: '#fff',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                      boxShadow: '0 2px 6px rgba(99,102,241,0.35)'
+                                    }"
+                                  >
+                                    <lucide-icon name="receipt-text" :style="{ fontSize: '16px' }" />
+                                  </div>
+                                  <div>
+                                    <div :style="{ fontSize: '14px', fontWeight: '700', color: '#1e293b', lineHeight: '1.1' }">
+                                      {{ $t('Batches') }}
+                                    </div>
+                                    <div :style="{ fontSize: '11px', color: '#64748b', marginTop: '2px' }">
+                                      {{ (detail.batches || []).length }} {{ $t('items') || 'items' }}
+                                      <span v-if="(detail.batches || []).length" :style="{ marginLeft: '6px' }">
+                                        · {{ $t('Total') }}: <strong :style="{ color: '#0f172a' }">{{ formatNumber(batchTotalQty(detail), 2) }}</strong>
+                                        / {{ formatNumber(detail.quantity || 0, 2) }}
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  @click="add_batch(detail)"
+                                  :style="{
+                                    background: '#6366f1',
+                                    color: '#fff',
+                                    border: 'none',
+                                    padding: '7px 14px',
+                                    borderRadius: '8px',
+                                    fontSize: '12px',
+                                    fontWeight: '600',
+                                    cursor: 'pointer',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    boxShadow: '0 2px 6px rgba(99,102,241,0.25)',
+                                    transition: 'all 0.2s'
+                                  }"
+                                  onmouseover="this.style.background='#4f46e5'; this.style.transform='translateY(-1px)'"
+                                  onmouseout="this.style.background='#6366f1'; this.style.transform='translateY(0)'"
+                                >
+                                  <lucide-icon name="plus" /> {{ $t('Add') }}
+                                </button>
+                              </div>
+
+                              <!-- Batches table -->
+                              <div v-if="(detail.batches || []).length" :style="{ background: '#ffffff', borderRadius: '8px', overflow: 'hidden', border: '1px solid #e2e8f0' }">
+                                <table :style="{ width: '100%', marginBottom: '0', borderCollapse: 'separate', borderSpacing: '0', fontSize: '12px' }">
+                                  <thead>
+                                    <tr>
+                                      <th :style="batchThStyle">{{ $t('Batch_No') }}</th>
+                                      <th :style="batchThStyle">{{ $t('Expiry_Date') }}</th>
+                                      <th :style="batchThStyle">{{ $t('Mfg_Date') }}</th>
+                                      <th :style="{ ...batchThStyle, textAlign: 'right' }">{{ $t('quantity') }}</th>
+                                      <th :style="{ ...batchThStyle, textAlign: 'right' }">{{ $t('cost') }}</th>
+                                      <th :style="{ ...batchThStyle, width: '40px', textAlign: 'center' }"></th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    <tr v-for="(b, bIdx) in detail.batches" :key="'b-'+detail.detail_id+'-'+bIdx" :style="{ background: bIdx % 2 === 0 ? '#ffffff' : '#fafbff' }">
+                                      <td :style="batchTdStyle">
+                                        <b-form-input size="sm" v-model="b.batch_no" :placeholder="$t('Batch_No')" :style="batchInputStyle" />
+                                      </td>
+                                      <td :style="batchTdStyle">
+                                        <b-form-input size="sm" type="date" v-model="b.expiry_date" :style="batchInputStyle" />
+                                      </td>
+                                      <td :style="batchTdStyle">
+                                        <b-form-input size="sm" type="date" v-model="b.mfg_date" :style="batchInputStyle" />
+                                      </td>
+                                      <td :style="batchTdStyle">
+                                        <b-form-input
+                                          size="sm"
+                                          type="text"
+                                          inputmode="decimal"
+                                          lang="en"
+                                          pattern="[0-9]*[.,]?[0-9]*"
+                                          :value="b.qty"
+                                          @input="val => onBatchNumberInput(b, 'qty', val)"
+                                          :style="{ ...batchInputStyle, textAlign: 'right', fontWeight: '600' }"
+                                        />
+                                      </td>
+                                      <td :style="batchTdStyle">
+                                        <b-form-input
+                                          size="sm"
+                                          type="text"
+                                          inputmode="decimal"
+                                          lang="en"
+                                          pattern="[0-9]*[.,]?[0-9]*"
+                                          :value="b.unit_cost"
+                                          @input="val => onBatchNumberInput(b, 'unit_cost', val)"
+                                          :style="{ ...batchInputStyle, textAlign: 'right' }"
+                                        />
+                                      </td>
+                                      <td :style="{ ...batchTdStyle, textAlign: 'center' }">
+                                        <button
+                                          type="button"
+                                          @click="remove_batch(detail, bIdx)"
+                                          :style="{
+                                            width: '28px', height: '28px',
+                                            borderRadius: '6px',
+                                            border: '1px solid #fecaca',
+                                            background: '#fef2f2',
+                                            color: '#dc2626',
+                                            cursor: 'pointer',
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            transition: 'all 0.2s'
+                                          }"
+                                          onmouseover="this.style.background='#dc2626'; this.style.color='#fff'; this.style.borderColor='#dc2626'"
+                                          onmouseout="this.style.background='#fef2f2'; this.style.color='#dc2626'; this.style.borderColor='#fecaca'"
+                                        >
+                                          <lucide-icon name="x" />
+                                        </button>
+                                      </td>
+                                    </tr>
+                                  </tbody>
+                                </table>
+                              </div>
+
+                              <!-- Empty state -->
+                              <div
+                                v-else
+                                :style="{
+                                  background: '#ffffff',
+                                  border: '1px dashed #cbd5e1',
+                                  borderRadius: '8px',
+                                  padding: '24px 16px',
+                                  textAlign: 'center',
+                                  color: '#64748b'
+                                }"
+                              >
+                                <div :style="{ fontSize: '24px', marginBottom: '6px', opacity: '0.5' }">
+                                  <lucide-icon name="inbox" />
+                                </div>
+                                <div :style="{ fontSize: '13px', fontWeight: '500' }">
+                                  {{ $t('NodataAvailable') }}
+                                </div>
+                                <div :style="{ fontSize: '11px', marginTop: '4px', opacity: '0.8' }">
+                                  {{ $t('Click_Add_To_Start') || 'Click "Add" to create a batch' }}
+                                </div>
+                              </div>
+
+                              <!-- Mismatch warning -->
+                              <div
+                                v-if="batchQtyMismatch(detail)"
+                                :style="{
+                                  marginTop: '10px',
+                                  background: '#fef2f2',
+                                  border: '1px solid #fecaca',
+                                  borderLeft: '3px solid #dc2626',
+                                  color: '#991b1b',
+                                  padding: '8px 12px',
+                                  borderRadius: '6px',
+                                  fontSize: '12px',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '8px'
+                                }"
+                              >
+                                <lucide-icon name="alert-triangle" :style="{ color: '#dc2626', fontSize: '14px' }" />
+                                <span>{{ $t('Batch_Qty_Mismatch') }}</span>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+
+                        <!-- Serial / IMEI entry sub-row -->
+                        <tr v-if="detail.is_imei" :key="'serials-'+detail.detail_id" :style="{ background: 'transparent' }">
+                          <td colspan="9" :style="{ padding: '0 8px 16px 8px', border: 'none' }">
+                            <div :style="{ background: '#f8fafc', border: '1px solid #e2e8f0', borderLeft: '4px solid #0ea5e9', borderRadius: '10px', padding: '14px 18px' }">
+                              <serial-numbers-field
+                                mode="entry"
+                                v-model="detail.serial_numbers"
+                                :required-count="detail.quantity"
+                              />
+                            </div>
+                          </td>
+                        </tr>
+                        </template>
                       </tbody>
                     </table>
                   </div>
                 </b-col>
 
-                <div class="offset-md-9 col-md-3 mt-4">
+                <div class="col-md-9 mt-4">
+                  <b-row>
+                    <!-- Extra Charges (Section 1) -->
+                    <b-col v-if="purchase_extra_charges_enabled" lg="6" md="6" sm="12" class="mb-3">
+                      <b-form-group :label="$t('Add_Other_Charges')">
+                        <div class="d-flex">
+                          <b-form-input
+                            type="text"
+                            v-model="new_charge.name"
+                            :placeholder="$t('Charge_Name')"
+                            class="mr-2"
+                          ></b-form-input>
+                          <b-form-input
+                            v-model.number="new_charge.amount"
+                            :placeholder="$t('Amount')"
+                            class="mr-2"
+                          ></b-form-input>
+                          <b-button variant="primary" @click="add_Extra_Charge">
+                            <lucide-icon name="plus" />
+                          </b-button>
+                        </div>
+                      </b-form-group>
+
+                      <b-form-group
+                        v-for="(charge, index) in extra_charges"
+                        :key="'charge_' + index"
+                        :label="charge.name_editing ? '' : charge.name"
+                      >
+                        <div class="d-flex align-items-center">
+                          <b-form-input
+                            v-if="charge.name_editing"
+                            type="text"
+                            v-model="charge.name"
+                            :placeholder="$t('Charge_Name')"
+                            class="mr-2"
+                          ></b-form-input>
+                          <b-input-group :append="currentUser.currency">
+                            <b-form-input
+                              v-model.number="charge.amount"
+                              @keyup="keyup_Extra_Charge(index)"
+                            ></b-form-input>
+                          </b-input-group>
+                          <a
+                            class="cursor-pointer ml-2 text-success"
+                            :title="charge.name_editing ? $t('submit') : 'Edit'"
+                            @click="toggle_Edit_Charge(index)"
+                          >
+                            <lucide-icon :name="charge.name_editing ? 'check' : 'pencil'" />
+                          </a>
+                          <a
+                            class="cursor-pointer ml-2 text-danger"
+                            title="Delete"
+                            @click="remove_Extra_Charge(index)"
+                          >
+                            <lucide-icon name="trash-2" />
+                          </a>
+                        </div>
+                      </b-form-group>
+                    </b-col>
+
+                    <!-- Custom Fields (Section 2) -->
+                    <b-col v-if="purchase_custom_fields_enabled" lg="6" md="6" sm="12" class="mb-3">
+                      <b-form-group :label="$t('Additional_Fields')">
+                        <div class="d-flex">
+                          <b-form-input
+                            type="text"
+                            v-model="new_field.name"
+                            :placeholder="$t('Field_Name')"
+                            class="mr-2"
+                          ></b-form-input>
+                          <b-form-input
+                            type="text"
+                            v-model="new_field.value"
+                            :placeholder="$t('Field_Value')"
+                            class="mr-2"
+                          ></b-form-input>
+                          <b-button variant="primary" @click="add_Custom_Field">
+                            <lucide-icon name="plus" />
+                          </b-button>
+                        </div>
+                      </b-form-group>
+
+                      <b-form-group
+                        v-for="(field, index) in custom_fields"
+                        :key="'field_' + index"
+                        :label="field.name_editing ? '' : field.name"
+                      >
+                        <div class="d-flex align-items-center">
+                          <b-form-input
+                            v-if="field.name_editing"
+                            type="text"
+                            v-model="field.name"
+                            :placeholder="$t('Field_Name')"
+                            class="mr-2"
+                          ></b-form-input>
+                          <b-form-input
+                            type="text"
+                            v-model="field.value"
+                            :placeholder="$t('Field_Value')"
+                          ></b-form-input>
+                          <a
+                            class="cursor-pointer ml-2 text-success"
+                            :title="field.name_editing ? $t('submit') : 'Edit'"
+                            @click="toggle_Edit_Field(index)"
+                          >
+                            <lucide-icon :name="field.name_editing ? 'check' : 'pencil'" />
+                          </a>
+                          <a
+                            class="cursor-pointer ml-2 text-danger"
+                            title="Delete"
+                            @click="remove_Custom_Field(index)"
+                          >
+                            <lucide-icon name="trash-2" />
+                          </a>
+                        </div>
+                      </b-form-group>
+                    </b-col>
+                  </b-row>
+                </div>
+
+                <div class="col-md-3 mt-4">
                   <table class="table table-striped table-sm">
                     <tbody>
                       <tr>
                         <td class="bold">{{$t('OrderTax')}}</td>
                         <td>
-                          <span>{{currentUser.currency}} {{purchase.TaxNet.toFixed(2)}} ({{formatNumber(purchase.tax_rate ,2)}} %)</span>
+                          <span>{{currentUser.currency}} {{purchase.TaxNet.toFixed(priceDecimals)}} ({{formatNumber(purchase.tax_rate ,2)}} %)</span>
                         </td>
                       </tr>
                       <tr>
                         <td class="bold">{{$t('Discount')}}</td>
-                        <td>{{currentUser.currency}} {{purchase.discount.toFixed(2)}}</td>
+                        <td>{{currentUser.currency}} {{purchase.discount.toFixed(priceDecimals)}}</td>
                       </tr>
                       <tr>
                         <td class="bold">{{$t('Shipping')}}</td>
-                        <td>{{currentUser.currency}} {{purchase.shipping.toFixed(2)}}</td>
+                        <td>{{currentUser.currency}} {{purchase.shipping.toFixed(priceDecimals)}}</td>
+                      </tr>
+                      <tr v-for="(charge, index) in extra_charges" :key="'sum_charge_' + index">
+                        <td class="bold">{{charge.name}}</td>
+                        <td>{{currentUser.currency}} {{(parseFloat(charge.amount) || 0).toFixed(priceDecimals)}}</td>
                       </tr>
                       <tr>
                         <td>
@@ -321,7 +658,7 @@
                         <td>
                           <span
                             class="font-weight-bold"
-                          >{{currentUser.currency}} {{GrandTotal.toFixed(2)}}</span>
+                          >{{currentUser.currency}} {{GrandTotal.toFixed(priceDecimals)}}</span>
                         </td>
                       </tr>
                     </tbody>
@@ -435,7 +772,21 @@
                 </b-col>
                 <b-col md="12">
                   <b-form-group>
-                    <b-button variant="primary" @click="Submit_Purchase" :disabled="SubmitProcessing"><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+                    <b-button
+                      variant="primary"
+                      @click="Submit_Purchase"
+                      :disabled="SubmitProcessing || hasBatchValidationErrors"
+                      :title="hasBatchValidationErrors ? $t('Batch_Qty_Mismatch') : ''"
+                    ><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
+                    <div v-if="hasBatchValidationErrors" class="text-danger mt-2" style="font-size: 13px;">
+                      <lucide-icon name="alert-triangle" style="vertical-align: middle; margin-right: 4px;" />
+                      <template v-if="firstBatchErrorDetail && (!firstBatchErrorDetail.batches || firstBatchErrorDetail.batches.length === 0)">
+                        {{ $t('Batch_Required_For_Item') || 'Add at least one batch for' }}: <strong>{{ firstBatchErrorDetail.name }}</strong>
+                      </template>
+                      <template v-else>
+                        {{ $t('Batch_Qty_Mismatch') }}
+                      </template>
+                    </div>
                     <div v-once class="typo__p" v-if="SubmitProcessing">
                       <div class="spinner sm spinner-primary mt-3"></div>
                     </div>
@@ -571,16 +922,7 @@
               </validation-provider>
             </b-col>
 
-            <!-- Imei or serial numbers -->
-              <b-col lg="12" md="12" sm="12" v-show="detail.is_imei">
-                <b-form-group :label="$t('Add_product_IMEI_Serial_number')">
-                  <b-form-input
-                    label="Add_product_IMEI_Serial_number"
-                    v-model="detail.imei_number"
-                    :placeholder="$t('Add_product_IMEI_Serial_number')"
-                  ></b-form-input>
-                </b-form-group>
-            </b-col>
+            <!-- Serial / IMEI numbers are captured inline in the order table (serial sub-row). -->
 
             <b-col md="12">
               <b-form-group>
@@ -601,6 +943,7 @@
 <script>
 import { mapActions, mapGetters } from "vuex";
 import NProgress from "nprogress";
+import { getPriceDecimals } from "../../../../utils/priceFormat";
 
 export default {
   metaInfo: {
@@ -612,6 +955,29 @@ export default {
       timer:null,
       search_input:'',
       product_filter:[],
+
+      // ——— Inline styles for batches section ———
+      batchThStyle: {
+        padding: '8px 10px',
+        background: '#f1f5f9',
+        borderBottom: '1px solid #e2e8f0',
+        fontSize: '10px',
+        fontWeight: '700',
+        color: '#475569',
+        textTransform: 'uppercase',
+        letterSpacing: '0.5px',
+        textAlign: 'left'
+      },
+      batchTdStyle: {
+        padding: '6px 10px',
+        borderBottom: '1px solid #f1f5f9',
+        verticalAlign: 'middle'
+      },
+      batchInputStyle: {
+        height: '30px',
+        fontSize: '12px',
+        padding: '4px 8px'
+      },
 
       isLoading: true,
       SubmitProcessing:false,
@@ -655,6 +1021,12 @@ export default {
       },
       total: 0,
       GrandTotal: 0,
+      extra_charges: [],
+      custom_fields: [],
+      new_charge: { name: "", amount: "" },
+      new_field: { name: "", value: "" },
+      purchase_extra_charges_enabled: false,
+      purchase_custom_fields_enabled: false,
       product: {
         id: "",
         code: "",
@@ -684,7 +1056,51 @@ export default {
     };
   },
   computed: {
-    ...mapGetters(["currentUserPermissions","currentUser"])
+    ...mapGetters(["currentUserPermissions","currentUser"]),
+
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
+
+    // Sum of the extra charges (included in the Grand Total)
+    ExtraChargesTotal() {
+      return this.extra_charges.reduce(
+        (sum, charge) => sum + (parseFloat(charge.amount) || 0),
+        0
+      );
+    },
+
+    // True if any batch-tracked line has missing batches or a qty mismatch
+    hasBatchValidationErrors() {
+      if (!Array.isArray(this.details)) return false;
+      return this.details.some(d => {
+        if (!d || !d.is_batch_tracked) return false;
+        if (!Array.isArray(d.batches) || d.batches.length === 0) return true;
+        return this.batchQtyMismatch(d);
+      });
+    },
+
+    // First detail that failed batch validation — used for the top-level banner
+    firstBatchErrorDetail() {
+      if (!Array.isArray(this.details)) return null;
+      return this.details.find(d => {
+        if (!d || !d.is_batch_tracked) return false;
+        if (!Array.isArray(d.batches) || d.batches.length === 0) return true;
+        return this.batchQtyMismatch(d);
+      }) || null;
+    },
+
+    // True if any serialized line's serial count doesn't match its quantity.
+    hasSerialValidationErrors() {
+      if (!Array.isArray(this.details)) return false;
+      return this.details.some(d => this.serialCountMismatch(d));
+    },
+
+    firstSerialErrorDetail() {
+      if (!Array.isArray(this.details)) return null;
+      return this.details.find(d => this.serialCountMismatch(d)) || null;
+    }
   },
 
   methods: {
@@ -703,6 +1119,23 @@ export default {
 
     //--- Submit Validate Create Purchase
     Submit_Purchase() {
+      // Block submission when any batch-tracked line has missing batches
+      // or batch quantities that don't sum to the line quantity.
+      if (this.hasBatchValidationErrors) {
+        const d = this.firstBatchErrorDetail;
+        const missing = d && (!Array.isArray(d.batches) || d.batches.length === 0);
+        const msg = missing
+          ? `${this.$t('Batch_Required_For_Item') || 'Add at least one batch for'}: ${d ? d.name : ''}`
+          : this.$t('Batch_Qty_Mismatch');
+        this.makeToast("danger", msg, this.$t("Failed"));
+        return;
+      }
+      // Block submission when a serialized line's serial count != quantity.
+      if (this.purchase.statut === 'received' && this.hasSerialValidationErrors) {
+        const d = this.firstSerialErrorDetail;
+        this.makeToast("danger", `${this.$t('Serials_Count_Mismatch')} ${d ? '(' + d.name + ')' : ''}`, this.$t("Failed"));
+        return;
+      }
       this.$refs.create_purchase.validate().then(success => {
         if (!success) {
           this.makeToast(
@@ -973,10 +1406,51 @@ export default {
       }
 
       this.details.push(this.product);
+    },
 
-      if(this.product.is_imei){
-        this.Modal_Updat_Detail(this.product);
+    //----------------------------------------- Batch helpers (pharmacy) ------------\\
+    add_batch(detail) {
+      if (!detail.batches) this.$set(detail, 'batches', []);
+      detail.batches.push({
+        batch_no: '',
+        expiry_date: '',
+        mfg_date: '',
+        qty: detail.batches.length === 0 ? Number(detail.quantity) || 0 : 0,
+        unit_cost: Number(detail.Unit_cost) || 0
+      });
+    },
+    // Locale-proof decimal input: allow digits + one separator, accept both "." and ","
+    onBatchNumberInput(batchRow, field, raw) {
+      let s = (raw == null ? '' : String(raw)).replace(',', '.');
+      // strip anything that isn't a digit or dot
+      s = s.replace(/[^0-9.]/g, '');
+      // keep only the first dot
+      const firstDot = s.indexOf('.');
+      if (firstDot !== -1) {
+        s = s.slice(0, firstDot + 1) + s.slice(firstDot + 1).replace(/\./g, '');
       }
+      // store the string so mid-typing "0." isn't lost; total helpers already coerce via Number()
+      this.$set(batchRow, field, s);
+    },
+    remove_batch(detail, idx) {
+      if (!detail.batches) return;
+      detail.batches.splice(idx, 1);
+    },
+    batchTotalQty(detail) {
+      if (!detail || !Array.isArray(detail.batches)) return 0;
+      return detail.batches.reduce((s, b) => s + (Number(b.qty) || 0), 0);
+    },
+    batchQtyMismatch(detail) {
+      if (!detail || !detail.is_batch_tracked) return false;
+      if (!Array.isArray(detail.batches) || detail.batches.length === 0) return false;
+      return Math.abs(this.batchTotalQty(detail) - (Number(detail.quantity) || 0)) > 0.0001;
+    },
+
+    //----------------------------------------- Serial helpers ---------------------\\
+    serialCountMismatch(detail) {
+      if (!detail || !detail.is_imei) return false;
+      const count = Array.isArray(detail.serial_numbers) ? detail.serial_numbers.length : 0;
+      return count !== Math.round(Number(detail.quantity) || 0);
     },
 
     //-----------------------------------Verified QTY ------------------------------\\
@@ -1050,11 +1524,75 @@ export default {
         (total_without_discount * this.purchase.tax_rate) / 100
       );
       this.GrandTotal = parseFloat(
-        total_without_discount + this.purchase.TaxNet + this.purchase.shipping
+        total_without_discount + this.purchase.TaxNet + this.purchase.shipping + this.ExtraChargesTotal
       );
 
-      var grand_total =  this.GrandTotal.toFixed(2);
+      var grand_total =  this.GrandTotal.toFixed(this.priceDecimals);
       this.GrandTotal = parseFloat(grand_total);
+    },
+
+    //---------------------------------- Extra Charges (Shipping & Other) ----------------------\\
+    add_Extra_Charge() {
+      if (!this.new_charge.name || String(this.new_charge.name).trim() === "") {
+        this.makeToast("warning", this.$t("Charge_Name"), this.$t("Warning"));
+        return;
+      }
+      this.extra_charges.push({
+        name: String(this.new_charge.name).trim(),
+        amount: parseFloat(this.new_charge.amount) || 0,
+        name_editing: false
+      });
+      this.new_charge = { name: "", amount: "" };
+      this.Calcul_Total();
+    },
+
+    remove_Extra_Charge(index) {
+      this.extra_charges.splice(index, 1);
+      this.Calcul_Total();
+    },
+
+    toggle_Edit_Charge(index) {
+      const charge = this.extra_charges[index];
+      if (charge.name_editing && (!charge.name || String(charge.name).trim() === "")) {
+        this.makeToast("warning", this.$t("Charge_Name"), this.$t("Warning"));
+        return;
+      }
+      charge.name_editing = !charge.name_editing;
+    },
+
+    keyup_Extra_Charge(index) {
+      const charge = this.extra_charges[index];
+      if (isNaN(charge.amount) || charge.amount === "") {
+        charge.amount = 0;
+      }
+      this.Calcul_Total();
+    },
+
+    //---------------------------------- Custom Fields (Weight / Text / Number) ----------------\\
+    add_Custom_Field() {
+      if (!this.new_field.name || String(this.new_field.name).trim() === "") {
+        this.makeToast("warning", this.$t("Field_Name"), this.$t("Warning"));
+        return;
+      }
+      this.custom_fields.push({
+        name: String(this.new_field.name).trim(),
+        value: this.new_field.value,
+        name_editing: false
+      });
+      this.new_field = { name: "", value: "" };
+    },
+
+    remove_Custom_Field(index) {
+      this.custom_fields.splice(index, 1);
+    },
+
+    toggle_Edit_Field(index) {
+      const field = this.custom_fields[index];
+      if (field.name_editing && (!field.name || String(field.name).trim() === "")) {
+        this.makeToast("warning", this.$t("Field_Name"), this.$t("Warning"));
+        return;
+      }
+      field.name_editing = !field.name_editing;
     },
 
     //-----------------------------------Delete Detail Product ------------------------------\\
@@ -1153,6 +1691,14 @@ export default {
             discount: this.purchase.discount?this.purchase.discount:0,
             shipping: this.purchase.shipping?this.purchase.shipping:0,
             GrandTotal: this.GrandTotal,
+            extra_charges: this.extra_charges.map(charge => ({
+              name: charge.name,
+              amount: parseFloat(charge.amount) || 0
+            })),
+            custom_fields: this.custom_fields.map(field => ({
+              name: field.name,
+              value: field.value
+            })),
             details: this.details
           })
           .then(response => {
@@ -1171,8 +1717,29 @@ export default {
           .catch(error => {
             // Complete the animation of theprogress bar.
             NProgress.done();
-            this.makeToast("danger", this.$t("InvalidData"), this.$t("Failed"));
             this.SubmitProcessing = false;
+
+            const data = error.response && error.response.data;
+            const errors = data && data.errors;
+            if (errors) {
+              const messages = Object.keys(errors).reduce((acc, key) => {
+                const value = errors[key];
+                return acc.concat(Array.isArray(value) ? value : [value]);
+              }, []);
+              this.$swal({
+                title: this.$t("Failed"),
+                html: messages.join("<br>"),
+                type: "error"
+              });
+            } else if (data && data.message) {
+              this.$swal({
+                title: this.$t("Failed"),
+                html: data.message,
+                type: "error"
+              });
+            } else {
+              this.makeToast("danger", this.$t("InvalidData"), this.$t("Failed"));
+            }
           });
       }
     },
@@ -1208,6 +1775,9 @@ export default {
         this.product.purchase_unit_id = response.data.purchase_unit_id;
         this.product.is_imei = response.data.is_imei;
         this.product.imei_number = '';
+        this.$set(this.product, 'serial_numbers', []);
+        this.product.is_batch_tracked = !!response.data.is_batch_tracked;
+        this.$set(this.product, 'batches', []);
         this.product.warehouse_location = response.data.warehouse_location
           ? (response.data.warehouse_location.name
               ? `${response.data.warehouse_location.code} - ${response.data.warehouse_location.name}`
@@ -1301,6 +1871,9 @@ export default {
         .then(response => {
           this.suppliers = response.data.suppliers;
           this.warehouses = response.data.warehouses;
+          // System Settings (Defaults tab) toggles for the two optional sections
+          this.purchase_extra_charges_enabled = response.data.purchase_extra_charges_enabled === true;
+          this.purchase_custom_fields_enabled = response.data.purchase_custom_fields_enabled === true;
           this.isLoading = false;
         })
         .catch(response => {
@@ -1332,31 +1905,36 @@ export default {
     cursor: pointer;
   }
 
-  /* ===== v-select in input-group ===== */
-  .category-input-group {
+  /* ===== v-select in input-group =====
+     A global rule (specificity 0,4,0) sets
+       .input-group:not(.input-group-sm):not(.input-group-lg) .btn { height: calc(1.5em + 0.7rem + 0px) }
+     Override only the button height (with !important to beat that 0,4,0
+     global selector) so the wrapped v-select lines up with its standalone
+     neighbors. */
+  .input-group.category-input-group {
     display: flex;
     align-items: stretch;
+    flex-wrap: nowrap;
   }
 
-  .category-input-group .v-select {
+  .input-group.category-input-group .v-select {
     flex: 1 1 auto;
     min-width: 0;
   }
 
-  .category-input-group .v-select .vs__dropdown-toggle {
+  .input-group.category-input-group .v-select .vs__dropdown-toggle {
     border-top-right-radius: 0;
     border-bottom-right-radius: 0;
-    height: 100%;
   }
 
-  .category-input-group .v-select .vs__dropdown-toggle,
-  .category-input-group .v-select .vs__dropdown-toggle .vs__selected-options {
-    height: 100%;
+  .input-group.category-input-group .input-group-append {
+    align-items: stretch;
   }
 
-  .category-add-btn {
+  .input-group.category-input-group .category-add-btn {
     border-top-left-radius: 0;
     border-bottom-left-radius: 0;
     white-space: nowrap;
+    height: calc(1.5em + 0.7rem + 0px) !important;
   }
 </style>

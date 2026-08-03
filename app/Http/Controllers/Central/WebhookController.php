@@ -104,6 +104,23 @@ class WebhookController extends Controller
             return;
         }
 
+        // The verified charge must cover the amount/currency we requested at
+        // checkout. A short-payment or currency mismatch must never provision.
+        $expectedAmount   = (float) ($registration->gateway_amount ?? 0);
+        $expectedCurrency = strtoupper((string) ($registration->gateway_currency ?? ''));
+        $paidAmount       = array_key_exists('amount', $result) && $result['amount'] !== null ? (float) $result['amount'] : null;
+        $paidCurrency     = strtoupper((string) ($result['currency'] ?? ''));
+
+        if ($expectedAmount > 0 && $paidAmount !== null && $paidAmount + 0.01 < $expectedAmount) {
+            Log::error("Webhook: Registration {$registration->id} paid amount {$paidAmount} is less than expected {$expectedAmount} — not provisioning.");
+            return;
+        }
+
+        if ($expectedCurrency !== '' && $paidCurrency !== '' && $paidCurrency !== $expectedCurrency) {
+            Log::error("Webhook: Registration {$registration->id} paid currency {$paidCurrency} does not match expected {$expectedCurrency} — not provisioning.");
+            return;
+        }
+
         $registration->update([
             'status'             => PendingRegistration::STATUS_PAID,
             'gateway_payment_id' => $result['gateway_payment_id'] ?? null,
@@ -144,6 +161,10 @@ class WebhookController extends Controller
 
         if (! empty($meta['admin_password_encrypted'])) {
             $tenantAttrs['admin_password_encrypted'] = $meta['admin_password_encrypted'];
+        }
+
+        if (! empty($meta['owner_phone'])) {
+            $tenantAttrs['owner_phone'] = $meta['owner_phone'];
         }
 
         $tenant = Tenant::create($tenantAttrs);
@@ -265,7 +286,7 @@ class WebhookController extends Controller
         if ($tenant) {
             EmailNotificationService::paymentFailed($tenant, [
                 '{{amount}}' => GeneralSetting::currencySymbol() . number_format((float) $payment->amount, 2),
-            ]);
+            ], $subscription);
         }
     }
 
@@ -346,6 +367,7 @@ class WebhookController extends Controller
             'paypal'      => $request->header('PAYPAL-TRANSMISSION-SIG', ''),
             'paystack'    => $request->header('X-Paystack-Signature', ''),
             'flutterwave' => $request->header('verif-hash', ''),
+            'mollie'      => '', // Mollie has no signature header; verified by re-fetching the payment
             default       => '',
         };
     }

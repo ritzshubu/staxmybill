@@ -460,7 +460,8 @@ class WooCommerceProductsSyncJob implements ShouldQueue
                 }
 
                 // Re-dispatch same job for next slice.
-                $queue = $this->syncJobId ? ('woocommerce-sync-'.(int) $this->syncJobId) : 'default';
+                // Fixed queue name so a static worker / Supervisor can process the next batch.
+                $queue = 'woocommerce-sync';
                 self::dispatch($this->progressKey, $this->onlyUnsynced, $this->syncJobId)
                     ->onConnection('database')
                     ->onQueue($queue);

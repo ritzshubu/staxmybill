@@ -8,7 +8,7 @@
 
       <b-col lg="3" md="6" sm="12">
         <b-card class="card-icon-bg card-icon-bg-primary   mb-30 text-center">
-          <i class="i-Add-Cart"></i>
+          <lucide-icon name="shopping-cart" />
           <div class="content">
             <p class="text-muted mt-2 mb-0">{{$t('Purchases')}}</p>
             <p class="text-primary text-24 line-height-1 mb-2">{{provider.total_purchase}}</p>
@@ -17,18 +17,18 @@
       </b-col>
       <b-col lg="3" md="6" sm="12">
         <b-card class="card-icon-bg card-icon-bg-primary   mb-30 text-center">
-          <i class="i-Financial"></i>
+          <lucide-icon name="trending-up" />
           <div class="content">
             <p class="text-muted mt-2 mb-0">{{$t('TotalAmount')}}</p>
             <p
               class="text-primary text-24 line-height-1 mb-2"
-            >{{currentUser.currency}} {{formatNumber(provider.total_amount ,2)}}</p>
+            >{{currentUser.currency}} {{formatNumber(provider.total_amount ,priceDecimals)}}</p>
           </div>
         </b-card>
       </b-col>
       <b-col lg="3" md="6" sm="12">
         <b-card class="card-icon-bg card-icon-bg-primary   mb-30 text-center">
-          <i class="i-Money-2"></i>
+          <lucide-icon name="banknote" />
           <div class="content">
             <p class="text-muted mt-2 mb-0">{{$t('TotalPaid')}}</p>
             <p
@@ -39,12 +39,12 @@
       </b-col>
       <b-col lg="3" md="6" sm="12">
         <b-card class="card-icon-bg card-icon-bg-primary   mb-30 text-center">
-          <i class="i-Money-Bag"></i>
+          <lucide-icon name="wallet" />
           <div class="content">
             <p class="text-muted mt-2 mb-0">{{$t('Due')}}</p>
             <p
               class="text-primary text-24 line-height-1 mb-2"
-            >{{currentUser.currency}} {{formatNumber((provider.due),2)}}</p>
+            >{{currentUser.currency}} {{formatNumber((provider.due),priceDecimals)}}</p>
           </div>
         </b-card>
       </b-col>
@@ -79,10 +79,10 @@
               >
                <div slot="table-actions" class="mt-2 mb-3">
                 <b-button @click="printTableOnly('purchases')" size="sm" variant="outline-secondary ripple m-1">
-                  <i class="i-Printer"></i> {{ $t("print") }}
+                  <lucide-icon name="printer" /> {{ $t("print") }}
                 </b-button>
                 <b-button @click="Purchase_PDF()" size="sm" variant="outline-success ripple m-1">
-                  <i class="i-File-Copy"></i> PDF
+                  <lucide-icon name="copy" /> PDF
                 </b-button>
               </div>
                 <template slot="table-row" slot-scope="props">
@@ -143,10 +143,10 @@
               >
                <div slot="table-actions" class="mt-2 mb-3">
                 <b-button @click="printTableOnly('returns')" size="sm" variant="outline-secondary ripple m-1">
-                  <i class="i-Printer"></i> {{ $t("print") }}
+                  <lucide-icon name="printer" /> {{ $t("print") }}
                 </b-button>
                 <b-button @click="Returns_Purchase_PDF()" size="sm" variant="outline-success ripple m-1">
-                  <i class="i-File-Copy"></i> PDF
+                  <lucide-icon name="copy" /> PDF
                 </b-button>
               </div>
                 <template slot="table-row" slot-scope="props">
@@ -211,10 +211,10 @@
               >
                <div slot="table-actions" class="mt-2 mb-3">
                 <b-button @click="printTableOnly('payments')" size="sm" variant="outline-secondary ripple m-1">
-                  <i class="i-Printer"></i> {{ $t("print") }}
+                  <lucide-icon name="printer" /> {{ $t("print") }}
                 </b-button>
                 <b-button @click="Payments_PDF()" size="sm" variant="outline-success ripple m-1">
-                  <i class="i-File-Copy"></i> PDF
+                  <lucide-icon name="copy" /> PDF
                 </b-button>
               </div>
               </vue-good-table>
@@ -232,7 +232,8 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
@@ -271,6 +272,10 @@ export default {
 
   computed: {
     ...mapGetters(["currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     columns_purchases() {
       return [
         {
@@ -596,7 +601,7 @@ export default {
     // to the existing formatNumber helper to preserve current behavior.
     formatPriceDisplay(number, dec) {
       try {
-        const decimals = Number.isInteger(dec) ? dec : 0;
+        const decimals = this.priceDecimals;
         const key = this.price_format_key || getPriceFormatSetting({ store: this.$store });
         if (key) {
           this.price_format_key = key;
@@ -635,11 +640,11 @@ export default {
       }
       
       // Build table header with all columns
-      let tableHTML = '<table class="report-html-export-table">';
+      let tableHTML = '<table style="width: 100%; border-collapse: collapse; font-size: 10px;">';
       tableHTML += '<thead><tr>';
       
       columns.forEach(col => {
-        tableHTML += `<th class="report-html-export-th">${col.label}</th>`;
+        tableHTML += `<th style="border: 1px solid #ddd; padding: 6px 8px; background-color: #f5f5f5; font-weight: bold; text-align: left;">${col.label}</th>`;
       });
       tableHTML += '</tr></thead><tbody>';
       
@@ -673,7 +678,7 @@ export default {
             cellValue = row[col.field] || '';
           }
           
-          tableHTML += `<td class="report-html-export-td">${cellValue}</td>`;
+          tableHTML += `<td style="border: 1px solid #ddd; padding: 6px 8px; text-align: left;">${cellValue}</td>`;
         });
         tableHTML += '</tr>';
       });

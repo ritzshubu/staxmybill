@@ -19,7 +19,7 @@
         >
           <div slot="table-actions" class="mt-2 mb-3">
             <b-button v-if="currentUserPermissions && currentUserPermissions.includes('commissions_add')" variant="primary" size="sm" @click="openModal()">
-              <i class="i-Add"></i> {{ $t('Add') }}
+              <lucide-icon name="plus" /> {{ $t('Add') }}
             </b-button>
           </div>
           <template slot="table-row" slot-scope="props">
@@ -30,8 +30,8 @@
               {{ props.row.user ? (props.row.user.firstname + ' ' + props.row.user.lastname).trim() || props.row.user.email : '—' }}
             </span>
             <span v-else-if="props.column.field === 'actions'">
-              <b-button v-if="currentUserPermissions && currentUserPermissions.includes('commissions_edit')" variant="link" size="sm" class="p-0 mr-2" @click="openModal(props.row)"><i class="i-Pen-2 text-success"></i></b-button>
-              <b-button v-if="currentUserPermissions && currentUserPermissions.includes('commissions_delete')" variant="link" size="sm" class="p-0" @click="confirmDelete(props.row)"><i class="i-Close-Window text-danger"></i></b-button>
+              <b-button v-if="currentUserPermissions && currentUserPermissions.includes('commissions_edit')" variant="link" size="sm" class="p-0 mr-2" @click="openModal(props.row)"><lucide-icon class="text-success" name="pen" /></b-button>
+              <b-button v-if="currentUserPermissions && currentUserPermissions.includes('commissions_delete')" variant="link" size="sm" class="p-0" @click="confirmDelete(props.row)"><lucide-icon class="text-danger" name="x" /></b-button>
             </span>
             <span v-else>{{ props.formattedRow[props.column.field] }}</span>
           </template>
@@ -91,9 +91,12 @@ export default {
     },
   },
   created() {
-    axios.get('users').then((res) => {
-      const list = (res.data.data || res.data).users || [];
+    axios.get('users_list_for_select').then((res) => {
+      const list = (res.data && res.data.users) || [];
       this.usersList = list.map(u => ({ id: u.id, label: ((u.firstname || '') + ' ' + (u.lastname || '')).trim() || u.username || u.email }));
+    }).catch((e) => {
+      this.usersList = [];
+      this.makeToast('danger', (e.response && e.response.data && e.response.data.message) || this.$t('Error') || 'Could not load users');
     });
     this.load();
   },

@@ -30,11 +30,20 @@ class TenantRegistrationController extends Controller
 
     public function register(Request $request)
     {
+        // The select box only offers public (active + not private) plans, and the
+        // empty option means "use the default starter plan". That empty default is
+        // only valid when a public starter actually exists — otherwise the user
+        // must explicitly pick a plan.
+        $hasPublicStarter = Plan::public()->where('slug', 'starter')->exists();
+
         $validated = $request->validate([
             'subdomain' => [
                 'required', 'string', 'min:2', 'max:63',
                 'regex:/^[a-z0-9][a-z0-9\-]*[a-z0-9]$|^[a-z0-9]$/',
                 function ($attribute, $value, $fail) {
+                    if (GeneralSetting::instance()->isSubdomainReserved($value)) {
+                        $fail(__('landing.subdomain_reserved'));
+                    }
                     if (Domain::where('domain', $value)->exists()) {
                         $fail('This subdomain is already taken.');
                     }
@@ -56,13 +65,23 @@ class TenantRegistrationController extends Controller
                 },
             ],
             'admin_password' => ['required', 'string', 'min:8', 'confirmed'],
-            'plan_id'        => ['nullable', 'exists:plans,id'],
+            'owner_phone'    => ['nullable', 'string', 'max:30', 'regex:/^[+0-9][0-9\s().-]{4,29}$/'],
+            'plan_id'        => [
+                $hasPublicStarter ? 'nullable' : 'required',
+                function ($attribute, $value, $fail) {
+                    if ($value !== null && $value !== '' && ! Plan::public()->whereKey($value)->exists()) {
+                        $fail(__('landing.plan_invalid'));
+                    }
+                },
+            ],
             'billing_cycle'  => ['nullable', 'in:monthly,yearly'],
+        ], [
+            'plan_id.required' => __('landing.plan_required'),
         ]);
 
-        $plan = $validated['plan_id']
-            ? Plan::findOrFail($validated['plan_id'])
-            : Plan::where('slug', 'starter')->first();
+        $plan = ! empty($validated['plan_id'])
+            ? Plan::public()->find($validated['plan_id'])
+            : Plan::public()->where('slug', 'starter')->first();
 
         if (! $plan) {
             return back()->withErrors(['plan_id' => 'No plans available. Please contact support.']);
@@ -91,6 +110,7 @@ class TenantRegistrationController extends Controller
                 'admin_email'              => $data['admin_email'],
                 'admin_password_hash'      => Hash::make($data['admin_password']),
                 'admin_password_encrypted' => Crypt::encryptString($data['admin_password']),
+                'owner_phone'              => $data['owner_phone'] ?? null,
                 'status'                   => $isShared ? Tenant::STATUS_PENDING : Tenant::STATUS_PROVISIONING,
             ]);
 
@@ -105,7 +125,7 @@ class TenantRegistrationController extends Controller
                 'plan_id'       => $plan->id,
                 'billing_cycle' => $billingCycle,
                 'amount'        => $plan->getPriceForCycle($billingCycle),
-                'currency'      => 'USD',
+                'currency'      => GeneralSetting::currencyCode(),
                 'status'        => $isShared ? 'pending' : ($isTrial ? TenantSubscription::STATUS_TRIAL : TenantSubscription::STATUS_ACTIVE),
                 'starts_at'     => $now,
                 'trial_ends_at' => $isTrial ? $now->copy()->addDays($trialDays) : null,
@@ -178,10 +198,15 @@ class TenantRegistrationController extends Controller
             'plan_id'             => $plan->id,
             'billing_cycle'       => $billingCycle,
             'amount'              => $plan->getPriceForCycle($billingCycle),
-            'currency'            => 'USD',
+            // Plan prices are in the platform's configured currency — storing a
+            // hardcoded 'USD' here made CurrencyConversionService treat e.g. NGN
+            // prices as USD and multiply them by the USD→NGN rate (~1500x),
+            // which blew past the gateways' per-transaction limits.
+            'currency'            => GeneralSetting::currencyCode(),
             'status'              => PendingRegistration::STATUS_PENDING,
             'metadata'            => [
                 'admin_password_encrypted' => Crypt::encryptString($data['admin_password']),
+                'owner_phone'              => $data['owner_phone'] ?? null,
             ],
         ]);
 
@@ -281,6 +306,24 @@ class TenantRegistrationController extends Controller
     {
         $registration = PendingRegistration::where('token', $token)->firstOrFail();
 
+        // Gateways redirect back here with a status when the user cancels or the
+        // charge fails (e.g. Flutterwave appends ?status=cancelled|failed to the
+        // redirect URL). In that case never show the provisioning page — reset
+        // the registration so it can be retried and send the user back to
+        // checkout. A successful payment is NEVER trusted from this parameter;
+        // it is always verified server-side (webhook or API verification).
+        $returnStatus = strtolower((string) $request->query('status', ''));
+        if (! $registration->tenant_id
+            && $registration->isPending()
+            && in_array($returnStatus, ['cancelled', 'canceled', 'failed'], true)
+        ) {
+            if ($registration->status === PendingRegistration::STATUS_PROCESSING) {
+                $registration->update(['status' => PendingRegistration::STATUS_PENDING]);
+            }
+
+            return redirect()->route('central.checkout', ['token' => $registration->token, 'cancelled' => 1]);
+        }
+
         if ($registration->tenant_id) {
             $tenant = Tenant::find($registration->tenant_id);
 
@@ -346,6 +389,19 @@ class TenantRegistrationController extends Controller
         }
 
         if ($registration->status === PendingRegistration::STATUS_FAILED) {
+            // Payment never succeeded (no paid_at): let the user retry from
+            // checkout instead of dead-ending on an error screen. A FAILED
+            // registration WITH paid_at means provisioning failed after
+            // payment — keep the error screen for that case.
+            if (! $registration->paid_at && ! $registration->tenant_id) {
+                $registration->update(['status' => PendingRegistration::STATUS_PENDING]);
+
+                return response()->json([
+                    'status'       => 'cancelled',
+                    'checkout_url' => route('central.checkout', ['token' => $registration->token, 'cancelled' => 1]),
+                ]);
+            }
+
             return response()->json([
                 'status'   => 'failed',
                 'error'    => __('central.PaymentFailedError'),
@@ -358,7 +414,7 @@ class TenantRegistrationController extends Controller
             && $registration->gateway
             && $registration->gateway_session_id
         ) {
-            $this->verifyPaymentWithGateway($registration);
+            $outcome = $this->verifyPaymentWithGateway($registration);
 
             // Re-read in case verification triggered provisioning
             $registration->refresh();
@@ -376,10 +432,29 @@ class TenantRegistrationController extends Controller
                     return response()->json($data);
                 }
             }
+
+            // The gateway reports the transaction as definitively failed,
+            // cancelled or abandoned — reset the registration so the user can
+            // retry, and send them back to the checkout page.
+            if ($outcome === 'failed' && ! $registration->tenant_id) {
+                if ($registration->status === PendingRegistration::STATUS_PROCESSING) {
+                    $registration->update(['status' => PendingRegistration::STATUS_PENDING]);
+                }
+
+                return response()->json([
+                    'status'       => 'cancelled',
+                    'checkout_url' => route('central.checkout', ['token' => $registration->token, 'cancelled' => 1]),
+                ]);
+            }
         }
 
+        // No tenant yet: either the payment is verified and provisioning is
+        // about to start, or we are still waiting for payment confirmation.
+        // Never report 'pending' here — the UI renders that as "payment
+        // received, awaiting admin approval", which is wrong for an
+        // unconfirmed payment.
         return response()->json([
-            'status'     => $registration->isPaid() ? 'provisioning' : 'pending',
+            'status'     => $registration->isPaid() ? 'provisioning' : 'processing',
             'tenant_url' => '',
         ]);
     }
@@ -415,7 +490,15 @@ class TenantRegistrationController extends Controller
         ];
     }
 
-    protected function verifyPaymentWithGateway(PendingRegistration $registration): void
+    /**
+     * Verify a processing payment directly with its gateway.
+     *
+     * Returns an outcome hint for the polling endpoint:
+     *  - 'paid'    → verified successful (provisioning was triggered)
+     *  - 'failed'  → the gateway reports a definitive failure/cancellation
+     *  - 'pending' → still awaiting completion (or verification unavailable)
+     */
+    protected function verifyPaymentWithGateway(PendingRegistration $registration): string
     {
         try {
             if ($registration->gateway === 'stripe') {
@@ -423,13 +506,40 @@ class TenantRegistrationController extends Controller
             } elseif ($registration->gateway === 'paypal') {
                 $this->verifyPaypalPayment($registration);
             } elseif ($registration->gateway === 'paystack') {
-                $this->verifyPaystackPayment($registration);
+                return $this->verifyPaystackPayment($registration);
             } elseif ($registration->gateway === 'flutterwave') {
-                $this->verifyFlutterwavePayment($registration);
+                return $this->verifyFlutterwavePayment($registration);
+            } elseif ($registration->gateway === 'mollie') {
+                $this->verifyMolliePayment($registration);
             }
         } catch (\Throwable $e) {
             Log::warning("Payment verification fallback failed for registration {$registration->id}: {$e->getMessage()}");
         }
+
+        return 'pending';
+    }
+
+    /**
+     * Guard against amount/currency tampering or short-payments: the verified
+     * gateway charge must cover the amount we asked for, in the currency we
+     * asked for. Amounts are compared in major units.
+     */
+    protected function paidAmountMatches(PendingRegistration $registration, ?float $paidAmount, ?string $paidCurrency): bool
+    {
+        $expectedAmount   = (float) ($registration->gateway_amount ?? 0);
+        $expectedCurrency = strtoupper((string) ($registration->gateway_currency ?? ''));
+
+        if ($expectedAmount > 0 && $paidAmount !== null && $paidAmount + 0.01 < $expectedAmount) {
+            Log::error("Registration {$registration->id}: paid amount {$paidAmount} is less than expected {$expectedAmount}.");
+            return false;
+        }
+
+        if ($expectedCurrency !== '' && ! empty($paidCurrency) && strtoupper($paidCurrency) !== $expectedCurrency) {
+            Log::error("Registration {$registration->id}: paid currency {$paidCurrency} does not match expected {$expectedCurrency}.");
+            return false;
+        }
+
+        return true;
     }
 
     protected function verifyStripePayment(PendingRegistration $registration): void
@@ -502,24 +612,38 @@ class TenantRegistrationController extends Controller
         $webhook->provisionFromRegistration($registration, 'paypal');
     }
 
-    protected function verifyPaystackPayment(PendingRegistration $registration): void
+    protected function verifyPaystackPayment(PendingRegistration $registration): string
     {
         $gateway = PaymentGatewayFactory::resolveForWebhook('paystack');
 
         if (! $gateway || ! method_exists($gateway, 'verifyTransaction')) {
-            return;
+            return 'pending';
         }
 
         $reference = $registration->gateway_session_id;
 
         if (empty($reference)) {
-            return;
+            return 'pending';
         }
 
         $verification = $gateway->verifyTransaction($reference);
 
         if (empty($verification['success'])) {
-            return;
+            // "abandoned" is what Paystack reports when the customer cancels
+            // the hosted checkout page.
+            $status = strtolower((string) ($verification['status'] ?? ''));
+
+            return in_array($status, ['failed', 'abandoned', 'reversed', 'cancelled'], true)
+                ? 'failed'
+                : 'pending';
+        }
+
+        // Paystack reports amounts in kobo — convert to major units.
+        $paidAmount   = isset($verification['amount']) ? ((int) $verification['amount']) / 100 : null;
+        $paidCurrency = $verification['currency'] ?? null;
+
+        if (! $this->paidAmountMatches($registration, $paidAmount, $paidCurrency)) {
+            return 'pending';
         }
 
         Log::info("Fallback verification: Paystack reference {$reference} is paid for registration {$registration->id}.");
@@ -533,11 +657,60 @@ class TenantRegistrationController extends Controller
 
         $webhook = app(WebhookController::class);
         $webhook->provisionFromRegistration($registration, 'paystack');
+
+        return 'paid';
     }
 
-    protected function verifyFlutterwavePayment(PendingRegistration $registration): void
+    protected function verifyFlutterwavePayment(PendingRegistration $registration): string
     {
         $gateway = PaymentGatewayFactory::resolveForWebhook('flutterwave');
+
+        if (! $gateway || ! method_exists($gateway, 'verifyTransaction')) {
+            return 'pending';
+        }
+
+        $reference = $registration->gateway_session_id;
+
+        if (empty($reference)) {
+            return 'pending';
+        }
+
+        $verification = $gateway->verifyTransaction($reference);
+
+        if (empty($verification['success'])) {
+            $status = strtolower((string) ($verification['status'] ?? ''));
+
+            return in_array($status, ['failed', 'cancelled'], true)
+                ? 'failed'
+                : 'pending';
+        }
+
+        if (! $this->paidAmountMatches(
+            $registration,
+            isset($verification['amount']) ? (float) $verification['amount'] : null,
+            $verification['currency'] ?? null
+        )) {
+            return 'pending';
+        }
+
+        Log::info("Fallback verification: Flutterwave tx_ref {$reference} is paid for registration {$registration->id}.");
+
+        $registration->update([
+            'status'             => PendingRegistration::STATUS_PAID,
+            'gateway_payment_id' => $reference,
+            'transaction_id'     => $verification['transaction_id'] ?? $reference,
+            'paid_at'            => now(),
+        ]);
+
+        $webhook = app(WebhookController::class);
+        $webhook->provisionFromRegistration($registration, 'flutterwave');
+
+        return 'paid';
+    }
+
+    protected function verifyMolliePayment(PendingRegistration $registration): void
+    {
+        $gateway = PaymentGatewayFactory::resolveForWebhook('mollie');
 
         if (! $gateway || ! method_exists($gateway, 'verifyTransaction')) {
             return;
@@ -555,7 +728,7 @@ class TenantRegistrationController extends Controller
             return;
         }
 
-        Log::info("Fallback verification: Flutterwave tx_ref {$reference} is paid for registration {$registration->id}.");
+        Log::info("Fallback verification: Mollie payment {$reference} is paid for registration {$registration->id}.");
 
         $registration->update([
             'status'             => PendingRegistration::STATUS_PAID,
@@ -565,7 +738,7 @@ class TenantRegistrationController extends Controller
         ]);
 
         $webhook = app(WebhookController::class);
-        $webhook->provisionFromRegistration($registration, 'flutterwave');
+        $webhook->provisionFromRegistration($registration, 'mollie');
     }
 
     // ── Workspace ready (confirmation page) ──────────────────────────
@@ -613,6 +786,6 @@ class TenantRegistrationController extends Controller
     protected function getBaseDomain(): string
     {
         $appUrl = config('app.url', 'http://localhost');
-        return parse_url($appUrl, PHP_URL_HOST) ?? 'localhost';
+        return preg_replace('/^www\./i', '', parse_url($appUrl, PHP_URL_HOST) ?? 'localhost');
     }
 }

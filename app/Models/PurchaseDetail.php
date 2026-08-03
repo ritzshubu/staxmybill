@@ -32,4 +32,9 @@ class PurchaseDetail extends Model
     {
         return $this->belongsTo('App\Models\Product');
     }
+
+    public function batches()
+    {
+        return $this->hasMany(PurchaseDetailBatch::class, 'purchase_detail_id');
+    }
 }

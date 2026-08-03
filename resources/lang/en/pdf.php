@@ -23,6 +23,7 @@ return [
     'order_tax' => 'Order Tax:',
     'discount' => 'Discount:',
     'discount_from_points' => 'Discount from Points:',
+    'promotion' => 'Promotion:',
     'shipping' => 'Shipping:',
     'total_label' => 'TOTAL:',
     'paid_amount' => 'Paid Amount:',
@@ -175,4 +176,5 @@ return [
     'total_quotations' => 'Total Quotations',
     'balance_carried_forward' => 'Balance carried forward from previous period',
     'sale' => 'Sale',
+    'additional_info' => 'Additional Information',
 ];

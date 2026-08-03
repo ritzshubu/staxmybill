@@ -37,8 +37,12 @@ return [
 
         // Tenant-aware: do not add 'central' => true. Stancl tenancy injects tenant_id into
         // job payload when jobs are dispatched from tenant context so the worker runs in the correct tenant DB.
+        // The jobs TABLE must always live in the central DB: without pinning the connection,
+        // tenant-context dispatches write to the tenant's own jobs table where the central
+        // worker never looks, and the worker itself crashes if the central DB lacks the table.
         'database' => [
             'driver' => 'database',
+            'connection' => 'central',
             'table' => 'jobs',
             'queue' => 'default',
             // Must be greater than the longest-running job, otherwise a slow job can be re-queued and run twice.

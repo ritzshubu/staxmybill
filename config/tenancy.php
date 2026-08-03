@@ -17,14 +17,23 @@ return [
     'domain_model' => Domain::class,
 
     // Central domains are derived from APP_URL (set automatically during setup).
+    // Both the apex and www variants are registered so a www/apex mismatch never
+    // falls through to tenant identification.
     // Override with CENTRAL_DOMAINS env var (comma-separated) if needed.
     'central_domains' => env('CENTRAL_DOMAINS')
         ? array_values(array_filter(array_map('trim', explode(',', env('CENTRAL_DOMAINS')))))
-        : array_values(array_unique(array_filter([
-            parse_url(env('APP_URL', ''), PHP_URL_HOST),
-            '127.0.0.1',
-            'localhost',
-        ]))),
+        : (function () {
+            $host = parse_url(env('APP_URL', ''), PHP_URL_HOST) ?: '';
+            $apex = preg_replace('/^www\./i', '', $host);
+
+            return array_values(array_unique(array_filter([
+                $host,
+                $apex,
+                $apex !== '' && ! in_array($apex, ['127.0.0.1', 'localhost'], true) ? 'www.' . $apex : null,
+                '127.0.0.1',
+                'localhost',
+            ])));
+        })(),
 
     'bootstrappers' => [
         Stancl\Tenancy\Bootstrappers\DatabaseTenancyBootstrapper::class,

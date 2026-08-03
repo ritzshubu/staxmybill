@@ -7,6 +7,7 @@ use App\Models\PaymentMethod;
 use App\Models\PaymentPurchase;
 use App\Models\PaymentPurchaseReturns;
 use App\Models\Provider;
+use App\Models\ProviderPaymentOpeningBalance;
 use App\Models\Purchase;
 use App\Models\PurchaseReturn;
 use App\Models\Setting;
@@ -32,7 +33,7 @@ class ProvidersController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $helpers = new helpers;
         // Filter fields With Params to retrieve
         $columns = [0 => 'name', 1 => 'code', 2 => 'phone', 3 => 'email'];
@@ -132,6 +133,8 @@ class ProvidersController extends BaseController
             'country' => $request['country'],
             'city' => $request['city'],
             'tax_number' => $request['tax_number'],
+            'opening_balance' => $request['opening_balance'] ?? 0,
+            'credit_limit' => $request['credit_limit'] ?? 0,
         ]);
 
         return response()->json([
@@ -174,6 +177,7 @@ class ProvidersController extends BaseController
             'country' => $request['country'],
             'city' => $request['city'],
             'tax_number' => $request['tax_number'],
+            'credit_limit' => $request->input('credit_limit', 0),
         ]);
 
         return response()->json(['success' => true]);
@@ -222,6 +226,26 @@ class ProvidersController extends BaseController
             $code = $last->code + 1;
         } else {
             $code = 1;
+        }
+
+        return $code;
+    }
+
+    // ----------- get Ref Order Of Supplier Opening Balance Payments -------\\
+
+    public function getOpeningBalancePaymentNumberOrder()
+    {
+        $last = DB::table('provider_opening_balance_payments')->latest('id')->first();
+
+        if ($last) {
+            $item = $last->Ref;
+            $nwMsg = explode('_', $item);
+            $lastPart = end($nwMsg);
+            $prefix = implode('_', array_slice($nwMsg, 0, -1));
+            $inMsg = (int) $lastPart + 1;
+            $code = $prefix . '_' . $inMsg;
+        } else {
+            $code = 'SUP_OB_PAY_1111';
         }
 
         return $code;
@@ -292,6 +316,8 @@ class ProvidersController extends BaseController
             $city = isset($row['city']) ? trim((string) $row['city']) : '';
             $adresse = isset($row['adresse']) ? trim((string) $row['adresse']) : '';
             $tax_number = isset($row['tax_number']) ? trim((string) $row['tax_number']) : '';
+            $opening_balance = isset($row['opening_balance']) && is_numeric($row['opening_balance']) ? (float) $row['opening_balance'] : 0;
+            $credit_limit = isset($row['credit_limit']) && is_numeric($row['credit_limit']) ? (float) $row['credit_limit'] : 0;
 
             if ($name === '') {
                 $errors[] = "Row {$line}: name is required.";
@@ -329,6 +355,8 @@ class ProvidersController extends BaseController
                 'city' => $city ?: null,
                 'adresse' => $adresse ?: null,
                 'tax_number' => $tax_number ?: null,
+                'opening_balance' => $opening_balance,
+                'credit_limit' => $credit_limit,
             ];
         }
 
@@ -365,6 +393,8 @@ class ProvidersController extends BaseController
                 'city' => $r['city'],
                 'adresse' => $r['adresse'],
                 'tax_number' => $r['tax_number'],
+                'opening_balance' => $r['opening_balance'],
+                'credit_limit' => $r['credit_limit'],
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
@@ -420,6 +450,15 @@ class ProvidersController extends BaseController
             'taxno' => 'tax_number',
             'tax_no' => 'tax_number',
             'vat' => 'tax_number',
+
+            'openingbalance' => 'opening_balance',
+            'opening_bal' => 'opening_balance',
+            'opening_balances' => 'opening_balance',
+            'previous_due' => 'opening_balance',
+            'previous_dues' => 'opening_balance',
+
+            'creditlimit' => 'credit_limit',
+            'credit' => 'credit_limit',
         ];
 
         return isset($map[$key]) ? $map[$key] : $key;
@@ -432,14 +471,51 @@ class ProvidersController extends BaseController
         $this->authorizeForUser($request->user('api'), 'pay_supplier_due', Provider::class);
 
         if ($request['amount'] > 0) {
+            $provider = Provider::findOrFail($request->provider_id);
+            $paid_amount_total = $request->amount;
+
+            // Pay opening balance first (only when this supplier has one).
+            // Suppliers created before this feature have opening_balance = 0,
+            // so this block is skipped and the original purchase-payment flow runs unchanged.
+            if ($provider->opening_balance > 0 && $paid_amount_total > 0) {
+                if ($paid_amount_total >= $provider->opening_balance) {
+                    $opening_balance_paid = $provider->opening_balance;
+                    $paid_amount_total -= $provider->opening_balance;
+                    $provider->opening_balance = 0;
+                } else {
+                    $opening_balance_paid = $paid_amount_total;
+                    $provider->opening_balance -= $paid_amount_total;
+                    $paid_amount_total = 0;
+                }
+                $provider->save();
+
+                $payment_opening_balance = new ProviderPaymentOpeningBalance;
+                $payment_opening_balance->provider_id = $request->provider_id;
+                $payment_opening_balance->account_id = $request['account_id'] ? $request['account_id'] : null;
+                $payment_opening_balance->Ref = $this->getOpeningBalancePaymentNumberOrder();
+                $payment_opening_balance->date = Carbon::now();
+                $payment_opening_balance->payment_method_id = $request['payment_method_id'];
+                $payment_opening_balance->montant = $opening_balance_paid;
+                $payment_opening_balance->change = 0;
+                $payment_opening_balance->notes = $request['notes'];
+                $payment_opening_balance->user_id = Auth::user()->id;
+                $payment_opening_balance->save();
+
+                $account = Account::where('id', $request['account_id'])->exists();
+                if ($account) {
+                    $account = Account::find($request['account_id']);
+                    $account->update([
+                        'balance' => $account->balance - $opening_balance_paid,
+                    ]);
+                }
+            }
+
             $provider_purchases_due = Purchase::where('deleted_at', '=', null)
                 ->where('statut', 'received')
                 ->where([
                     ['payment_statut', '!=', 'paid'],
                     ['provider_id', $request->provider_id],
                 ])->get();
-
-            $paid_amount_total = $request->amount;
 
             foreach ($provider_purchases_due as $key => $provider_purchase) {
                 if ($paid_amount_total == 0) {

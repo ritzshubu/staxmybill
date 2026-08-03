@@ -32,7 +32,7 @@
             to="/app/User_Management/permissions/store"
           >
             <span class="ul-btn__icon">
-              <i class="i-Add"></i>
+              <lucide-icon name="plus" />
             </span>
             <span class="ul-btn__text ml-1">{{$t('Add')}}</span>
           </router-link>
@@ -46,7 +46,7 @@
               v-b-tooltip.hover
               :to="'/app/User_Management/permissions/edit/'+props.row.id"
             >
-              <i class="i-Edit text-25 text-success"></i>
+              <lucide-icon class="text-25 text-success" name="pencil" />
             </router-link>
             <a
               title="Delete"
@@ -54,7 +54,7 @@
               v-if="currentUserPermissions && currentUserPermissions.includes('permissions_delete')"
               @click="Delete_Role(props.row.id)"
             >
-              <i class="i-Close-Window text-25 text-danger"></i>
+              <lucide-icon class="text-25 text-danger" name="x" />
             </a>
           </span>
         </template>
@@ -110,8 +110,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];

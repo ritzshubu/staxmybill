@@ -290,10 +290,322 @@ text-align: center;
   #invoice-POS .zatca-qr table tr{ border:none !important; }
 }
 
+/* POS receipt — QR row (ZATCA + Invoice URL side-by-side, each labelled).
+   `flex-wrap: nowrap` keeps the two blocks inline even on 58mm paper;
+   QRs are 100px so 2 × 100 + 10 gap = 210px fits 58mm (≈219px) comfortably. */
+#invoice-POS .receipt-qr-row{
+  display:flex !important;
+  flex-direction:row !important;
+  flex-wrap:nowrap !important;
+  justify-content:center !important;
+  align-items:flex-start !important;
+  gap:10px !important;
+  width:100%;
+  margin-top:8px;
+}
+#invoice-POS .receipt-qr-block{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  flex:0 0 auto;
+  width:100px;
+  margin:0;
+}
+#invoice-POS .receipt-qr-title{
+  font-weight:700;
+  font-size:10px;
+  letter-spacing:1px;
+  text-transform:uppercase;
+  text-align:center;
+  margin:0 0 4px;
+  line-height:1.2;
+  display:block;
+  width:100%;
+}
+#invoice-POS .receipt-qr-canvas{
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  width:100px;
+  height:100px;
+  margin:0 auto;
+}
+/* qrcode.js' CDN build emits a <canvas> + an <img>; the local minimal
+   vendor build only emits a <canvas>. Our render code (ensureQrImg) makes
+   sure an <img> always exists by converting canvas → toDataURL when
+   needed, then we show only the <img>. The <img>'s data URL survives
+   `innerHTML` cloning into the print popup (canvas pixel data does not). */
+#invoice-POS .receipt-qr-canvas img{
+  display:block !important;
+  margin:0 auto !important;
+  width:100px !important;
+  height:100px !important;
+  max-width:100px !important;
+}
+#invoice-POS .receipt-qr-canvas canvas,
+#invoice-POS .receipt-qr-canvas table{
+  display:none !important;
+}
+@media print{
+  #invoice-POS .receipt-qr-row{ gap:8px !important; }
+  /* On 58mm paper (~219px), two 95px QRs + 8px gap = 198px keeps a small margin. */
+  body.receipt-58 #invoice-POS .receipt-qr-block,
+  body.receipt-58 #invoice-POS .receipt-qr-canvas{ width:95px; }
+  body.receipt-58 #invoice-POS .receipt-qr-canvas img{ width:95px !important; height:95px !important; max-width:95px !important; }
+}
+
+/* ====================================================================
+   Layout 4 - Bilingual (Arabic + English) receipt overrides
+   ==================================================================== */
+#invoice-POS .receipt-layout-4,
+#invoice-POS .receipt-layout-4 * {
+  text-transform: none !important;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, Arial, sans-serif;
+}
+#invoice-POS .receipt-layout-4 table,
+#invoice-POS .receipt-layout-4 table tr,
+#invoice-POS .receipt-layout-4 table tbody tr,
+#invoice-POS .receipt-layout-4 table thead tr {
+  border: none !important;
+  border-bottom: none !important;
+}
+#invoice-POS .receipt-layout-4 table td,
+#invoice-POS .receipt-layout-4 table th {
+  border: none !important;
+  padding: 2px 2px !important;
+  line-height: 1.35 !important;
+}
+/* Dashed item-row separators (keep for the products table only) */
+#invoice-POS .receipt-layout-4 table tbody tr[style*="border-bottom"] {
+  border-bottom: 1px dashed #ddd !important;
+}
+#invoice-POS .receipt-layout-4 .info > div {
+  line-height: 1.4;
+}
+#invoice-POS .receipt-layout-4 .invoice-url-qr{
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 6px auto;
+}
+#invoice-POS .receipt-layout-4 .invoice-url-qr img,
+#invoice-POS .receipt-layout-4 .invoice-url-qr canvas{
+  display: block !important;
+  margin: 0 auto !important;
+  max-width: 140px !important;
+  height: auto !important;
+}
+@media print {
+  #invoice-POS .receipt-layout-4,
+  #invoice-POS .receipt-layout-4 * {
+    text-transform: none !important;
+  }
+  #invoice-POS .receipt-layout-4 table,
+  #invoice-POS .receipt-layout-4 table tr,
+  #invoice-POS .receipt-layout-4 table tbody tr,
+  #invoice-POS .receipt-layout-4 table thead tr,
+  #invoice-POS .receipt-layout-4 table td,
+  #invoice-POS .receipt-layout-4 table th {
+    border: none !important;
+    border-bottom: none !important;
+  }
+  #invoice-POS .receipt-layout-4 table tbody tr[style*="border-bottom"] {
+    border-bottom: 1px dashed #999 !important;
+  }
+}
+
+/* ====================================================================
+   Layout 5 - Minimal receipt (compact, thermal-printer friendly)
+   ==================================================================== */
+#invoice-POS .receipt-layout-5,
+#invoice-POS .receipt-layout-5 * {
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif !important;
+  color: #111;
+  letter-spacing: 0.2px;
+}
+#invoice-POS .receipt-layout-5 {
+  font-size: 11px;
+  line-height: 1.4;
+}
+#invoice-POS .receipt-layout-5 .minimal-store-name {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+#invoice-POS .receipt-layout-5 .minimal-contact {
+  font-size: 10px;
+  color: #555;
+  margin-top: 2px;
+}
+#invoice-POS .receipt-layout-5 .minimal-divider {
+  border-top: 1px solid #111;
+  margin: 6px 0;
+}
+#invoice-POS .receipt-layout-5 .minimal-meta {
+  font-size: 10px;
+}
+#invoice-POS .receipt-layout-5 .minimal-meta-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 1px 0;
+}
+#invoice-POS .receipt-layout-5 .minimal-meta-row span:first-child {
+  color: #666;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-size: 9px;
+}
+#invoice-POS .receipt-layout-5 table {
+  width: 100%;
+  border-collapse: collapse;
+  border: none !important;
+}
+#invoice-POS .receipt-layout-5 table tr,
+#invoice-POS .receipt-layout-5 table td,
+#invoice-POS .receipt-layout-5 table th {
+  border: none !important;
+}
+#invoice-POS .receipt-layout-5 .minimal-items {
+  font-size: 10px;
+}
+#invoice-POS .receipt-layout-5 .minimal-items td {
+  padding: 3px 0;
+  vertical-align: top;
+}
+#invoice-POS .receipt-layout-5 .minimal-item-name {
+  font-weight: 500;
+}
+#invoice-POS .receipt-layout-5 .minimal-item-qty {
+  color: #777;
+  font-size: 9px;
+  margin-top: 1px;
+}
+#invoice-POS .receipt-layout-5 .minimal-item-discount {
+  color: #999;
+  font-size: 9px;
+  font-style: italic;
+  margin-top: 1px;
+  letter-spacing: 0.3px;
+}
+#invoice-POS .receipt-layout-5 .minimal-item-total {
+  text-align: right;
+  white-space: nowrap;
+}
+#invoice-POS .receipt-layout-5 .minimal-totals {
+  font-size: 10px;
+}
+#invoice-POS .receipt-layout-5 .minimal-totals td {
+  padding: 2px 0;
+}
+#invoice-POS .receipt-layout-5 .minimal-totals td:last-child {
+  text-align: right;
+}
+#invoice-POS .receipt-layout-5 .minimal-totals td:first-child {
+  color: #666;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-size: 9px;
+}
+#invoice-POS .receipt-layout-5 .minimal-grand td {
+  font-size: 12px !important;
+  font-weight: 700;
+  color: #111 !important;
+  letter-spacing: 0.5px !important;
+  padding-top: 6px;
+  border-top: 1px solid #111 !important;
+  text-transform: none !important;
+}
+#invoice-POS .receipt-layout-5 .minimal-payments {
+  font-size: 10px;
+  margin-top: 6px;
+}
+#invoice-POS .receipt-layout-5 .minimal-payments th {
+  font-weight: 500;
+  color: #666;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-size: 9px;
+  padding: 3px 0;
+  border-top: 1px solid #eee !important;
+  border-bottom: 1px solid #eee !important;
+}
+#invoice-POS .receipt-layout-5 .minimal-payments th:nth-child(2),
+#invoice-POS .receipt-layout-5 .minimal-payments td:nth-child(2) {
+  text-align: center;
+}
+#invoice-POS .receipt-layout-5 .minimal-payments th:nth-child(3),
+#invoice-POS .receipt-layout-5 .minimal-payments td:nth-child(3) {
+  text-align: right;
+}
+#invoice-POS .receipt-layout-5 .minimal-payments td {
+  padding: 2px 0;
+}
+#invoice-POS .receipt-layout-5 .minimal-note {
+  text-align: center;
+  font-size: 10px;
+  color: #555;
+  margin: 8px 0 0;
+  font-style: italic;
+}
+@media print {
+  #invoice-POS .receipt-layout-5,
+  #invoice-POS .receipt-layout-5 * {
+    color: #000 !important;
+  }
+  #invoice-POS .receipt-layout-5 .minimal-contact,
+  #invoice-POS .receipt-layout-5 .minimal-meta-row span:first-child,
+  #invoice-POS .receipt-layout-5 .minimal-totals td:first-child,
+  #invoice-POS .receipt-layout-5 .minimal-item-qty,
+  #invoice-POS .receipt-layout-5 .minimal-item-discount,
+  #invoice-POS .receipt-layout-5 .minimal-payments th,
+  #invoice-POS .receipt-layout-5 .minimal-note {
+    color: #333 !important;
+  }
+  #invoice-POS .receipt-layout-5 table,
+  #invoice-POS .receipt-layout-5 table tr,
+  #invoice-POS .receipt-layout-5 table td,
+  #invoice-POS .receipt-layout-5 table th {
+    border: none !important;
+  }
+  #invoice-POS .receipt-layout-5 .minimal-divider {
+    border-top: 1px solid #000 !important;
+  }
+  #invoice-POS .receipt-layout-5 .minimal-grand td {
+    border-top: 1px solid #000 !important;
+  }
+  #invoice-POS .receipt-layout-5 .minimal-payments th {
+    border-top: 1px solid #888 !important;
+    border-bottom: 1px solid #888 !important;
+  }
+}
+
+/* Generic invoice URL QR container (used in all layouts) */
+#invoice-POS .invoice-url-qr{
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 6px auto;
+}
+#invoice-POS .invoice-url-qr img,
+#invoice-POS .invoice-url-qr canvas{
+  display: block !important;
+  margin: 0 auto !important;
+  max-width: 140px !important;
+  height: auto !important;
+}
+#invoice-POS .invoice-url-qr table,
+#invoice-POS .invoice-url-qr table tr,
+#invoice-POS .invoice-url-qr table td{
+  border: none !important;
+  margin: 0 auto !important;
+}
+
 .quantity {
   max-width: 95px;
   width: 95px;
-}  
+}
 
 .quantity input {
   text-align: center;

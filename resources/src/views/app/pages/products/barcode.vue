@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content barcode-page">
+  <div class="main-content">
     <breadcumb :page="$t('Printbarcode')" :folder="$t('Products')"/>
     <div v-if="isLoading" class="loading_page spinner spinner-primary mr-3"></div>
     
@@ -8,7 +8,7 @@
         <qrcode-scanner
           :qrbox="250" 
           :fps="10" 
-          class="product-qr-scanner"
+          style="width: 100%; height: calc(100vh - 56px);"
           @result="onScan"
         />
       </b-modal>
@@ -19,7 +19,7 @@
           <b-card class="config-card shadow-sm">
             <b-card-header class="config-header">
               <h5 class="mb-0">
-                <i class="i-Settings-2 mr-2"></i>
+                <lucide-icon class="mr-2" name="settings-2" />
                 {{$t('Configuration') || 'Configuration'}}
               </h5>
             </b-card-header>
@@ -88,7 +88,7 @@
                       </b-col>
                     </b-row>
                     <small v-if="paper_size !== 'customstyle'" class="text-muted d-block mt-2">
-                      <i class="i-Info mr-1"></i>
+                      <lucide-icon class="mr-1" name="info" />
                       Dimensions are preset. Select "Stickers - Custom" to enter custom dimensions.
                     </small>
                   </b-form-group>
@@ -123,7 +123,7 @@
           <b-card class="search-card shadow-sm">
             <b-card-header class="search-header">
               <h5 class="mb-0">
-                <i class="i-Search mr-2"></i>
+                <lucide-icon class="mr-2" name="search" />
                 {{$t('ProductName')}}
               </h5>
             </b-card-header>
@@ -131,7 +131,7 @@
               <div id="autocomplete" class="autocomplete">
                 <div class="input-with-icon">
                   <button type="button" class="scan-btn" @click="showModal" :title="$t('Scan_Barcode') || 'Scan Barcode'">
-                    <i class="i-QR-Code"></i>
+                    <lucide-icon name="qr-code" />
                   </button>
                   <input 
                     :placeholder="$t('Scan_Search_Product_by_Code_Name')"
@@ -158,14 +158,14 @@
             <b-card-header class="products-header d-flex justify-content-between align-items-center">
               <div class="d-flex align-items-center">
                 <h5 class="mb-0">
-                  <i class="i-Box-Full mr-2"></i>
+                  <lucide-icon class="mr-2" name="package" />
                   {{$t('Selected_Products') || $t('ProductName')}}
                 </h5>
                 <span class="badge badge-primary ml-2" v-if="products_added.length > 0">{{products_added.length}}</span>
               </div>
               <div class="action-buttons">
                 <button @click="reset()" type="button" class="btn btn-outline-danger btn-sm">
-                  <i class="i-Power-2 mr-1"></i>
+                  <lucide-icon class="mr-1" name="power" />
                   {{$t('Reset')}}
                 </button>
                 <button
@@ -174,7 +174,7 @@
                   type="button"
                   class="btn btn-sm print-btn"
                 >
-                  <i class="i-Billing mr-1"></i>
+                  <lucide-icon class="mr-1" name="receipt" />
                   {{$t('print')}}
                 </button>
               </div>
@@ -193,7 +193,7 @@
                   <tbody>
                     <tr v-if="products_added.length === 0">
                       <td colspan="4" class="text-center text-muted py-4">
-                        <i class="i-Inbox-Empty mr-2"></i>
+                        <lucide-icon class="mr-2" name="inbox" />
                         {{$t('NodataAvailable')}}
                       </td>
                     </tr>
@@ -215,7 +215,7 @@
                           class="btn btn-sm btn-outline-danger delete-btn"
                           :title="$t('Delete')"
                         >
-                          <i class="i-Close-Window"></i>
+                          <lucide-icon name="x" />
                         </button>
                       </td>
                     </tr>
@@ -232,7 +232,7 @@
             <b-card-header class="preview-header d-flex justify-content-between align-items-center">
               <div class="d-flex align-items-center">
                 <h5 class="mb-0">
-                  <i class="i-Billing mr-2"></i>
+                  <lucide-icon class="mr-2" name="receipt" />
                   {{$t('Barcode_Preview') || 'Barcode Preview'}}
                 </h5>
                 <span class="badge badge-info ml-2" v-if="pages.length > 0">
@@ -244,7 +244,7 @@
                 type="button"
                 class="btn btn-sm print-btn-large"
               >
-                <i class="i-Billing mr-1"></i>
+                <lucide-icon class="mr-1" name="receipt" />
                 {{$t('print')}}
               </button>
             </b-card-header>
@@ -253,7 +253,7 @@
                 <div v-for="(page, pageIndex) in pages" :key="pageIndex">
                   <div :class="class_type_page">
                     <div class="barcode-item" :class="class_sheet" v-for="(barcode, index) in page" :key="index">
-                      <div class="head_barcode text-left barcode-head-print">
+                      <div class="head_barcode text-left" style="padding-left: 10px; font-weight: bold;font-size: 10px;">
                         <span class="barcode-name">{{barcode.name}}</span>
                         <span class="barcode-price" v-if="show_price">{{currentUser.currency}} {{barcode.Net_price}}</span>
                       </div>
@@ -761,9 +761,73 @@ export default {
       var divContents = document.getElementById("print_barcode_label").innerHTML;
       var a = window.open("", "", "height=500, width=500");
       a.document.write(
-        '<link rel="stylesheet" href="/assets_setup/css/print_label.css"><html>'
+        '<html><head><link rel="stylesheet" href="/assets_setup/css/print_label.css">'
       );
-      a.document.write("<body >");
+      if (this.paper_size === 'customstyle' || (this.paper_size && this.paper_size.startsWith('sticker_'))) {
+        const w = this.custom_sticker_width || 50;
+        const h = this.custom_sticker_height || 25;
+        a.document.write(
+          '<style>' +
+          '@page { size: ' + w + 'mm ' + h + 'mm; margin: 0; }' +
+          'html, body { margin: 0; padding: 0; }' +
+          '.barcode_custom {' +
+            'width: ' + w + 'mm !important;' +
+            'height: ' + h + 'mm !important;' +
+            'margin: 0 !important;' +
+            'padding: 1mm !important;' +
+            'border: none !important;' +
+            'box-sizing: border-box !important;' +
+            'overflow: hidden !important;' +
+            'display: flex !important;' +
+            'flex-direction: column;' +
+            'align-items: center;' +
+            'justify-content: center;' +
+            'page-break-after: always;' +
+          '}' +
+          'body > div:last-child .barcode_custom { page-break-after: auto; }' +
+          '.barcode_custom .barcode-item {' +
+            'width: 100%; height: 100%;' +
+            'display: flex; flex-direction: column;' +
+            'align-items: stretch; justify-content: flex-start;' +
+            'overflow: hidden; border: none !important;' +
+          '}' +
+          '.barcode_custom .head_barcode {' +
+            'flex: 0 0 auto; width: 100%; padding-left: 0 !important;' +
+            'text-align: center !important;' +
+            'font-size: 8px !important; line-height: 1.2 !important;' +
+          '}' +
+          '.barcode_custom .barcode-name {' +
+            'display: block; max-width: 100%;' +
+            'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;' +
+          '}' +
+          '.barcode_custom .barcode {' +
+            'flex: 1 1 auto; width: 100% !important; min-height: 0;' +
+            'display: flex; align-items: stretch; justify-content: center;' +
+          '}' +
+          '.barcode_custom .barcode svg {' +
+            'width: 100% !important; height: 100% !important;' +
+            'display: block;' +
+          '}' +
+          '</style>'
+        );
+        a.document.write(
+          '<scr' + 'ipt>' +
+          'window.addEventListener("DOMContentLoaded", function() {' +
+            'document.querySelectorAll(".barcode_custom svg").forEach(function(svg) {' +
+              'if (!svg.getAttribute("viewBox")) {' +
+                'var w = svg.width.baseVal.value || svg.getBoundingClientRect().width;' +
+                'var h = svg.height.baseVal.value || svg.getBoundingClientRect().height;' +
+                'if (w && h) { svg.setAttribute("viewBox", "0 0 " + w + " " + h); }' +
+              '}' +
+              'svg.setAttribute("preserveAspectRatio", "none");' +
+              'svg.removeAttribute("width");' +
+              'svg.removeAttribute("height");' +
+            '});' +
+          '});' +
+          '</scr' + 'ipt>'
+        );
+      }
+      a.document.write('</head><body>');
       a.document.write(divContents);
       a.document.write("</body></html>");
       a.document.close();
@@ -891,3 +955,626 @@ export default {
   }
 };
 </script>
+
+
+<style scoped>
+  .barcode-container {
+    padding: 0;
+  }
+
+  /* Card Styles */
+  .config-card,
+  .search-card,
+  .products-card,
+  .preview-card {
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    margin-bottom: 1.5rem;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    transition: all 0.2s ease;
+  }
+
+  .config-card:hover,
+  .search-card:hover,
+  .products-card:hover,
+  .preview-card:hover {
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.08);
+    border-color: #d1d5db;
+  }
+
+  .config-header,
+  .search-header,
+  .products-header,
+  .preview-header {
+    background: #f9fafb;
+    color: #1f2937;
+    border-bottom: 1px solid #e5e7eb;
+    padding: 1rem 1.5rem;
+    border-radius: 8px 8px 0 0;
+  }
+
+  .config-header h5,
+  .search-header h5,
+  .products-header h5,
+  .preview-header h5 {
+    color: #1f2937;
+    font-weight: 600;
+    font-size: 1rem;
+    margin: 0;
+  }
+
+  .config-header h5 i,
+  .search-header h5 i,
+  .products-header h5 i,
+  .preview-header h5 i {
+    color: #8b5cf6;
+    margin-right: 0.5rem;
+  }
+
+  /* Input Styles */
+  .input-with-icon {
+    display: flex;
+    align-items: stretch;
+    position: relative;
+  }
+
+  .scan-btn {
+    background: #8b5cf6;
+    border: 1px solid #7c3aed;
+    color: white;
+    padding: 0.625rem 1rem;
+    border-radius: 6px 0 0 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 48px;
+  }
+
+  .scan-btn:hover {
+    background: #7c3aed;
+    border-color: #6d28d9;
+  }
+
+  .scan-btn:active {
+    transform: scale(0.98);
+  }
+
+  .scan-btn i {
+    font-size: 1.1rem;
+  }
+
+  .modern-input {
+    flex: 1;
+    padding: 0.625rem 1rem;
+    border: 1px solid #d1d5db;
+    border-left: none;
+    border-radius: 0 6px 6px 0;
+    font-size: 0.9375rem;
+    transition: all 0.2s ease;
+    background: #ffffff;
+  }
+
+  .modern-input:focus {
+    outline: none;
+    border-color: #8b5cf6;
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
+  }
+
+  .modern-input::placeholder {
+    color: #9ca3af;
+  }
+
+  /* Autocomplete */
+  .autocomplete {
+    position: relative;
+  }
+
+  .autocomplete-result-list {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: white;
+    border: 1px solid #d1d5db;
+    border-top: none;
+    border-radius: 0 0 6px 6px;
+    max-height: 280px;
+    overflow-y: auto;
+    z-index: 1000;
+    margin-top: -1px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  }
+
+  .autocomplete-result {
+    padding: 0.75rem 3rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    border-bottom: 1px solid #f3f4f6;
+    font-size: 0.9375rem;
+    color: #374151;
+  }
+
+  .autocomplete-result:hover {
+    background: #f9fafb;
+    color: #1f2937;
+  }
+
+  .autocomplete-result:last-child {
+    border-bottom: none;
+  }
+
+  /* Table Styles */
+  .modern-table {
+    margin-bottom: 0;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .modern-table thead th {
+    background: #f9fafb;
+    border-bottom: 1px solid #e5e7eb;
+    font-weight: 600;
+    color: #374151;
+    padding: 0.875rem 1rem;
+    font-size: 0.8125rem;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+  }
+
+  .modern-table tbody tr {
+    transition: background-color 0.15s ease;
+    border-bottom: 1px solid #f3f4f6;
+  }
+
+  .modern-table tbody tr:hover {
+    background: #f9fafb;
+  }
+
+  .modern-table tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .product-row td {
+    padding: 1rem;
+    vertical-align: middle;
+    font-size: 0.9375rem;
+  }
+
+  .product-name {
+    font-weight: 500;
+    color: #1f2937;
+  }
+
+  .product-code {
+    color: #6b7280;
+    font-family: 'Courier New', monospace;
+    font-size: 0.875rem;
+  }
+
+  .quantity-input {
+    width: 90px;
+    text-align: center;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 0.5rem 0.75rem;
+    transition: all 0.2s ease;
+    font-size: 0.9375rem;
+  }
+
+  .quantity-input:focus {
+    border-color: #8b5cf6;
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
+    outline: none;
+  }
+
+  .delete-btn {
+    border: 1px solid #fee2e2;
+    background: #fef2f2;
+    color: #dc2626;
+    padding: 0.5rem 0.75rem;
+    transition: all 0.2s ease;
+    border-radius: 6px;
+    font-size: 0.875rem;
+  }
+
+  .delete-btn:hover {
+    background: #fee2e2;
+    border-color: #fecaca;
+    color: #b91c1c;
+  }
+
+  /* Checkbox Styles */
+  .modern-checkbox {
+    display: flex;
+    align-items: center;
+    padding: 0.875rem 1rem;
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    transition: all 0.2s ease;
+  }
+
+  .modern-checkbox:hover {
+    background: #f3f4f6;
+    border-color: #d1d5db;
+  }
+
+  .modern-checkbox input[type="checkbox"] {
+    margin-right: 0.75rem;
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    accent-color: #8b5cf6;
+  }
+
+  .checkbox-label {
+    font-weight: 500;
+    color: #374151;
+    cursor: pointer;
+    font-size: 0.9375rem;
+    user-select: none;
+  }
+
+  /* Buttons */
+  .action-buttons {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .print-btn,
+  .print-btn-large {
+    background: #8b5cf6;
+    border: 1px solid #7c3aed;
+    color: white;
+    font-weight: 500;
+    transition: all 0.2s ease;
+  }
+
+  .print-btn:hover,
+  .print-btn-large:hover {
+    background: #7c3aed;
+    border-color: #6d28d9;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(139, 92, 246, 0.2);
+  }
+
+  .print-btn:active,
+  .print-btn-large:active {
+    transform: translateY(0);
+  }
+
+  .print-btn-large {
+    padding: 0.625rem 1.5rem;
+    font-size: 0.9375rem;
+  }
+
+  /* Badge Styles */
+  .badge {
+    padding: 0.375em 0.75em;
+    font-weight: 600;
+    border-radius: 4px;
+    font-size: 0.75rem;
+  }
+
+  .badge-primary {
+    background: #ede9fe;
+    color: #6d28d9;
+  }
+
+  .badge-info {
+    background: #dbeafe;
+    color: #1e40af;
+  }
+
+  /* Barcode Preview */
+  .barcode-row {
+    background: #ffffff;
+    padding: 1.5rem;
+    border-radius: 6px;
+    border: 1px solid #e5e7eb;
+  }
+
+  /* Form Group Labels */
+  ::v-deep .form-group label {
+    font-weight: 500;
+    color: #374151;
+    font-size: 0.875rem;
+    margin-bottom: 0.5rem;
+  }
+
+  /* Card Body */
+  ::v-deep .card-body {
+    padding: 1.5rem;
+  }
+
+  /* Empty State */
+  .modern-table tbody tr td.text-center.text-muted {
+    padding: 2rem 1rem;
+    font-size: 0.9375rem;
+  }
+
+  .modern-table tbody tr td.text-center.text-muted i {
+    font-size: 2rem;
+    opacity: 0.3;
+    margin-bottom: 0.5rem;
+    display: block;
+  }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .action-buttons {
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .action-buttons button {
+      flex: 1;
+      min-width: 120px;
+    }
+
+    .scan-btn {
+      min-width: 44px;
+      padding: 0.625rem 0.875rem;
+    }
+
+    .products-header,
+    .preview-header {
+      flex-direction: column;
+      align-items: flex-start !important;
+      gap: 1rem;
+    }
+
+    .products-header .d-flex,
+    .preview-header .d-flex {
+      width: 100%;
+      justify-content: space-between;
+    }
+  }
+
+  /* Loading State */
+  .loading_page {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 400px;
+  }
+
+  /* Custom Sticker Dimensions */
+  .custom-dimensions-input {
+    margin-top: 0.5rem;
+  }
+
+  .custom-dimensions-input .form-control {
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.9375rem;
+    transition: all 0.2s ease;
+  }
+
+  .custom-dimensions-input .form-control:focus {
+    border-color: #8b5cf6;
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
+    outline: none;
+  }
+
+  .custom-dimensions-input .form-control:disabled {
+    background-color: #f9fafb;
+    border-color: #e5e7eb;
+    color: #6b7280;
+    cursor: not-allowed;
+  }
+
+  .custom-dimensions-input small {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+    color: #6b7280;
+  }
+
+  .custom-dimensions-input small.text-muted i {
+    font-size: 0.875rem;
+    margin-right: 0.25rem;
+  }
+
+  /* Additional refinements */
+  ::v-deep .v-select .vs__dropdown-toggle {
+    border-color: #d1d5db;
+    border-radius: 6px;
+    padding: 0.5rem;
+  }
+
+  ::v-deep .v-select .vs__dropdown-toggle:focus-within {
+    border-color: #8b5cf6;
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
+  }
+
+  ::v-deep .v-select.vs--open .vs__dropdown-toggle {
+    border-color: #8b5cf6;
+  }
+</style>
+
+<!-- Non-scoped dark-mode overrides. The scoped block above gets a
+     [data-v-xxxx] attribute on every selector and beats the global
+     dark-theme rules in _dark.scss. Re-declare this page's surfaces
+     (without `scoped`) so .dark-theme on <body> can reach them. -->
+<style>
+/* Cards — white bg + light border on every card on the page. */
+.dark-theme .barcode-container .config-card,
+.dark-theme .barcode-container .search-card,
+.dark-theme .barcode-container .products-card,
+.dark-theme .barcode-container .preview-card {
+  background: #202020;
+  border-color: #2a2a2a;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.dark-theme .barcode-container .config-card:hover,
+.dark-theme .barcode-container .search-card:hover,
+.dark-theme .barcode-container .products-card:hover,
+.dark-theme .barcode-container .preview-card:hover {
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.5);
+  border-color: #2f2f2f;
+}
+
+/* Card headers */
+.dark-theme .barcode-container .config-header,
+.dark-theme .barcode-container .search-header,
+.dark-theme .barcode-container .products-header,
+.dark-theme .barcode-container .preview-header {
+  background: #292929;
+  color: #d8d8d8;
+  border-bottom-color: #2a2a2a;
+}
+.dark-theme .barcode-container .config-header h5,
+.dark-theme .barcode-container .search-header h5,
+.dark-theme .barcode-container .products-header h5,
+.dark-theme .barcode-container .preview-header h5 {
+  color: #d8d8d8;
+}
+
+/* Search input + autocomplete dropdown */
+.dark-theme .barcode-container .modern-input {
+  background: #1a1a1a;
+  border-color: #2a2a2a;
+  color: #d8d8d8;
+}
+.dark-theme .barcode-container .modern-input::placeholder {
+  color: rgba(216, 216, 216, 0.45);
+}
+.dark-theme .barcode-container .modern-input:focus {
+  border-color: #a78bfa;
+  box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.18);
+}
+.dark-theme .barcode-container .autocomplete-result-list {
+  background: #202020;
+  border-color: #2a2a2a;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.5);
+}
+.dark-theme .barcode-container .autocomplete-result {
+  background: #202020;
+  color: #d8d8d8;
+  border-bottom-color: #2a2a2a;
+}
+.dark-theme .barcode-container .autocomplete-result:hover {
+  background: rgba(139, 92, 246, 0.18);
+  color: #a78bfa;
+}
+
+/* Selected-products table */
+.dark-theme .barcode-container .modern-table thead th {
+  background: #292929;
+  color: rgba(216, 216, 216, 0.85);
+  border-bottom-color: #2a2a2a;
+}
+.dark-theme .barcode-container .modern-table tbody tr {
+  border-bottom-color: #2a2a2a;
+}
+.dark-theme .barcode-container .modern-table tbody tr:hover {
+  background: rgba(139, 92, 246, 0.08);
+}
+.dark-theme .barcode-container .product-row td {
+  color: #d8d8d8;
+}
+.dark-theme .barcode-container .product-name {
+  color: #d8d8d8;
+}
+.dark-theme .barcode-container .product-code {
+  color: rgba(216, 216, 216, 0.65);
+}
+.dark-theme .barcode-container .modern-table tbody tr td.text-center.text-muted {
+  color: rgba(216, 216, 216, 0.55) !important;
+}
+
+/* Quantity input + delete button */
+.dark-theme .barcode-container .quantity-input {
+  background: #1a1a1a;
+  border-color: #2a2a2a;
+  color: #d8d8d8;
+}
+.dark-theme .barcode-container .quantity-input:focus {
+  border-color: #a78bfa;
+  box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.18);
+}
+.dark-theme .barcode-container .delete-btn {
+  background: rgba(220, 38, 38, 0.12);
+  border-color: rgba(220, 38, 38, 0.35);
+  color: #f87171;
+}
+.dark-theme .barcode-container .delete-btn:hover {
+  background: rgba(220, 38, 38, 0.22);
+  border-color: rgba(220, 38, 38, 0.55);
+  color: #fff;
+}
+
+/* Modern-checkbox tiles */
+.dark-theme .barcode-container .modern-checkbox {
+  background: #292929;
+  border-color: #2a2a2a;
+}
+.dark-theme .barcode-container .modern-checkbox:hover {
+  background: rgba(139, 92, 246, 0.1);
+  border-color: #2f2f2f;
+}
+.dark-theme .barcode-container .checkbox-label {
+  color: #d8d8d8;
+}
+
+/* Badges (count badges next to the section titles) */
+.dark-theme .barcode-container .badge-primary {
+  background: rgba(139, 92, 246, 0.2);
+  color: #a78bfa;
+}
+.dark-theme .barcode-container .badge-info {
+  background: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
+}
+
+/* Barcode preview surface — keep the printed area readable.
+   Use a near-black surface; the inner barcode SVGs render their own
+   black bars so they stay visible. */
+.dark-theme .barcode-container .barcode-row {
+  background: #1a1a1a;
+  border-color: #2a2a2a;
+}
+
+/* Custom sticker dimensions inputs */
+.dark-theme .barcode-container .custom-dimensions-input .form-control {
+  background: #1a1a1a;
+  border-color: #2a2a2a;
+  color: #d8d8d8;
+}
+.dark-theme .barcode-container .custom-dimensions-input .form-control:focus {
+  border-color: #a78bfa;
+  box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.18);
+}
+.dark-theme .barcode-container .custom-dimensions-input .form-control:disabled {
+  background: #232323;
+  border-color: #2a2a2a;
+  color: rgba(216, 216, 216, 0.45);
+}
+.dark-theme .barcode-container .custom-dimensions-input small,
+.dark-theme .barcode-container .custom-dimensions-input small.text-muted {
+  color: rgba(216, 216, 216, 0.6);
+}
+
+/* Form-group labels — the scoped ::v-deep rule pins them to #374151
+   (dark slate), which becomes unreadable on dark. We have to use the
+   same ::v-deep route so we can outweigh the scoped specificity. */
+.dark-theme .barcode-container >>> .form-group label {
+  color: #d8d8d8;
+}
+
+/* v-select toggle (scan barcode warehouse + paper size dropdowns) */
+.dark-theme .barcode-container >>> .v-select .vs__dropdown-toggle {
+  background: #1a1a1a;
+  border-color: #2a2a2a;
+}
+.dark-theme .barcode-container >>> .v-select .vs__selected,
+.dark-theme .barcode-container >>> .v-select .vs__search {
+  color: #d8d8d8;
+}
+</style>

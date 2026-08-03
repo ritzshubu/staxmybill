@@ -15,7 +15,7 @@ class CommissionProgramController extends BaseController
         $pageStart = \Request::get('page', 1);
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField ?? 'id';
-        $dir = $request->SortType ?? 'desc';
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
 
         $query = CommissionProgram::withCount('commissionRules', 'saleCommissions')
             ->where('deleted_at', null);

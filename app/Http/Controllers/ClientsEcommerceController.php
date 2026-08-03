@@ -28,7 +28,7 @@ class ClientsEcommerceController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $helpers = new helpers();
         // Filter fields With Params to retrieve
         $columns = array(0 => 'name', 1 => 'code', 2 => 'phone', 3 => 'email');
@@ -217,9 +217,7 @@ class ClientsEcommerceController extends BaseController
             'email'    => [
                 'required',
                 'email',
-                // Ensure email is unique in clients table (exclude soft-deleted)
-                Rule::unique('clients', 'email')->whereNull('deleted_at'),
-                // Ensure email is unique in ecommerce_clients table (exclude soft-deleted)
+                Rule::unique('clients', 'email')->whereNull('deleted_at')->ignore($request->client_id),
                 Rule::unique('ecommerce_clients', 'email')->whereNull('deleted_at'),
             ],
             'password' => 'required|string|min:6',

@@ -17,7 +17,7 @@ class ServiceTechnicianController extends BaseController
         $pageStart = (int) $request->get('page', 1);
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField ?: 'id';
-        $dir = strtolower($request->SortType ?: 'desc');
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         if (! in_array($dir, ['asc', 'desc'], true)) {
             $dir = 'desc';
         }

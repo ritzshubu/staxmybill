@@ -17,7 +17,7 @@
           @update="Submit_filter_dateRange"
           :locale-data="locale"
         >
-          <template v-slot:input="picker">
+          <template v-slot:input="picker" style="min-width: 350px;">
             {{ formatDateTime(picker.startDate) }} — {{ formatDateTime(picker.endDate) }}
           </template>
         </date-range-picker>
@@ -51,14 +51,14 @@
       >
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button variant="outline-info ripple m-1" size="sm" v-b-toggle.sidebar-right>
-            <i class="i-Filter-2"></i>
+            <lucide-icon name="filter" />
             {{ $t("Filter") }}
           </b-button>
           <b-button @click="printTableOnly()" size="sm" variant="outline-secondary ripple m-1">
-            <i class="i-Printer"></i> {{ $t("print") }}
+            <lucide-icon name="printer" /> {{ $t("print") }}
           </b-button>
           <b-button @click="Sales_PDF()" size="sm" variant="outline-success ripple m-1">
-            <i class="i-File-Copy"></i> PDF
+            <lucide-icon name="copy" /> PDF
           </b-button>
            <vue-excel-xlsx
               class="btn btn-sm btn-outline-danger ripple m-1"
@@ -68,7 +68,7 @@
               :file-type="'xlsx'"
               :sheet-name="'sales_report'"
               >
-              <i class="i-File-Excel"></i> EXCEL
+              <lucide-icon name="file-spreadsheet" /> EXCEL
           </vue-excel-xlsx>
         </div>
 
@@ -193,13 +193,13 @@
 
           <b-col md="6" sm="12">
             <b-button @click="Get_Sales(serverParams.page)" variant="primary ripple m-1" size="sm" block>
-              <i class="i-Filter-2"></i>
+              <lucide-icon name="filter" />
               {{ $t("Filter") }}
             </b-button>
           </b-col>
           <b-col md="6" sm="12">
             <b-button @click="Reset_Filter()" variant="danger ripple m-1" size="sm" block>
-              <i class="i-Power-2"></i>
+              <lucide-icon name="power" />
               {{ $t("Reset") }}
             </b-button>
           </b-col>
@@ -222,7 +222,8 @@ import Util from '../../../../utils'
 import { mapGetters } from "vuex";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
@@ -362,6 +363,11 @@ components: { DateRangePicker },
     },
     ...mapGetters(["currentUser"]),
 
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
+
     // Global footer totals used in the custom tfoot slot
     footerTotals() {
       const sales = Array.isArray(this.sales) ? this.sales : [];
@@ -485,11 +491,11 @@ components: { DateRangePicker },
       const sales = Array.isArray(this.sales) ? this.sales : [];
       
       // Build table header with all columns
-      let tableHTML = '<table class="report-html-export-table">';
+      let tableHTML = '<table style="width: 100%; border-collapse: collapse; font-size: 10px;">';
       tableHTML += '<thead><tr>';
       
       this.columns.forEach(col => {
-        tableHTML += `<th class="report-html-export-th">${col.label}</th>`;
+        tableHTML += `<th style="border: 1px solid #ddd; padding: 6px 8px; background-color: #f5f5f5; font-weight: bold; text-align: left;">${col.label}</th>`;
       });
       tableHTML += '</tr></thead><tbody>';
       
@@ -532,7 +538,7 @@ components: { DateRangePicker },
             cellValue = sale[col.field] || '';
           }
           
-          tableHTML += `<td class="report-html-export-td">${cellValue}</td>`;
+          tableHTML += `<td style="border: 1px solid #ddd; padding: 6px 8px; text-align: left;">${cellValue}</td>`;
         });
         tableHTML += '</tr>';
       });
@@ -627,7 +633,7 @@ components: { DateRangePicker },
           return this.formatNumber(0, dec || 2);
         }
         
-        const decimals = Number.isInteger(dec) ? dec : (dec ? parseInt(dec) : 2);
+        const decimals = this.priceDecimals;
         // Always check store directly to ensure we get the latest value
         const key = getPriceFormatSetting({ store: this.$store });
         if (key) {
@@ -699,9 +705,9 @@ components: { DateRangePicker },
         '',
         '',
         '',
-        totalGrandTotal.toFixed(2),
-        totalPaidAmount.toFixed(2),
-        totalDue.toFixed(2),
+        totalGrandTotal.toFixed(this.priceDecimals),
+        totalPaidAmount.toFixed(this.priceDecimals),
+        totalDue.toFixed(this.priceDecimals),
         '',
         ''
       ]];

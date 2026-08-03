@@ -3,44 +3,18 @@
     <breadcumb :page="$t('profil')" :folder="$t('Settings')"/>
     <div v-if="isLoading" class="loading_page spinner spinner-primary mr-3"></div>
 
-    <div v-if="!isLoading" class="profile-page">
-      <!-- Profile Header Card -->
-      <div class="profile-header-card">
-        <div class="profile-banner">
-          <div class="profile-banner-pattern"></div>
-        </div>
-        <div class="profile-header-content">
-          <div class="profile-avatar-wrap">
-            <img
-              v-if="avatar"
-              class="profile-avatar-img"
-              :src="$imgUrl('avatar', avatar)"
-              alt="avatar"
-            />
-            <div v-else class="profile-avatar-placeholder">
-              {{ username ? username.charAt(0).toUpperCase() : 'U' }}
-            </div>
-          </div>
-          <div class="profile-header-info">
-            <h3 class="profile-display-name">{{ user.firstname }} {{ user.lastname }}</h3>
-            <div class="profile-meta">
-              <span class="profile-username">@{{ username }}</span>
-              <span v-if="user.email" class="profile-meta-dot"></span>
-              <span v-if="user.email" class="profile-email">{{ user.email }}</span>
-            </div>
-          </div>
-        </div>
+    <div class="card user-profile mb-30" v-if="!isLoading">
+      <div class="header-cover"></div>
+      <div class="user-info">
+        <img class="profile-picture avatar-lg mb-2" :src="'/images/avatar/'+avatar" alt>
+        <p class="m-0 text-24">{{username}}</p>
       </div>
-
-      <!-- Profile Details Card -->
-      <div class="profile-section-card">
-        <div class="profile-section-header">
-          <i class="i-Administrator profile-section-icon"></i>
-          <h5 class="profile-section-title">{{ $t('profil') }}</h5>
-        </div>
+      <div class="card-body">
+        <!--  Profile -->
         <validation-observer ref="Update_Profile">
           <b-form @submit.prevent="Submit_Profile" enctype="multipart/form-data">
             <b-row>
+              <!-- First name -->
               <b-col md="6" sm="12">
                 <validation-provider
                   name="Firstname"
@@ -61,6 +35,7 @@
                 </validation-provider>
               </b-col>
 
+              <!-- Last name -->
               <b-col md="6" sm="12">
                 <validation-provider
                   name="lastname"
@@ -81,6 +56,7 @@
                 </validation-provider>
               </b-col>
 
+              <!-- Username -->
               <b-col md="6" sm="12">
                 <validation-provider
                   name="username"
@@ -101,6 +77,7 @@
                 </validation-provider>
               </b-col>
 
+              <!-- Phone -->
               <b-col md="6" sm="12">
                 <validation-provider
                   name="Phone"
@@ -119,6 +96,7 @@
                 </validation-provider>
               </b-col>
 
+              <!-- Email -->
               <b-col md="6" sm="12">
                 <validation-provider
                   name="Email"
@@ -137,6 +115,7 @@
                 </validation-provider>
               </b-col>
 
+              <!-- Avatar -->
               <b-col md="6" sm="12">
                 <validation-provider name="Avatar" ref="Avatar" rules="mimes:image/*|size:200">
                   <b-form-group slot-scope="{validate, valid, errors }" :label="$t('UserImage')">
@@ -153,24 +132,22 @@
               </b-col>
 
               <b-col md="12" class="mt-3">
-                <b-button variant="primary" type="submit" class="profile-submit-btn">
-                  <i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}
-                </b-button>
+                <b-button variant="primary" type="submit"><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
               </b-col>
             </b-row>
           </b-form>
         </validation-observer>
       </div>
+    </div>
 
-      <!-- Password Update Card -->
-      <div class="profile-section-card">
-        <div class="profile-section-header">
-          <i class="i-Lock-2 profile-section-icon"></i>
-          <h5 class="profile-section-title">{{ $t('ChangePassword') }}</h5>
-        </div>
+    <!-- Password Update Card -->
+    <div class="card mb-30" v-if="!isLoading">
+      <div class="card-body">
+        <h5 class="mb-3">{{ $t('ChangePassword') }}</h5>
         <validation-observer ref="Update_Password">
           <b-form @submit.prevent="Submit_Password">
             <b-row>
+              <!-- Current Password -->
               <b-col md="4" sm="12">
                 <validation-provider
                   name="Current password"
@@ -191,6 +168,7 @@
                 </validation-provider>
               </b-col>
 
+              <!-- New Password -->
               <b-col md="4" sm="12">
                 <validation-provider
                   vid="new_password"
@@ -212,6 +190,7 @@
                 </validation-provider>
               </b-col>
 
+              <!-- Confirm Password -->
               <b-col md="4" sm="12">
                 <validation-provider
                   name="Confirm password"
@@ -233,8 +212,8 @@
               </b-col>
 
               <b-col md="12" class="mt-3">
-                <b-button variant="primary" type="submit" class="profile-submit-btn">
-                  <i class="i-Yes me-2 font-weight-bold"></i> {{ $t('UpdatePassword') }}
+                <b-button variant="primary" type="submit">
+                  <lucide-icon class="me-2 font-weight-bold" name="check" /> {{ $t('UpdatePassword') }}
                 </b-button>
               </b-col>
             </b-row>
@@ -436,236 +415,10 @@ export default {
 </script>
 
 <style scoped>
-.profile-page {
-  max-width: 900px;
-  margin: 0 auto;
-}
-
-/* ── Header card ── */
-.profile-header-card {
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 12px rgba(0,0,0,.04);
-  margin-bottom: 24px;
-}
-
-.profile-banner {
-  height: 160px;
-  background: linear-gradient(135deg, #4e54c8 0%, #6c63ff 50%, #8f94fb 100%);
-  border-radius: 12px 12px 0 0;
-  position: relative;
-  overflow: hidden;
-}
-
-.profile-banner-pattern {
-  position: absolute;
-  inset: 0;
-  opacity: 0.1;
-  background-image:
-    radial-gradient(circle at 20% 50%, #fff 1px, transparent 1px),
-    radial-gradient(circle at 80% 20%, #fff 1.5px, transparent 1.5px),
-    radial-gradient(circle at 60% 80%, #fff 1px, transparent 1px);
-  background-size: 60px 60px, 80px 80px, 50px 50px;
-}
-
-.profile-header-content {
-  display: flex;
-  align-items: flex-start;
-  gap: 22px;
-  padding: 0 32px 28px;
-  margin-top: -52px;
-  position: relative;
-  z-index: 2;
-}
-
-.profile-avatar-wrap {
-  flex-shrink: 0;
-}
-
-.profile-avatar-img {
-  width: 104px;
-  height: 104px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 5px solid #fff;
-  box-shadow: 0 4px 14px rgba(0,0,0,.15);
-  background: #f0f0f0;
-  display: block;
-}
-
-.profile-avatar-placeholder {
-  width: 104px;
-  height: 104px;
-  border-radius: 50%;
-  border: 5px solid #fff;
-  box-shadow: 0 4px 14px rgba(0,0,0,.15);
-  background: linear-gradient(135deg, #667eea, #764ba2);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 38px;
-  font-weight: 600;
-}
-
-.profile-header-info {
-  display: flex;
-  flex-direction: column;
-  padding-top: 58px;
-  min-width: 0;
-  flex: 1;
-}
-
-.profile-display-name {
-  font-size: 22px;
-  font-weight: 700;
-  margin: 0 0 2px;
-  color: #1a1a2e;
-  line-height: 1.3;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.profile-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.profile-username {
-  font-size: 14px;
-  color: #6c757d;
-  line-height: 1.5;
-}
-
-.profile-meta-dot {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: #c4c9d4;
-  flex-shrink: 0;
-}
-
-.profile-email {
-  font-size: 14px;
-  color: #8a94a6;
-  line-height: 1.5;
-}
-
-/* ── Section cards ── */
-.profile-section-card {
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 12px rgba(0,0,0,.04);
-  padding: 28px;
-  margin-bottom: 24px;
-}
-
-.profile-section-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 24px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid #eef0f4;
-}
-
-.profile-section-icon {
-  font-size: 20px;
-  color: #4e54c8;
-}
-
-.profile-section-title {
-  font-size: 16px;
-  font-weight: 600;
-  margin: 0;
-  color: #1a1a2e;
-}
-
-.profile-submit-btn {
-  padding: 8px 28px;
-  border-radius: 8px;
-  font-weight: 500;
-}
-
-/* ── Responsive ── */
-@media (max-width: 576px) {
-  .profile-header-content {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    padding: 0 20px 24px;
-    margin-top: -44px;
-    gap: 0;
-  }
-
-  .profile-header-info {
-    padding-top: 12px;
-    align-items: center;
-  }
-
-  .profile-meta {
-    justify-content: center;
-  }
-
-  .profile-avatar-img,
-  .profile-avatar-placeholder {
-    width: 88px;
-    height: 88px;
-    font-size: 30px;
-  }
-
-  .profile-display-name {
-    font-size: 18px;
-  }
-
-  .profile-section-card {
-    padding: 20px;
-  }
-
-  .profile-banner {
-    height: 120px;
-  }
+.card.o-hidden {
+  /* width: 18%; */
+  /* max-width: 18%; */
+  min-width: 130px;
 }
 </style>
 
-<style>
-/* Dark theme overrides (unscoped to match body class) */
-.dark-theme .profile-header-card,
-.dark-theme .profile-section-card {
-  background: #2d2d2d;
-  box-shadow: 0 1px 3px rgba(0,0,0,.2), 0 4px 12px rgba(0,0,0,.1);
-}
-
-.dark-theme .profile-banner {
-  background: linear-gradient(135deg, #2d3180 0%, #4a47a3 50%, #6366a0 100%);
-}
-
-.dark-theme .profile-display-name,
-.dark-theme .profile-section-title {
-  color: #e0e0e0;
-}
-
-.dark-theme .profile-username {
-  color: #9ca3af;
-}
-
-.dark-theme .profile-email {
-  color: #7b8394;
-}
-
-.dark-theme .profile-meta-dot {
-  background: #555;
-}
-
-.dark-theme .profile-section-header {
-  border-bottom-color: #3d3d3d;
-}
-
-.dark-theme .profile-avatar-img,
-.dark-theme .profile-avatar-placeholder {
-  border-color: #2d2d2d;
-}
-</style>

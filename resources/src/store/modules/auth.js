@@ -15,6 +15,7 @@ const state = {
     availableLanguages: [],
     date_format: 'YYYY-MM-DD', // Default date format from database
     price_format: null, // Price format from database
+    price_decimals: 2, // Monetary precision (2 or 3) from database
     dark_mode: false, // Dark mode from database
 };
 
@@ -30,6 +31,7 @@ const getters = {
     getAvailableLanguages: state => state.availableLanguages,
     getDateFormat: state => state.date_format,
     getPriceFormat: state => state.price_format,
+    getPriceDecimals: state => state.price_decimals,
     getDarkMode: state => state.dark_mode,
     getTimezone: state => (state.user && state.user.timezone) || 'UTC',
 };
@@ -76,6 +78,10 @@ const mutations = {
     setPriceFormat(state, priceFormat) {
         state.price_format = priceFormat;
     },
+    setPriceDecimals(state, priceDecimals) {
+        const n = parseInt(priceDecimals, 10);
+        state.price_decimals = (n === 3) ? 3 : 2;
+    },
     setDarkMode(state, darkMode) {
         state.dark_mode = darkMode;
     },
@@ -102,11 +108,25 @@ const actions = {
             commit('setDateFormat', user.date_format || 'YYYY-MM-DD');
             // Set price format from database
             commit('setPriceFormat', user.price_format || null);
-            // Set dark mode from database and sync with config store
+            // Set monetary precision from database (2 or 3)
+            commit('setPriceDecimals', user.price_decimals || 2);
+            // Cache for quick/offline access (e.g. POS) — mirrors cachePriceFormat
+            try {
+                if (typeof window !== 'undefined' && window.localStorage) {
+                    window.localStorage.setItem('app_price_decimals', String((user.price_decimals === 3) ? 3 : 2));
+                }
+            } catch (e) { /* ignore storage errors */ }
+            // Track the system-wide dark_mode flag in the auth module so
+            // settings UIs can still read it, but DO NOT sync it into the
+            // config store (themeMode.dark). The active theme is a
+            // per-browser preference owned by localStorage; syncing the
+            // system value here would overwrite each user's choice on
+            // every refresh.
             const darkMode = user.dark_mode ?? false;
             commit('setDarkMode', darkMode);
-            // Sync dark mode to config store (themeMode) - access config module mutation
-            commit('config/setDarkMode', darkMode, { root: true });
+            // Sync customize button visibility from DB to config store
+            const customizeVisible = user.customize_button_visible ?? true;
+            commit('config/setCustomizeButtonVisible', customizeVisible, { root: true });
 
         } catch (error) {
             commit('setPermissions', null);
@@ -116,8 +136,10 @@ const actions = {
             commit('SetDefaultLanguage', { i18n, Language: 'en' });
             commit('setDateFormat', 'YYYY-MM-DD');
             commit('setPriceFormat', null);
+            commit('setPriceDecimals', 2);
             commit('setDarkMode', false);
-            commit('config/setDarkMode', false, { root: true });
+            // Don't touch config/themeMode.dark — it's a per-browser
+            // preference owned by localStorage, not the auth flow.
         }
     },
 

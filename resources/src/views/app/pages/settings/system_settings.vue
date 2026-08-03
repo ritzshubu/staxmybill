@@ -36,7 +36,7 @@
                     :class="['settings-nav-item', { active: activeTab === tab.id }]"
                     type="button"
                   >
-                    <i :class="tab.icon"></i>
+                    <lucide-icon :name="tab.icon" />
                     <span>{{ tab.label }}</span>
                   </button>
                 </nav>
@@ -315,6 +315,51 @@
 
                     <hr class="my-4">
 
+                    <!-- Customize Button Visibility -->
+                    <div class="mb-4">
+                      <h5 class="mb-3">Customize Button</h5>
+                      <b-row>
+                        <b-col lg="12" class="mb-3">
+                          <div class="d-flex align-items-center justify-content-between customize-toggle-row">
+                            <div>
+                              <div class="customize-toggle-title">Show the floating Customize button</div>
+                              <div class="customize-toggle-hint">
+                                When enabled, a Customize button appears at the bottom-right of every page so users can quickly change theme, layout, primary color and language.
+                              </div>
+                            </div>
+                            <label class="switch switch-primary ml-3 mb-0">
+                              <input
+                                type="checkbox"
+                                v-model="appearance_settings.customize_button_visible"
+                              />
+                              <span class="slider"></span>
+                            </label>
+                          </div>
+                        </b-col>
+
+                        <!-- Hide Site Name in Sidebar -->
+                        <b-col lg="12" class="mb-3">
+                          <div class="d-flex align-items-center justify-content-between customize-toggle-row">
+                            <div>
+                              <div class="customize-toggle-title">{{ $t('hide_site_name') }}</div>
+                              <div class="customize-toggle-hint">
+                                {{ $t('hide_site_name_hint') }}
+                              </div>
+                            </div>
+                            <label class="switch switch-primary ml-3 mb-0">
+                              <input
+                                type="checkbox"
+                                v-model="appearance_settings.hide_site_name"
+                              />
+                              <span class="slider"></span>
+                            </label>
+                          </div>
+                        </b-col>
+                      </b-row>
+                    </div>
+
+                    <hr class="my-4">
+
                     <!-- Login Page Appearance -->
                     <div class="mb-4">
                       <h5 class="mb-3">{{$t('Appearance_Settings')}} - Login Page</h5>
@@ -362,6 +407,74 @@
                       <b-col lg="12" class="d-flex justify-content-end">
                         <b-button variant="primary" size="lg" @click="Submit_Appearance_Settings()">
 {{$t('submit')}}
+                        </b-button>
+                      </b-col>
+                    </b-row>
+                  </div>
+
+                  <!-- PWA Settings Tab -->
+                  <div v-show="activeTab === 'pwa'" class="tab-content">
+                    <div class="mb-4">
+                      <h5 class="mb-3">{{ $t('PWA_Icons') || 'PWA Icons' }}</h5>
+                      <p class="text-muted mb-3">{{ $t('PWA_Icons_Help') || 'These icons are used by the installable PWAs (Admin, Portal, Online Store, Customer Display) on home screens and app launchers. Upload square PNG images; non-square images will be center-cropped.' }}</p>
+                      <b-row>
+                        <!-- 192x192 Icon -->
+                        <b-col lg="6" md="6" sm="12" class="mb-3">
+                          <validation-provider name="PWA Icon 192" ref="PwaIcon192" rules="mimes:image/*|size:1024">
+                            <b-form-group
+                              slot-scope="{ valid, errors }"
+                              :label="$t('PWA_Icon_192') || 'App icon (192 x 192)'"
+                            >
+                              <div class="d-flex align-items-center mb-2" v-if="pwa_settings.icon_192_url">
+                                <img :src="pwa_settings.icon_192_url" alt="PWA 192" style="width:64px;height:64px;border-radius:8px;border:1px solid #e2e8f0;object-fit:cover;" />
+                                <small class="text-muted ml-2">{{ $t('Current_Icon') || 'Current icon' }}</small>
+                              </div>
+                              <input
+                                :state="errors[0] ? false : (valid ? true : null)"
+                                :class="{'is-invalid': !!errors.length}"
+                                @change="onPwaIcon192Selected"
+                                type="file"
+                                accept="image/*"
+                                class="form-control"
+                              >
+                              <small class="text-muted d-block mt-1">{{ $t('PWA_Icon_192_Hint') || 'PNG recommended. 192x192. Max 1MB.' }}</small>
+                              <b-form-invalid-feedback id="PwaIcon192-feedback">{{ errors[0] }}</b-form-invalid-feedback>
+                            </b-form-group>
+                          </validation-provider>
+                        </b-col>
+
+                        <!-- 512x512 Icon -->
+                        <b-col lg="6" md="6" sm="12" class="mb-3">
+                          <validation-provider name="PWA Icon 512" ref="PwaIcon512" rules="mimes:image/*|size:2048">
+                            <b-form-group
+                              slot-scope="{ valid, errors }"
+                              :label="$t('PWA_Icon_512') || 'App icon (512 x 512)'"
+                            >
+                              <div class="d-flex align-items-center mb-2" v-if="pwa_settings.icon_512_url">
+                                <img :src="pwa_settings.icon_512_url" alt="PWA 512" style="width:96px;height:96px;border-radius:12px;border:1px solid #e2e8f0;object-fit:cover;" />
+                                <small class="text-muted ml-2">{{ $t('Current_Icon') || 'Current icon' }}</small>
+                              </div>
+                              <input
+                                :state="errors[0] ? false : (valid ? true : null)"
+                                :class="{'is-invalid': !!errors.length}"
+                                @change="onPwaIcon512Selected"
+                                type="file"
+                                accept="image/*"
+                                class="form-control"
+                              >
+                              <small class="text-muted d-block mt-1">{{ $t('PWA_Icon_512_Hint') || 'PNG recommended. 512x512. Max 2MB.' }}</small>
+                              <b-form-invalid-feedback id="PwaIcon512-feedback">{{ errors[0] }}</b-form-invalid-feedback>
+                            </b-form-group>
+                          </validation-provider>
+                        </b-col>
+                      </b-row>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <b-row class="mt-4">
+                      <b-col lg="12" class="d-flex justify-content-end">
+                        <b-button variant="primary" size="lg" :disabled="pwaSubmitting" @click="Submit_Pwa_Settings()">
+                          {{ pwaSubmitting ? ($t('Saving') || 'Saving...') : $t('submit') }}
                         </b-button>
                       </b-col>
                     </b-row>
@@ -478,6 +591,118 @@
                       </b-col>
                     </b-row>
                     
+                    <!-- Submit Button -->
+                    <b-row class="mt-4">
+                      <b-col lg="12" class="d-flex justify-content-end">
+                        <b-button variant="primary" size="lg" @click="Submit_General_Settings()">
+{{$t('submit')}}
+                        </b-button>
+                      </b-col>
+                    </b-row>
+                  </div>
+
+                  <!-- Feature Toggles Tab -->
+                  <div v-show="activeTab === 'features'" class="tab-content">
+                    <b-row>
+                      <!-- 3 Decimal Pricing -->
+                      <b-col lg="6" md="6" sm="12" class="mb-3">
+                        <b-form-group :label="$t('Enable_3_Decimal_Pricing') || 'Enable 3 Decimal Pricing'">
+                          <label class="switch switch-primary mr-3">
+                            {{ $t('Enable_3_Decimal_Pricing') || 'Enable 3 Decimal Pricing' }}
+                            <input type="checkbox" v-model="setting.enable_3_decimal_pricing">
+                            <span class="slider"></span>
+                          </label>
+                          <p class="text-muted small mt-2 mb-0">
+                            {{ $t('Enable_3_Decimal_Pricing_Help') || 'When enabled, prices, costs, discounts, taxes and POS totals support up to 3 decimal places (e.g. 0.066) instead of being rounded to 2.' }}
+                          </p>
+                        </b-form-group>
+                      </b-col>
+
+                      <!-- Kitchen Display -->
+                      <b-col lg="6" md="6" sm="12" class="mb-3">
+                        <b-form-group :label="$t('EnableKitchenDisplay') || 'Enable Kitchen Display'">
+                          <label class="switch switch-primary mr-3">
+                            {{ $t('EnableKitchenDisplay') || 'Enable Kitchen Display' }}
+                            <input type="checkbox" v-model="setting.enable_kitchen_display">
+                            <span class="slider"></span>
+                          </label>
+                          <p class="text-muted small mt-2 mb-0">
+                            {{ $t('EnableKitchenDisplay_Help') || 'When enabled, the POS shows kitchen routing options (Send to Kitchen / Save Without Sending / Send Later) and the Kitchen Display page becomes available to staff.' }}
+                          </p>
+                        </b-form-group>
+                      </b-col>
+
+                      <!-- Show Product Barcode (GTIN / UPC / EAN / ISBN) field -->
+                      <b-col lg="6" md="6" sm="12" class="mb-3">
+                        <b-form-group :label="$t('Show_Product_GTIN') || 'Show Barcode (GTIN, UPC, EAN, ISBN)'">
+                          <label class="switch switch-primary mr-3">
+                            {{ $t('Show_Product_GTIN') || 'Show Barcode (GTIN, UPC, EAN, ISBN)' }}
+                            <input type="checkbox" v-model="setting.show_product_gtin">
+                            <span class="slider"></span>
+                          </label>
+                          <p class="text-muted small mt-2 mb-0">
+                            {{ $t('Show_Product_GTIN_Help') || 'When enabled, the Barcode (GTIN / UPC / EAN / ISBN) field is shown on the product create form. Turn off to hide it.' }}
+                          </p>
+                        </b-form-group>
+                      </b-col>
+
+                      <!-- Serial / IMEI tracking master switch -->
+                      <b-col lg="6" md="6" sm="12" class="mb-3">
+                        <b-form-group :label="$t('Serial_Numbers') || 'Serial Numbers / IMEI'">
+                          <label class="switch switch-primary mr-3">
+                            {{ $t('Track_Serial_IMEI') || 'Track Serial Number / IMEI' }}
+                            <input type="checkbox" v-model="setting.show_serial_tracking">
+                            <span class="slider"></span>
+                          </label>
+                          <p class="text-muted small mt-2 mb-0">
+                            {{ $t('Track_Serial_IMEI_Hint') || 'When enabled, products can opt in to per-unit serial / IMEI tracking, captured at purchase and selected at sale.' }}
+                          </p>
+                        </b-form-group>
+                      </b-col>
+
+                      <!-- Multi-Pack Selling master switch -->
+                      <b-col lg="6" md="6" sm="12" class="mb-3">
+                        <b-form-group :label="$t('Multi_Pack_Selling') || 'Multi-Pack Selling'">
+                          <label class="switch switch-primary mr-3">
+                            {{ $t('Enable_Multi_Pack_Selling') || 'Enable Multi-Pack Selling' }}
+                            <input type="checkbox" v-model="setting.enable_multi_pack_selling">
+                            <span class="slider"></span>
+                          </label>
+                          <p class="text-muted small mt-2 mb-0">
+                            {{ $t('Enable_Multi_Pack_Selling_Hint') || 'When enabled, products can be sold in multiple quantity packs (e.g. single, 6-pack, case) each with its own price, while inventory stays in one base unit.' }}
+                          </p>
+                        </b-form-group>
+                      </b-col>
+
+                      <!-- Accounting: automatic vs manual journal entries -->
+                      <b-col lg="6" md="6" sm="12" class="mb-3">
+                        <b-form-group :label="$t('Accounting_Journals') || 'Accounting Journals'">
+                          <label class="switch switch-primary mr-3">
+                            {{ $t('Auto_Generate_Journals') || 'Automatic Journal Entries' }}
+                            <input type="checkbox" v-model="setting.accounting_auto_generate_journals">
+                            <span class="slider"></span>
+                          </label>
+                          <p class="text-muted small mt-2 mb-0">
+                            {{ $t('Auto_Generate_Journals_Hint') || 'When enabled, journal entries are created automatically from sales, purchases, payments and expenses. When disabled, journal entries must be recorded manually.' }}
+                          </p>
+                        </b-form-group>
+                      </b-col>
+
+                      <!-- POS Offline Sync -->
+                      <b-col lg="6" md="6" sm="12" class="mb-3">
+                        <b-form-group :label="$t('Offline_Sync') || 'Offline Sync'">
+                          <label class="switch switch-primary mr-3">
+                            {{ $t('Offline_Sync') || 'Offline Sync' }}
+                            <input type="checkbox" v-model="setting.offline_sync_enabled">
+                            <span class="slider"></span>
+                          </label>
+                          <p class="text-muted small mt-2 mb-0">
+                            {{ $t('Offline_Sync_Help') || 'When enabled, the POS can keep selling without internet and sync sales once back online. When disabled, the POS requires an active connection.' }}
+                          </p>
+                        </b-form-group>
+                      </b-col>
+                    </b-row>
+
                     <!-- Submit Button -->
                     <b-row class="mt-4">
                       <b-col lg="12" class="d-flex justify-content-end">
@@ -614,6 +839,45 @@
                           </b-form-group>
                         </validation-provider>
                       </b-col>
+
+                      <!-- Purchase Extra Charges section toggle -->
+                      <b-col lg="6" md="6" sm="12" class="mb-3">
+                        <b-form-group :label="$t('Add_Other_Charges') || 'Add More Shipping And Other Charge'">
+                          <label class="switch switch-primary mr-3">
+                            {{ $t('Enable_Purchase_Extra_Charges') || 'Enable Extra Charges on Purchases' }}
+                            <input type="checkbox" v-model="setting.purchase_extra_charges_enabled">
+                            <span class="slider"></span>
+                          </label>
+                          <p class="text-muted small mt-2 mb-0">
+                            {{ $t('Enable_Purchase_Extra_Charges_Help') || 'When enabled, the purchase create/edit form shows the "Add More Shipping And Other Charge" section. Charges are added to the purchase Grand Total.' }}
+                          </p>
+                        </b-form-group>
+                      </b-col>
+
+                      <!-- Purchase Custom Fields section toggle -->
+                      <b-col lg="6" md="6" sm="12" class="mb-3">
+                        <b-form-group :label="$t('Additional_Fields') || 'Additional Fields (Weight / Text / Number)'">
+                          <label class="switch switch-primary mr-3">
+                            {{ $t('Enable_Purchase_Custom_Fields') || 'Enable Additional Fields on Purchases' }}
+                            <input type="checkbox" v-model="setting.purchase_custom_fields_enabled">
+                            <span class="slider"></span>
+                          </label>
+                          <p class="text-muted small mt-2 mb-0">
+                            {{ $t('Enable_Purchase_Custom_Fields_Help') || 'When enabled, the purchase create/edit form shows the "Additional Fields (Weight / Text / Number)" section. These fields are informational and do not affect totals.' }}
+                          </p>
+                        </b-form-group>
+                      </b-col>
+
+                      <!-- Quotation with Stock (moved from Invoice tab) -->
+                      <b-col lg="6" md="6" sm="12" class="mb-3">
+                        <b-form-group :label="$t('Create_Quotation_with_Stock')">
+                          <label class="switch switch-primary mr-3">
+                            {{ $t('Create_Quotation_with_Stock') }}
+                            <input type="checkbox" v-model="setting.quotation_with_stock">
+                            <span class="slider"></span>
+                          </label>
+                        </b-form-group>
+                      </b-col>
                     </b-row>
                     
                     <!-- Submit Button -->
@@ -673,7 +937,7 @@
                               class="mt-2 mt-md-0"
                               @click="resetDashboardSectionOrder"
                             >
-                              <i class="i-Refresh mr-1"></i>{{ $t('Reset_to_Default') || 'Reset to default' }}
+                              <lucide-icon class="mr-1" name="refresh-cw" />{{ $t('Reset_to_Default') || 'Reset to default' }}
                             </b-button>
                           </div>
                           <draggable
@@ -694,7 +958,7 @@
                               class="dashboard-widget-order-item"
                             >
                               <span class="drag-handle" :title="$t('Drag_to_reorder') || 'Drag to reorder'">
-                                <i class="i-Drag"></i>
+                                <lucide-icon name="grip-vertical" />
                               </span>
                               <span class="widget-order-number">{{ index + 1 }}</span>
                               <span class="widget-order-label">{{ $t(item.labelKey) || item.labelKey }}</span>
@@ -1259,6 +1523,147 @@
                         </b-col>
                       </b-row>
                     </div>
+
+                    <!-- Custom SMS Gateway -->
+                    <div class="sms-section mb-4">
+                      <h5 class="mb-3">{{$t('Custom_SMS_Gateway')}}</h5>
+
+                      <b-row>
+                        <!-- API URL -->
+                        <b-col lg="8" md="8" sm="12" class="mb-3">
+                          <b-form-group :label="$t('Custom_SMS_Api_Url') + ' *'">
+                            <b-form-input
+                              v-model="sms_settings.custom.api_url"
+                              placeholder="https://api.provider.com/sms/send"
+                            ></b-form-input>
+                          </b-form-group>
+                        </b-col>
+
+                        <!-- HTTP Method -->
+                        <b-col lg="4" md="4" sm="12" class="mb-3">
+                          <b-form-group :label="$t('Custom_SMS_Method')">
+                            <v-select
+                              v-model="sms_settings.custom.method"
+                              :clearable="false"
+                              :options="['POST','GET','PUT']"
+                            />
+                          </b-form-group>
+                        </b-col>
+
+                        <!-- Content Type -->
+                        <b-col lg="4" md="4" sm="12" class="mb-3">
+                          <b-form-group :label="$t('Custom_SMS_Content_Type')">
+                            <v-select
+                              v-model="sms_settings.custom.content_type"
+                              :clearable="false"
+                              :options="['json','form']"
+                            />
+                          </b-form-group>
+                        </b-col>
+
+                        <!-- Sender -->
+                        <b-col lg="4" md="4" sm="12" class="mb-3">
+                          <b-form-group :label="$t('Custom_SMS_Sender')">
+                            <b-form-input
+                              v-model="sms_settings.custom.sender"
+                              placeholder="Sender ID or phone"
+                            ></b-form-input>
+                          </b-form-group>
+                        </b-col>
+
+                        <!-- Success Keyword -->
+                        <b-col lg="4" md="4" sm="12" class="mb-3">
+                          <b-form-group :label="$t('Custom_SMS_Success_Keyword')">
+                            <b-form-input
+                              v-model="sms_settings.custom.success_keyword"
+                              placeholder="e.g. success"
+                            ></b-form-input>
+                          </b-form-group>
+                        </b-col>
+
+                        <!-- Headers rows -->
+                        <b-col md="12">
+                          <label class="font-weight-bold mt-2">{{ $t('Custom_SMS_Headers') }}</label>
+                          <b-row
+                            v-for="(row, idx) in sms_settings.customHeaderRows"
+                            :key="'sys-h-'+idx"
+                            class="align-items-center"
+                          >
+                            <b-col lg="5" md="5" sm="12" class="mb-2">
+                              <b-form-input
+                                v-model="row.key"
+                                placeholder="Header name (e.g. Authorization)"
+                              ></b-form-input>
+                            </b-col>
+                            <b-col lg="6" md="6" sm="12" class="mb-2">
+                              <b-form-input
+                                v-model="row.value"
+                                placeholder="Header value (e.g. Bearer xxx)"
+                              ></b-form-input>
+                            </b-col>
+                            <b-col lg="1" md="1" sm="12" class="mb-2">
+                              <b-button variant="outline-danger" size="sm" @click="sms_removeHeaderRow(idx)">
+                                <lucide-icon name="x" />
+                              </b-button>
+                            </b-col>
+                          </b-row>
+                          <b-button variant="outline-primary" size="sm" @click="sms_addHeaderRow" class="mb-3">
+                            <lucide-icon name="plus" /> {{ $t('Custom_SMS_Add_Header') }}
+                          </b-button>
+                        </b-col>
+
+                        <!-- Payload rows -->
+                        <b-col md="12">
+                          <label class="font-weight-bold mt-2">{{ $t('Custom_SMS_Payload') }}</label>
+                          <p class="text-muted small">{{ $t('Custom_SMS_Payload_Hint') }}</p>
+                          <b-row
+                            v-for="(row, idx) in sms_settings.customPayloadRows"
+                            :key="'sys-p-'+idx"
+                            class="align-items-center"
+                          >
+                            <b-col lg="5" md="5" sm="12" class="mb-2">
+                              <b-form-input
+                                v-model="row.key"
+                                placeholder="Field name (e.g. to)"
+                              ></b-form-input>
+                            </b-col>
+                            <b-col lg="6" md="6" sm="12" class="mb-2">
+                              <b-form-input
+                                v-model="row.value"
+                                placeholder="Value (e.g. {phone})"
+                              ></b-form-input>
+                            </b-col>
+                            <b-col lg="1" md="1" sm="12" class="mb-2">
+                              <b-button variant="outline-danger" size="sm" @click="sms_removePayloadRow(idx)">
+                                <lucide-icon name="x" />
+                              </b-button>
+                            </b-col>
+                          </b-row>
+                          <b-button variant="outline-primary" size="sm" @click="sms_addPayloadRow" class="mb-3">
+                            <lucide-icon name="plus" /> {{ $t('Custom_SMS_Add_Field') }}
+                          </b-button>
+                        </b-col>
+                      </b-row>
+
+                      <b-row>
+                        <b-col lg="12" class="mb-3">
+                          <b-button variant="primary" @click="Update_Custom_SMS()">
+                            {{$t('submit')}}
+                          </b-button>
+                        </b-col>
+                      </b-row>
+
+                      <b-row class="mt-3">
+                        <b-col lg="12">
+                          <div class="info-box p-3 bg-light rounded">
+                            <p class="mb-0">
+                              <strong>{{ $t('Custom_SMS_Placeholders') }}:</strong>
+                              <code>{phone}</code>, <code>{message}</code>, <code>{sender}</code>
+                            </p>
+                          </div>
+                        </b-col>
+                      </b-row>
+                    </div>
                   </div>
 
                   <!-- POS Settings Tab -->
@@ -1280,6 +1685,8 @@
                           { value: 1, text: 'Layout 1 - Standard' },
                           { value: 2, text: 'Layout 2 - Compact' },
                           { value: 3, text: 'Layout 3 - Detailed' },
+                          { value: 4, text: 'Layout 4 - Bilingual (AR+EN)' },
+                          { value: 5, text: 'Layout 5 - Minimal' },
                         ]"
                         buttons
                         button-variant="outline-primary"
@@ -1297,6 +1704,8 @@
                           { value: 1, text: $t('Layout_1_Standard') },
                           { value: 2, text: $t('Layout_2_Compact') },
                           { value: 3, text: $t('Layout_3_Detailed') },
+                          { value: 4, text: $t('Layout_4_Bilingual') },
+                          { value: 5, text: $t('Layout_5_Minimal') },
                         ]"
                       />
                     </b-form-group>
@@ -1307,7 +1716,7 @@
                       <div class="d-flex justify-content-between align-items-center mb-2">
                         <h6 class="mb-0">Receipt preview</h6>
                         <b-button size="sm" variant="outline-primary" @click="printPosDemo">
-                          <i class="i-Billing mr-1"></i> Print demo receipt
+                          <lucide-icon class="mr-1" name="receipt" /> Print demo receipt
                         </b-button>
                       </div>
                       <div class="pos-receipt-demo" id="pos-receipt-demo">
@@ -1329,60 +1738,63 @@
                               <small v-show="pos_settings.show_Warehouse">Warehouse: Main Store</small>
                             </div>
                           </div>
-                          <table class="table_data w-100 mb-2">
+                          <table class="table_data w-100 mb-2" style="font-size:11px;">
                             <tbody>
                               <tr>
                                 <td colspan="3">
                                   Demo Product A<br>
                                   <small>2 x 10.00</small>
+                                  <br v-show="pos_settings.show_product_discount !== 0">
+                                  <small v-show="pos_settings.show_product_discount !== 0" style="color:#888;font-style:italic;">Discount: -2.00</small>
                                 </td>
-                                <td class="text-right">20.00</td>
+                                <td style="text-align:right;">20.00</td>
                               </tr>
                               <tr>
                                 <td colspan="3">
                                   Demo Product B<br>
                                   <small>1 x 5.00</small>
                                 </td>
-                                <td class="text-right">5.00</td>
+                                <td style="text-align:right;">5.00</td>
                               </tr>
                             </tbody>
                           </table>
-                          <table class="table_data w-100">
+                          <table class="table_data w-100" style="font-size:11px;">
                             <tbody>
                               <tr>
                                 <td class="total">Total</td>
-                                <td class="total text-right">25.00</td>
+                                <td style="text-align:right;" class="total">25.00</td>
                               </tr>
                               <tr v-show="pos_settings.show_paid !== 0">
                                 <td class="total">Paid</td>
-                                <td class="total text-right">20.00</td>
+                                <td style="text-align:right;" class="total">20.00</td>
                               </tr>
                               <tr v-show="pos_settings.show_due !== 0">
                                 <td class="total">Due</td>
-                                <td class="total text-right">5.00</td>
+                                <td style="text-align:right;" class="total">5.00</td>
                               </tr>
                             </tbody>
                           </table>
                           <table
                             class="table_data w-100 mt-1"
+                            style="font-size:11px;"
                             v-show="pos_settings.show_payments !== 0"
                           >
                             <thead>
                               <tr>
-                                <th class="text-left">Pay By</th>
-                                <th class="text-right">Amount</th>
-                                <th class="text-right">Change</th>
+                                <th style="text-align:left;">Pay By</th>
+                                <th style="text-align:right;">Amount</th>
+                                <th style="text-align:right;">Change</th>
                               </tr>
                             </thead>
                             <tbody>
                               <tr>
                                 <td>Cash</td>
-                                <td class="text-right">20.00</td>
-                                <td class="text-right">0.00</td>
+                                <td style="text-align:right;">20.00</td>
+                                <td style="text-align:right;">0.00</td>
                               </tr>
                             </tbody>
                           </table>
-                          <p class="mt-2 mb-0 text-center" v-show="pos_settings.show_note">
+                          <p class="mt-2 mb-0 text-center" v-show="pos_settings.show_note" style="white-space:pre-line;">
                             <small><strong>{{ pos_settings.note_customer || 'Thank you for your purchase!' }}</strong></small>
                           </p>
                           <div class="mt-2 text-center" v-show="pos_settings.show_zatca_qr !== 0">
@@ -1411,78 +1823,82 @@
                               <small v-show="pos_settings.show_Warehouse">Warehouse: Main Store</small>
                             </div>
                           </div>
-                          <table class="table_data w-100 mb-2">
+                          <table class="table_data w-100 mb-2" style="font-size:11px;">
                             <thead>
                               <tr>
-                                <th class="text-left">Item</th>
-                                <th class="text-center">Qty</th>
-                                <th class="text-right">Price</th>
-                                <th class="text-right">Total</th>
+                                <th style="text-align:left;">Item</th>
+                                <th style="text-align:center;">Qty</th>
+                                <th style="text-align:right;">Price</th>
+                                <th style="text-align:right;">Total</th>
                               </tr>
                             </thead>
                             <tbody>
                               <tr>
                                 <td>Demo A</td>
-                                <td class="text-center">2</td>
-                                <td class="text-right">10.00</td>
-                                <td class="text-right">20.00</td>
+                                <td style="text-align:center;">2</td>
+                                <td style="text-align:right;">10.00</td>
+                                <td style="text-align:right;">20.00</td>
+                              </tr>
+                              <tr v-show="pos_settings.show_product_discount !== 0">
+                                <td colspan="4" style="color:#888;font-style:italic;font-size:10px;padding-left:8px;">Discount: -2.00</td>
                               </tr>
                               <tr>
                                 <td>Demo B</td>
-                                <td class="text-center">1</td>
-                                <td class="text-right">5.00</td>
-                                <td class="text-right">5.00</td>
+                                <td style="text-align:center;">1</td>
+                                <td style="text-align:right;">5.00</td>
+                                <td style="text-align:right;">5.00</td>
                               </tr>
                             </tbody>
                           </table>
-                          <table class="table_data w-100">
+                          <table class="table_data w-100" style="font-size:11px;">
                             <tbody>
                               <tr v-show="pos_settings.show_tax">
                                 <td class="total">Tax</td>
-                                <td class="total text-right">1.25</td>
+                                <td style="text-align:right;" class="total">1.25</td>
                               </tr>
                               <tr v-show="pos_settings.show_discount">
                                 <td class="total">Discount</td>
-                                <td class="total text-right">0.00</td>
+                                <td style="text-align:right;" class="total">0.00</td>
                               </tr>
                               <tr v-show="pos_settings.show_shipping">
                                 <td class="total">Shipping</td>
-                                <td class="total text-right">1.25</td>
+                                <td style="text-align:right;" class="total">1.25</td>
                               </tr>
                               <tr>
                                 <td class="total">Total</td>
-                                <td class="total text-right">25.00</td>
+                                <td style="text-align:right;" class="total">25.00</td>
                               </tr>
                               <tr v-show="pos_settings.show_paid !== 0">
                                 <td class="total">Paid</td>
-                                <td class="total text-right">20.00</td>
+                                <td style="text-align:right;" class="total">20.00</td>
                               </tr>
                               <tr v-show="pos_settings.show_due !== 0">
                                 <td class="total">Due</td>
-                                <td class="total text-right">5.00</td>
+                                <td style="text-align:right;" class="total">5.00</td>
                               </tr>
                             </tbody>
                           </table>
                           <table
                             class="table_data w-100 mt-1"
+                            style="font-size:11px;"
                             v-show="pos_settings.show_payments !== 0"
                           >
                             <thead>
                               <tr>
-                                <th class="text-left">Pay By</th>
-                                <th class="text-right">Amount</th>
-                                <th class="text-right">Change</th>
+                                <th style="text-align:left;">Pay By</th>
+                                <th style="text-align:right;">Amount</th>
+                                <th style="text-align:right;">Change</th>
                               </tr>
                             </thead>
                             <tbody>
                               <tr>
                                 <td>Cash</td>
-                                <td class="text-right">20.00</td>
-                                <td class="text-right">0.00</td>
+                                <td style="text-align:right;">20.00</td>
+                                <td style="text-align:right;">0.00</td>
                               </tr>
                             </tbody>
                           </table>
-                          <p class="mt-2 mb-0 text-center" v-show="pos_settings.show_note">
+                          <p class="mt-2 mb-0 text-center" v-show="pos_settings.show_note" style="white-space:pre-line;">
                             <small><strong>{{ pos_settings.note_customer || 'Thank you for your purchase!' }}</strong></small>
                           </p>
                           <div class="mt-2 text-center" v-show="pos_settings.show_zatca_qr !== 0">
@@ -1494,7 +1910,7 @@
                         </div>
 
                         <!-- Layout 3 demo (Detailed) -->
-                        <div v-else class="receipt-layout-3">
+                        <div v-else-if="currentReceiptLayout === 3" class="receipt-layout-3">
                           <div class="info mb-2">
                             <div class="d-flex justify-content-between">
                               <div>
@@ -1505,81 +1921,360 @@
                               </div>
                               <div class="demo-logo-rect" v-show="pos_settings.show_logo !== 0">LOGO</div>
                             </div>
-                            <div class="mt-2 receipt-font-sm">
+                            <div class="mt-2" style="font-size:11px;">
                               <div v-show="pos_settings.show_date !== 0">Date: 2025-12-10 12:34</div>
                               <div v-show="pos_settings.show_seller !== 0">Seller: John Doe</div>
                               <div v-show="pos_settings.show_customer">Customer: Jane Smith</div>
                               <div v-show="pos_settings.show_Warehouse">Warehouse: Main Store</div>
                             </div>
                           </div>
-                          <table class="table_data w-100 mb-2">
+                          <table class="table_data w-100 mb-2" style="font-size:11px;">
                             <tbody>
                               <tr>
                                 <td>
                                   <strong>Demo Product A</strong><br>
                                   <small>2 x 10.00</small>
+                                  <br v-show="pos_settings.show_product_discount !== 0">
+                                  <small v-show="pos_settings.show_product_discount !== 0" style="color:#888;font-style:italic;">Discount: -2.00</small>
                                 </td>
-                                <td class="text-right">20.00</td>
+                                <td style="text-align:right;">20.00</td>
                               </tr>
                               <tr>
                                 <td>
                                   <strong>Demo Product B</strong><br>
                                   <small>1 x 5.00</small>
                                 </td>
-                                <td class="text-right">5.00</td>
+                                <td style="text-align:right;">5.00</td>
                               </tr>
                             </tbody>
                           </table>
-                          <table class="table_data w-100">
+                          <table class="table_data w-100" style="font-size:11px;">
                             <tbody>
                               <tr v-show="pos_settings.show_tax">
                                 <td class="total">Tax</td>
-                                <td class="total text-right">1.25</td>
+                                <td style="text-align:right;" class="total">1.25</td>
                               </tr>
                               <tr v-show="pos_settings.show_discount">
                                 <td class="total">Discount</td>
-                                <td class="total text-right">0.00</td>
+                                <td style="text-align:right;" class="total">0.00</td>
                               </tr>
                               <tr v-show="pos_settings.show_shipping">
                                 <td class="total">Shipping</td>
-                                <td class="total text-right">1.25</td>
+                                <td style="text-align:right;" class="total">1.25</td>
                               </tr>
                               <tr>
                                 <td class="total">Total</td>
-                                <td class="total text-right">26.25</td>
+                                <td style="text-align:right;" class="total">26.25</td>
                               </tr>
                               <tr v-show="pos_settings.show_paid !== 0">
                                 <td class="total">Paid</td>
-                                <td class="total text-right">25.00</td>
+                                <td style="text-align:right;" class="total">25.00</td>
                               </tr>
                               <tr v-show="pos_settings.show_due !== 0">
                                 <td class="total">Due</td>
-                                <td class="total text-right">1.25</td>
+                                <td style="text-align:right;" class="total">1.25</td>
                               </tr>
                             </tbody>
                           </table>
                           <table
                             class="table_data w-100 mt-1"
+                            style="font-size:11px;"
                             v-show="pos_settings.show_payments !== 0"
                           >
                             <thead>
                               <tr>
-                                <th class="text-left">Pay By</th>
-                                <th class="text-right">Amount</th>
-                                <th class="text-right">Change</th>
+                                <th style="text-align:left;">Pay By</th>
+                                <th style="text-align:right;">Amount</th>
+                                <th style="text-align:right;">Change</th>
                               </tr>
                             </thead>
                             <tbody>
                               <tr>
                                 <td>Cash</td>
-                                <td class="text-right">25.00</td>
-                                <td class="text-right">0.00</td>
+                                <td style="text-align:right;">25.00</td>
+                                <td style="text-align:right;">0.00</td>
                               </tr>
                             </tbody>
                           </table>
-                          <p class="mt-2 mb-0 text-center" v-show="pos_settings.show_note">
+                          <p class="mt-2 mb-0 text-center" v-show="pos_settings.show_note" style="white-space:pre-line;">
                             <small><strong>{{ pos_settings.note_customer || 'Thank you for your purchase!' }}</strong></small>
                           </p>
+                          <div class="mt-2 text-center" v-show="pos_settings.show_zatca_qr !== 0">
+                            <div class="zatca-qr">
+                              <div class="zatca-qr-title">ZATCA</div>
+                              <div class="demo-qr-box"></div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <!-- Layout 4 demo (Bilingual AR+EN) -->
+                        <div v-else-if="currentReceiptLayout === 4" class="receipt-layout-4">
+                          <div class="info text-center mb-2">
+                            <div class="invoice_logo mb-1" v-show="pos_settings.show_logo !== 0">
+                              <div class="demo-logo-circle">LOGO</div>
+                            </div>
+                            <div>
+                              <strong style="font-size:13px;">متجر تجريبي</strong><br>
+                              <strong style="font-size:12px;">Demo Store</strong>
+                            </div>
+                            <div style="font-size:10px;margin-top:2px;">123 Demo Street</div>
+                            <div style="font-size:10px;">+123 456 789</div>
+                            <div v-show="pos_settings.show_email" style="font-size:10px;">demo@example.com</div>
+                            <div v-if="setting.vat_number" style="font-size:11px;font-weight:bold;margin-top:4px;">
+                              الرقم الضريبي / TRN : {{setting.vat_number}}
+                            </div>
+                            <div class="mt-2 mb-2" style="border-top:1px dashed #000;border-bottom:1px dashed #000;padding:4px 0;">
+                              <strong>فاتورة ضريبية مبسطة</strong><br>
+                              <strong>Simplified Tax Invoice</strong>
+                            </div>
+                          </div>
+                          <div style="font-size:10px;">
+                            <div v-show="pos_settings.show_reference !== 0" style="display:flex;justify-content:space-between;">
+                              <span>Invoice No</span>
+                              <span>REF-12345</span>
+                              <span>رقم الفاتورة</span>
+                            </div>
+                            <div v-show="pos_settings.show_date !== 0" style="display:flex;justify-content:space-between;">
+                              <span>Date</span>
+                              <span>2025-12-10 12:34</span>
+                              <span>تاريخ</span>
+                            </div>
+                            <div v-show="pos_settings.show_seller !== 0" style="display:flex;justify-content:space-between;">
+                              <span>Seller</span>
+                              <span>John Doe</span>
+                              <span>البائع</span>
+                            </div>
+                            <div v-show="pos_settings.show_customer" style="display:flex;justify-content:space-between;">
+                              <span>Customer</span>
+                              <span>Jane Smith</span>
+                              <span>العميل</span>
+                            </div>
+                            <div v-show="pos_settings.show_Warehouse" style="display:flex;justify-content:space-between;">
+                              <span>Warehouse</span>
+                              <span>Main Store</span>
+                              <span>المستودع</span>
+                            </div>
+                          </div>
+                          <table style="width:100%;margin-top:8px;font-size:10px;border-top:1px dashed #000;">
+                            <thead>
+                              <tr>
+                                <th style="text-align:left;padding:4px 0;">Product<br>المنتج</th>
+                                <th style="text-align:center;padding:4px 0;">Qty<br>كمية</th>
+                                <th style="text-align:center;padding:4px 0;">Rate<br>معدل</th>
+                                <th style="text-align:right;padding:4px 0;">Amount<br>مجموع</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <tr>
+                                <td>Demo Product A</td>
+                                <td style="text-align:center">2</td>
+                                <td style="text-align:center">10.00</td>
+                                <td style="text-align:right">20.00</td>
+                              </tr>
+                              <tr v-show="pos_settings.show_product_discount !== 0" style="border-bottom:1px dashed #eee;">
+                                <td colspan="4" style="color:#888;font-style:italic;font-size:9px;padding:0 0 2px 4px;">Discount / تخفيض: -2.00</td>
+                              </tr>
+                              <tr style="border-bottom:1px dashed #eee;">
+                                <td>Demo Product B</td>
+                                <td style="text-align:center">1</td>
+                                <td style="text-align:center">5.00</td>
+                                <td style="text-align:right">5.00</td>
+                              </tr>
+                            </tbody>
+                          </table>
+                          <table style="width:100%;font-size:10px;border-top:1px dashed #000;margin-top:4px;">
+                            <colgroup><col style="width:35%"><col style="width:5%"><col style="width:25%"><col style="width:35%"></colgroup>
+                            <tbody>
+                              <tr>
+                                <td style="text-align:left" class="total">Sub Total</td>
+                                <td class="total">:</td>
+                                <td style="text-align:center" class="total">25.00</td>
+                                <td style="text-align:right" class="total">المجموع الفرعي</td>
+                              </tr>
+                              <tr v-show="pos_settings.show_tax">
+                                <td style="text-align:left" class="total">VAT @ Total</td>
+                                <td class="total">:</td>
+                                <td style="text-align:center" class="total">1.25</td>
+                                <td style="text-align:right" class="total">قيمة الضريبة</td>
+                              </tr>
+                              <tr v-show="pos_settings.show_discount">
+                                <td style="text-align:left" class="total">Discount</td>
+                                <td class="total">:</td>
+                                <td style="text-align:center" class="total">0.00</td>
+                                <td style="text-align:right" class="total">تخفيض</td>
+                              </tr>
+                              <tr v-show="pos_settings.show_shipping">
+                                <td style="text-align:left" class="total">Shipping</td>
+                                <td class="total">:</td>
+                                <td style="text-align:center" class="total">1.25</td>
+                                <td style="text-align:right" class="total">الشحن</td>
+                              </tr>
+                            </tbody>
+                          </table>
+                          <table style="width:100%;font-size:10px;font-weight:bold;border-top:1px dashed #000;border-bottom:1px dashed #000;margin-top:4px;padding:4px 0;">
+                            <colgroup><col style="width:35%"><col style="width:5%"><col style="width:25%"><col style="width:35%"></colgroup>
+                            <tbody>
+                              <tr>
+                                <td style="text-align:left">Grand Total</td>
+                                <td>:</td>
+                                <td style="text-align:center">26.25</td>
+                                <td style="text-align:right">المبلغ الإجمالي</td>
+                              </tr>
+                            </tbody>
+                          </table>
+                          <table style="width:100%;font-size:10px;margin-top:4px;">
+                            <colgroup><col style="width:35%"><col style="width:5%"><col style="width:25%"><col style="width:35%"></colgroup>
+                            <tbody>
+                              <tr v-show="pos_settings.show_paid !== 0">
+                                <td style="text-align:left"><strong>Paid Amount</strong></td>
+                                <td><strong>:</strong></td>
+                                <td style="text-align:center">25.00</td>
+                                <td style="text-align:right"><strong>المبلغ المدفوع</strong></td>
+                              </tr>
+                              <tr v-show="pos_settings.show_due !== 0">
+                                <td style="text-align:left"><strong>Balance</strong></td>
+                                <td><strong>:</strong></td>
+                                <td style="text-align:center">1.25</td>
+                                <td style="text-align:right"><strong>الرصيد</strong></td>
+                              </tr>
+                            </tbody>
+                          </table>
+                          <table style="font-size:10px;width:100%;margin-top:4px;" v-show="pos_settings.show_payments !== 0">
+                            <thead>
+                              <tr style="background:#eee;">
+                                <th style="text-align:left;">Paid By / طريقة الدفع:</th>
+                                <th style="text-align:center;">Amount / المبلغ:</th>
+                                <th style="text-align:right;">Change / الباقي:</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <tr>
+                                <td style="text-align:left;">Cash</td>
+                                <td style="text-align:center;">25.00</td>
+                                <td style="text-align:right;">0.00</td>
+                              </tr>
+                            </tbody>
+                          </table>
+                          <p class="mt-2 mb-0 text-center" v-show="pos_settings.show_note" style="white-space:pre-line;">
+                            <small><strong>{{ pos_settings.note_customer || 'Thank you for your purchase!' }}</strong></small>
+                          </p>
+                          <div class="mt-2 text-center" v-show="pos_settings.show_zatca_qr !== 0">
+                            <div class="zatca-qr">
+                              <div class="zatca-qr-title">ZATCA</div>
+                              <div class="demo-qr-box"></div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <!-- Layout 5 demo (Minimal) -->
+                        <div v-else class="receipt-layout-5">
+                          <div class="info text-center mb-3">
+                            <div class="invoice_logo mb-2" v-show="pos_settings.show_logo !== 0">
+                              <div class="demo-logo-circle small">LOGO</div>
+                            </div>
+                            <div class="minimal-store-name" v-show="pos_settings.show_store_name !== 0">DEMO STORE</div>
+                            <div class="minimal-contact" v-show="pos_settings.show_address || pos_settings.show_phone">
+                              <span v-show="pos_settings.show_address">123 Demo Street</span>
+                              <span v-show="pos_settings.show_address && pos_settings.show_phone"> &middot; </span>
+                              <span v-show="pos_settings.show_phone">+123 456 789</span>
+                            </div>
+                            <div class="minimal-contact" v-show="pos_settings.show_email">demo@example.com</div>
+                          </div>
+
+                          <div class="minimal-divider"></div>
+
+                          <div class="minimal-meta">
+                            <div v-show="pos_settings.show_reference !== 0" class="minimal-meta-row">
+                              <span>Ref</span><span>REF-12345</span>
+                            </div>
+                            <div v-show="pos_settings.show_date !== 0" class="minimal-meta-row">
+                              <span>Date</span><span>2025-12-10 12:34</span>
+                            </div>
+                            <div v-show="pos_settings.show_seller !== 0" class="minimal-meta-row">
+                              <span>Seller</span><span>John Doe</span>
+                            </div>
+                            <div v-show="pos_settings.show_customer" class="minimal-meta-row">
+                              <span>Customer</span><span>Jane Smith</span>
+                            </div>
+                            <div v-show="pos_settings.show_Warehouse" class="minimal-meta-row">
+                              <span>Warehouse</span><span>Main Store</span>
+                            </div>
+                          </div>
+
+                          <div class="minimal-divider"></div>
+
+                          <table class="minimal-items">
+                            <tbody>
+                              <tr>
+                                <td>
+                                  <div class="minimal-item-name">Demo Product A</div>
+                                  <div class="minimal-item-qty">2 &times; 10.00</div>
+                                  <div class="minimal-item-discount" v-show="pos_settings.show_product_discount !== 0">Discount &minus;2.00</div>
+                                </td>
+                                <td class="minimal-item-total">20.00</td>
+                              </tr>
+                              <tr>
+                                <td>
+                                  <div class="minimal-item-name">Demo Product B</div>
+                                  <div class="minimal-item-qty">1 &times; 5.00</div>
+                                </td>
+                                <td class="minimal-item-total">5.00</td>
+                              </tr>
+                            </tbody>
+                          </table>
+
+                          <div class="minimal-divider"></div>
+
+                          <table class="minimal-totals">
+                            <tbody>
+                              <tr v-show="pos_settings.show_tax">
+                                <td>Tax</td>
+                                <td>1.25</td>
+                              </tr>
+                              <tr v-show="pos_settings.show_discount">
+                                <td>Discount</td>
+                                <td>0.00</td>
+                              </tr>
+                              <tr v-show="pos_settings.show_shipping">
+                                <td>Shipping</td>
+                                <td>1.25</td>
+                              </tr>
+                              <tr class="minimal-grand">
+                                <td>Total</td>
+                                <td>25.00</td>
+                              </tr>
+                              <tr v-show="pos_settings.show_paid !== 0">
+                                <td>Paid</td>
+                                <td>20.00</td>
+                              </tr>
+                              <tr v-show="pos_settings.show_due !== 0">
+                                <td>Due</td>
+                                <td>5.00</td>
+                              </tr>
+                            </tbody>
+                          </table>
+
+                          <table class="minimal-payments" v-show="pos_settings.show_payments !== 0">
+                            <thead>
+                              <tr>
+                                <th>Pay By</th>
+                                <th>Amount</th>
+                                <th>Change</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <tr>
+                                <td>Cash</td>
+                                <td>20.00</td>
+                                <td>0.00</td>
+                              </tr>
+                            </tbody>
+                          </table>
+
+                          <p class="minimal-note" v-show="pos_settings.show_note" style="white-space:pre-line;">
+                            {{ pos_settings.note_customer || 'Thank you for your purchase!' }}
+                          </p>
+
                           <div class="mt-2 text-center" v-show="pos_settings.show_zatca_qr !== 0">
                             <div class="zatca-qr">
                               <div class="zatca-qr-title">ZATCA</div>
@@ -1598,13 +2293,14 @@
                           v-slot="validationContext"
                         >
                           <b-form-group :label="$t('Note_to_customer') + ' ' + '*'">
-                            <b-form-input
+                            <textarea
                               :state="getValidationState(validationContext)"
                               aria-describedby="note-feedback"
-                              label="Note to customer"
+                              class="form-control"
                               :placeholder="$t('Note_to_customer')"
                               v-model="pos_settings.note_customer"
-                            ></b-form-input>
+                              rows="4"
+                            ></textarea>
                             <b-form-invalid-feedback id="note-feedback">{{ validationContext.errors[0] }}</b-form-invalid-feedback>
                           </b-form-group>
                         </validation-provider>
@@ -1713,6 +2409,20 @@
                         <label class="switch switch-primary mr-3">
                           {{$t('Show_Discount')}}
                           <input type="checkbox" v-model="pos_settings.show_discount">
+                          <span class="slider"></span>
+                        </label>
+                      </b-col>
+
+                      <!-- Show Product Discount (per-line) -->
+                      <b-col md="4" class="mt-3 mb-3">
+                        <label class="switch switch-primary mr-3">
+                          {{$t('Show_Product_Discount')}}
+                          <input
+                            type="checkbox"
+                            v-model="pos_settings.show_product_discount"
+                            :true-value="1"
+                            :false-value="0"
+                          >
                           <span class="slider"></span>
                         </label>
                       </b-col>
@@ -1937,6 +2647,36 @@
                         <small class="text-muted d-block mt-2">{{$t('Show_hide_brands_in_POS')}}</small>
                       </b-col>
 
+                      <!-- Allow Overselling: when ON, POS lets cashiers add and complete sales
+                           even when stock is zero or negative. When OFF (default), strict
+                           stock checks remain in effect. -->
+                      <b-col md="4" class="mt-3 mb-3">
+                        <label class="switch switch-primary mr-3">
+                          {{$t('Allow_Overselling') || 'Allow Overselling'}}
+                          <input type="checkbox" v-model="pos_settings.allow_overselling">
+                          <span class="slider"></span>
+                        </label>
+                        <small class="text-muted d-block mt-2">
+                          {{$t('Allow_Overselling_Help') || 'When enabled, the POS allows selling products even when stock is zero or negative. Stock can go negative after the sale.'}}
+                        </small>
+                      </b-col>
+
+                      <!-- Enable Keyboard Shortcuts in POS (per-device, stored in localStorage) -->
+                      <b-col md="4" class="mt-3 mb-3">
+                        <label class="switch switch-primary mr-3">
+                          {{$t('Enable_Keyboard_Shortcuts') || 'Enable Keyboard Shortcuts'}}
+                          <input type="checkbox" v-model="enable_keyboard_shortcuts" @change="onToggleKeyboardShortcuts">
+                          <span class="slider"></span>
+                        </label>
+                        <small class="text-muted d-block mt-2">
+                          {{$t('Enable_Keyboard_Shortcuts_Help') || 'Per-device setting. In the POS press Shift + ? at any time to view shortcuts.'}}
+                          <a href="#" class="ml-1" @click.prevent="$bvModal.show('pos-shortcuts-guide')">
+                            <lucide-icon name="info" />
+                            {{$t('View_Shortcuts') || 'View shortcuts'}}
+                          </a>
+                        </small>
+                      </b-col>
+
                        <!-- Invoice format: Thermal vs A4 (shortcut from POS Settings tab) -->
                       <b-col lg="12" md="12" sm="12" class="mb-3">
                         <b-form-group :label="$t('Invoice_Format')">
@@ -1952,9 +2692,40 @@
                           </small>
                         </b-form-group>
                       </b-col>
-                      
+
+                      <!-- Cash drawer auto-open (QZ Tray + ESC/POS) -->
+                      <b-col md="12" class="mt-4 mb-2">
+                        <hr class="my-4">
+                        <h6 class="mb-3">{{ $t('Cash_Drawer_Settings') }}</h6>
+                        <b-alert show variant="light" class="small">
+                          {{ $t('Cash_Drawer_Auto_Open_Help') }}
+                        </b-alert>
+                      </b-col>
+                      <b-col md="6" class="mt-3 mb-3">
+                        <label class="switch switch-primary mr-3">
+                          {{ $t('Cash_Drawer_Auto_Open') }}
+                          <input
+                            type="checkbox"
+                            v-model="pos_settings.cash_drawer_auto_open"
+                            :true-value="true"
+                            :false-value="false"
+                          >
+                          <span class="slider"></span>
+                        </label>
+                      </b-col>
+                      <b-col md="6" class="mt-3 mb-3">
+                        <b-form-group :label="$t('Cash_Drawer_Printer_Name')">
+                          <b-form-input
+                            v-model="pos_settings.cash_drawer_printer_name"
+                            :placeholder="$t('Leave_blank_for_default_receipt_printer')"
+                            maxlength="192"
+                          />
+                          <small class="text-muted">{{ $t('Cash_Drawer_Printer_Name_Help') }}</small>
+                        </b-form-group>
+                      </b-col>
+
                     </b-row>
-                    
+
                     <!-- Submit Button -->
                     <b-row class="mt-4">
                       <b-col lg="12" class="d-flex justify-content-end">
@@ -1995,6 +2766,67 @@
                           <small class="text-muted">{{ $t('Cash_Drawer_Printer_Name_Help') }}</small>
                         </b-form-group>
                       </b-col>
+                      <b-col lg="12" class="mt-4">
+                        <b-button variant="primary" size="lg" @click="Submit_POS_Settings()">
+                          {{ $t('submit') }}
+                        </b-button>
+                      </b-col>
+                    </b-row>
+                  </div>
+
+                  <!-- Direct Network Printing Tab -->
+                  <div v-show="activeTab === 'direct_network_printing'" class="tab-content">
+                    <b-row>
+                      <b-col cols="12" class="mb-4">
+                        <b-alert show variant="light" class="small">
+                          {{ $t('Direct_Network_Printing_Help') || 'Send receipts directly to a network thermal printer over RAW/JetDirect (default port 9100). Leave this OFF to keep using the existing browser/OS print flow.' }}
+                        </b-alert>
+                      </b-col>
+
+                      <b-col md="6" class="mb-3">
+                        <label class="switch switch-primary mr-3">
+                          {{ $t('Enable_Direct_Network_Printing') || 'Enable Direct Network Printing' }}
+                          <input
+                            type="checkbox"
+                            v-model="pos_settings.direct_network_printing"
+                            :true-value="true"
+                            :false-value="false"
+                          >
+                          <span class="slider"></span>
+                        </label>
+                        <small class="text-muted d-block mt-2">
+                          {{ $t('Enable_Direct_Network_Printing_Hint') || 'When disabled, existing printing behavior is unchanged.' }}
+                        </small>
+                      </b-col>
+
+                      <b-col md="6" class="mb-3"></b-col>
+
+                      <b-col md="6" class="mb-3">
+                        <b-form-group :label="$t('Network_Printer_IP') || 'Network Printer IP Address'">
+                          <b-form-input
+                            v-model="pos_settings.network_printer_ip"
+                            placeholder="192.168.1.100"
+                            maxlength="64"
+                            :disabled="!pos_settings.direct_network_printing"
+                          />
+                          <small class="text-muted">{{ $t('Network_Printer_IP_Help') || 'IPv4/IPv6 address or hostname of the printer on your local network.' }}</small>
+                        </b-form-group>
+                      </b-col>
+
+                      <b-col md="6" class="mb-3">
+                        <b-form-group :label="$t('Network_Printer_Port') || 'Network Printer Port'">
+                          <b-form-input
+                            type="number"
+                            min="1"
+                            max="65535"
+                            v-model.number="pos_settings.network_printer_port"
+                            placeholder="9100"
+                            :disabled="!pos_settings.direct_network_printing"
+                          />
+                          <small class="text-muted">{{ $t('Network_Printer_Port_Help') || 'Default RAW / JetDirect port is 9100.' }}</small>
+                        </b-form-group>
+                      </b-col>
+
                       <b-col lg="12" class="mt-4">
                         <b-button variant="primary" size="lg" @click="Submit_POS_Settings()">
                           {{ $t('submit') }}
@@ -2057,6 +2889,86 @@
                         </b-form-group>
                       </b-col>
 
+                      <!-- A4 Invoice Logo Size -->
+                      <b-col lg="12" md="12" sm="12" class="mb-3">
+                        <b-card no-body class="mb-0">
+                          <b-card-body>
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                              <h5 class="mb-0">{{ $t('A4_Invoice_Logo_Size') }}</h5>
+                            </div>
+                            <small class="text-muted d-block mb-3">
+                              {{ $t('A4_Invoice_Logo_Size_help') }}
+                            </small>
+                            <b-row>
+                              <b-col lg="6" md="6" sm="12" class="mb-3">
+                                <b-form-group :label="$t('Logo_Width') + ' (px)'">
+                                  <b-input-group append="px">
+                                    <b-form-input
+                                      type="number"
+                                      min="20"
+                                      max="600"
+                                      step="1"
+                                      v-model.number="setting.invoice_logo_width"
+                                      @input="onInvoiceLogoWidthInput"
+                                    />
+                                  </b-input-group>
+                                  <b-form-input
+                                    type="range"
+                                    min="20"
+                                    max="600"
+                                    step="1"
+                                    v-model.number="setting.invoice_logo_width"
+                                    class="mt-2"
+                                  />
+                                </b-form-group>
+                              </b-col>
+                              <b-col lg="6" md="6" sm="12" class="mb-3">
+                                <b-form-group :label="$t('Logo_Height') + ' (px)'">
+                                  <b-input-group append="px">
+                                    <b-form-input
+                                      type="number"
+                                      min="20"
+                                      max="400"
+                                      step="1"
+                                      v-model.number="setting.invoice_logo_height"
+                                      @input="onInvoiceLogoHeightInput"
+                                    />
+                                  </b-input-group>
+                                  <b-form-input
+                                    type="range"
+                                    min="20"
+                                    max="400"
+                                    step="1"
+                                    v-model.number="setting.invoice_logo_height"
+                                    class="mt-2"
+                                  />
+                                </b-form-group>
+                              </b-col>
+                            </b-row>
+
+                            <!-- Live preview using current logo and chosen dimensions -->
+                            <b-row v-if="setting.logo">
+                              <b-col cols="12">
+                                <div class="text-muted small mb-2">{{ $t('Preview') }}</div>
+                                <div class="invoice-logo-preview-box">
+                                  <img
+                                    :src="$imgUrl('settings', setting.logo)"
+                                    alt="Logo preview"
+                                    :style="{
+                                      maxWidth: (setting.invoice_logo_width || 180) + 'px',
+                                      maxHeight: (setting.invoice_logo_height || 60) + 'px',
+                                      width: 'auto',
+                                      height: 'auto',
+                                      objectFit: 'contain'
+                                    }"
+                                  />
+                                </div>
+                              </b-col>
+                            </b-row>
+                          </b-card-body>
+                        </b-card>
+                      </b-col>
+
                       <!-- Invoice Footer Toggle -->
                       <b-col lg="12" md="12" sm="12" class="mb-3">
                         <b-form-group>
@@ -2074,22 +2986,16 @@
                       <b-form-group :label="$t('invoice_footer') + ' ' + '*'">
                          <textarea
                           :state="getValidationState(validationContext)"
-                          aria-describedby="invoice_footer-feedback"
+                          aria-describedby="invoice_footer-feedback invoice_footer-help"
                           v-model="setting.invoice_footer"
                           class="form-control"
                           :placeholder="$t('invoice_footer')"
                               rows="4"
                          ></textarea>
+                            <b-form-text id="invoice_footer-help">{{ $t('invoice_footer_a4_help') || 'This footer is only used on the Invoice A4 PDF.' }}</b-form-text>
                             <b-form-invalid-feedback id="invoice_footer-feedback">{{ validationContext.errors[0] }}</b-form-invalid-feedback>
                       </b-form-group>
                     </validation-provider>
-                </b-col>
-
-                      <!-- Quotation with Stock -->
-                      <b-col lg="12" md="12" sm="12" class="mb-3">
-                        <b-form-group>
-                          <b-form-checkbox switch v-model="setting.quotation_with_stock">{{$t('Create_Quotation_with_Stock')}}</b-form-checkbox>
-                        </b-form-group>
                 </b-col>
                     </b-row>
                     
@@ -2268,7 +3174,7 @@
                             variant="primary"
                             class="btn-generate-backup"
                           >
-                            <i class="i-Add me-2"></i>{{$t('GenerateBackup')}}
+                            <lucide-icon class="me-2" name="plus" />{{$t('GenerateBackup')}}
                           </b-button>
                         </div>
 
@@ -2303,14 +3209,14 @@
                                   @click="DeleteBackup(props.row.date)"
                                   class="btn-delete-backup"
                                 >
-                                  <i class="i-Close-Window"></i>
+                                  <lucide-icon name="x" />
                                 </b-button>
                               </span>
                             </template>
                           </vue-good-table>
                           
                           <div v-else class="text-center py-5 text-muted">
-                            <i class="i-Data-Backup text-50 mb-3 d-block"></i>
+                            <lucide-icon class="text-50 mb-3 d-block" name="database-backup" />
                             <p>{{$t('No_backups_found')}}</p>
                             <p class="small">{{$t('Click_Generate_Backup_to_create_your_first_backup')}}</p>
                           </div>
@@ -2393,32 +3299,91 @@
                   <!-- System Tab -->
                   <div v-show="activeTab === 'system'" class="tab-content">
                 <b-row>
-                      <!-- Debug Mode -->
                       <b-col lg="6" md="6" sm="12" class="mb-3">
                         <div class="system-actions-card">
-                          <h5 class="mb-3">{{$t('DebugMode') || 'Debug Mode'}}</h5>
+                          <h5 class="mb-3">{{$t('Clear_Cache')}}</h5>
+                          <b-button variant="primary" @click="Clear_Cache()" class="action-btn-system">
+                            <lucide-icon class="me-2" name="refresh-cw" />{{$t('Clear_Cache')}}
+                          </b-button>
+                        </div>
+                  </b-col>
+                </b-row>
+                  </div>
+
+                  <!-- Pharmacy Settings Tab -->
+                  <div v-show="activeTab === 'pharmacy'" class="tab-content">
+                    <b-alert show variant="warning" v-if="setting.pharmacy_mode_supported === false">
+                      {{ $t('Pharmacy_Settings_Migration_Missing') || 'Pharmacy mode columns not found on the settings table. Run the pharmacy migration to enable these options.' }}
+                    </b-alert>
+
+                    <b-row v-else>
+                      <b-col lg="12" md="12" sm="12" class="mb-3">
+                        <div class="system-actions-card">
+                          <h5 class="mb-2">{{ $t('Pharmacy_Mode') }}</h5>
+                          <p class="text-muted small">
+                            {{ $t('Track_Batches_Expiry_Help') }}
+                          </p>
                           <label class="switch switch-primary mr-3">
-                            {{$t('DebugMode') || 'Debug Mode'}}
-                            <input type="checkbox" v-model="setting.debug_mode">
+                            {{ $t('Track_Batches_Expiry') }}
+                            <input type="checkbox" v-model="setting.pharmacy_mode">
                             <span class="slider"></span>
                           </label>
-                          <div class="mt-3">
-                            <b-button variant="primary" @click="Submit_General_Settings()">
-                              {{$t('submit')}}
-                            </b-button>
-                          </div>
+                        </div>
+                      </b-col>
+
+                      <b-col lg="6" md="6" sm="12" class="mb-3">
+                        <b-form-group :label="$t('Expiry_Warning_Days')">
+                          <b-form-input
+                            type="number"
+                            min="0"
+                            max="3650"
+                            v-model.number="setting.expiry_warning_days"
+                            :disabled="!setting.pharmacy_mode"
+                          ></b-form-input>
+                          <small class="text-muted">{{ $t('Expiry_Warning_Days_Help') || 'Batches expiring within this number of days are flagged as near-expiry.' }}</small>
+                        </b-form-group>
+                      </b-col>
+
+                      <b-col lg="6" md="6" sm="12" class="mb-3">
+                        <div class="system-actions-card">
+                          <label class="switch switch-primary mr-3">
+                            {{ $t('Block_Expired_Sale') }}
+                            <input
+                              type="checkbox"
+                              v-model="setting.block_expired_sale"
+                              :disabled="!setting.pharmacy_mode"
+                            >
+                            <span class="slider"></span>
+                          </label>
+                          <p class="text-muted small mt-2 mb-0">
+                            {{ $t('Block_Expired_Sale_Help') || 'Prevent POS / sale from accepting batches with an expiry date in the past.' }}
+                          </p>
                         </div>
                       </b-col>
 
                       <b-col lg="6" md="6" sm="12" class="mb-3">
                         <div class="system-actions-card">
-                          <h5 class="mb-3">{{$t('Clear_Cache')}}</h5>
-                          <b-button variant="primary" @click="Clear_Cache()" class="action-btn-system">
-                            <i class="i-Refresh me-2"></i>{{$t('Clear_Cache')}}
-                          </b-button>
+                          <label class="switch switch-primary mr-3">
+                            {{ $t('Print_Expiry_On_Receipt') }}
+                            <input
+                              type="checkbox"
+                              v-model="setting.print_expiry_on_receipt"
+                              :disabled="!setting.pharmacy_mode"
+                            >
+                            <span class="slider"></span>
+                          </label>
+                          <p class="text-muted small mt-2 mb-0">
+                            {{ $t('Print_Expiry_On_Receipt_Help') || 'Include batch number and expiry date next to each line on POS receipts.' }}
+                          </p>
                         </div>
-                  </b-col>
-                </b-row>
+                      </b-col>
+
+                      <b-col lg="12" md="12" sm="12" class="mt-2">
+                        <b-button variant="primary" @click="Update_Settings()">
+                          <lucide-icon class="me-2" name="check" /> {{ $t('submit') }}
+                        </b-button>
+                      </b-col>
+                    </b-row>
                   </div>
 
                   <!-- Custom Fields Tab -->
@@ -2429,7 +3394,7 @@
                         <div class="d-flex justify-content-between align-items-center mb-3">
                           <h5>{{ $t('CustomerCustomFields') || 'Customer Custom Fields' }}</h5>
                           <b-button variant="primary" @click="New_CustomField('client')">
-                            <i class="i-Add"></i> {{ $t('Add') }}
+                            <lucide-icon name="plus" /> {{ $t('Add') }}
                           </b-button>
                         </div>
 
@@ -2474,14 +3439,14 @@
                                 @click="Edit_CustomField(props.row)"
                                 class="mr-2"
                               >
-                                <i class="i-Edit"></i>
+                                <lucide-icon name="pencil" />
                               </b-button>
                               <b-button
                                 variant="outline-danger"
                                 size="sm"
                                 @click="Delete_CustomField(props.row.id)"
                               >
-                                <i class="i-Close-Window"></i>
+                                <lucide-icon name="x" />
                               </b-button>
                             </span>
                             <span v-else>
@@ -2496,7 +3461,7 @@
                         <div class="d-flex justify-content-between align-items-center mb-3">
                           <h5>{{ $t('SupplierCustomFields') || 'Supplier Custom Fields' }}</h5>
                           <b-button variant="primary" @click="New_CustomField('provider')">
-                            <i class="i-Add"></i> {{ $t('Add') }}
+                            <lucide-icon name="plus" /> {{ $t('Add') }}
                           </b-button>
                         </div>
 
@@ -2541,14 +3506,14 @@
                                 @click="Edit_CustomField(props.row)"
                                 class="mr-2"
                               >
-                                <i class="i-Edit"></i>
+                                <lucide-icon name="pencil" />
                               </b-button>
                               <b-button
                                 variant="outline-danger"
                                 size="sm"
                                 @click="Delete_CustomField(props.row.id)"
                               >
-                                <i class="i-Close-Window"></i>
+                                <lucide-icon name="x" />
                               </b-button>
                             </span>
                             <span v-else>
@@ -2673,7 +3638,7 @@
                                 type="submit"
                                 :disabled="customFieldSubmitProcessing"
                               >
-                                <i class="i-Yes me-2 font-weight-bold"></i> {{ $t('submit') }}
+                                <lucide-icon class="me-2 font-weight-bold" name="check" /> {{ $t('submit') }}
                               </b-button>
                               <b-button
                                 variant="secondary"
@@ -2723,7 +3688,7 @@
                       <b-col lg="6" md="6" sm="12" class="mb-3">
                         <b-form-group :label="$t('Status') || 'Status'">
                           <span v-if="calendarForm.google_calendar_connected" class="text-success">
-                            <i class="i-Yes"></i> {{ $t('Connected') || 'Connected' }}
+                            <lucide-icon name="check" /> {{ $t('Connected') || 'Connected' }}
                           </span>
                           <span v-else class="text-muted">{{ $t('Not_connected') || 'Not connected' }}</span>
                           <div class="mt-2">
@@ -2745,7 +3710,7 @@
                       <b-col lg="12" class="mb-3">
                         <b-button variant="primary" :disabled="calendarSaving" @click="Submit_Calendar_Settings()">
                           <span v-if="calendarSaving" class="spinner-border spinner-border-sm mr-2"></span>
-                          <i class="i-Yes"></i> {{ $t('Save') }}
+                          <lucide-icon name="check" /> {{ $t('Save') }}
                         </b-button>
                       </b-col>
                     </b-row>
@@ -2754,6 +3719,34 @@
           </b-col>
         </b-row>
         </b-card>
+
+        <!-- POS Keyboard Shortcuts Guide (read-only reference) -->
+        <b-modal
+          id="pos-shortcuts-guide"
+          :title="$t('POS_Keyboard_Shortcuts') || 'POS Keyboard Shortcuts'"
+          size="md"
+          ok-only
+          :ok-title="$t('Close') || 'Close'"
+          ok-variant="secondary"
+        >
+          <p class="text-muted small mb-3">
+            {{$t('Shortcuts_Guide_Intro') || 'These shortcuts are available on the POS screen when “Enable Keyboard Shortcuts” is ON. They are ignored while typing in form fields (except F-keys and Esc).'}}
+          </p>
+          <table class="table table-sm table-striped mb-0">
+            <thead>
+              <tr>
+                <th style="width:45%">{{$t('Shortcut') || 'Shortcut'}}</th>
+                <th>{{$t('Action') || 'Action'}}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="s in posShortcutsList" :key="s.id">
+                <td><kbd>{{ s.keys }}</kbd></td>
+                <td>{{ $t(s.descriptionKey) || s.descriptionFallback }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </b-modal>
     </div>
   </div>
 </template>
@@ -2761,8 +3754,9 @@
 <script>
 import NProgress from "nprogress";
 import { mapActions, mapGetters } from "vuex";
-import { cachePriceFormat } from "../../../../utils/priceFormat";
+import { cachePriceFormat, cachePriceDecimals } from "../../../../utils/priceFormat";
 import draggable from "vuedraggable";
+import { posShortcutsEnabled, setPosShortcutsEnabled, POS_SHORTCUTS } from "../../../../mixins/posKeyboardShortcuts";
 
 export default {
   components: { draggable },
@@ -2784,8 +3778,8 @@ export default {
       zones_array:[],
       languages:[],
       sidebarLayoutOptions: [
-        { value: 'vertical', text: 'Vertical' },
-        { value: 'horizontal', text: 'Horizontal' },
+        { value: 'horizontal', text: 'Sidebar 1' },
+        { value: 'vertical', text: 'Sidebar 2' },
       ],
       dateFormatOptions: [
         { label: 'DD/MM/YYYY', value: 'DD/MM/YYYY' },
@@ -2866,6 +3860,16 @@ export default {
         date_format: 'YYYY-MM-DD',
         // Optional price format for frontend display
         price_format: "",
+        // When enabled, monetary values use 3 decimal places instead of 2
+        enable_3_decimal_pricing: false,
+        enable_kitchen_display: false,
+        show_product_gtin: true,
+        show_serial_tracking: false,
+        enable_multi_pack_selling: false,
+        accounting_auto_generate_journals: false,
+        // Purchase form section toggles (Defaults tab, off by default)
+        purchase_extra_charges_enabled: false,
+        purchase_custom_fields_enabled: false,
         sms_gateway:"",
         is_invoice_footer:'',
         invoice_footer:'',
@@ -2879,7 +3883,7 @@ export default {
         dashboard_font_family: '',
         dark_mode: false,
         rtl: false,
-        debug_mode: false,
+        offline_sync_enabled: true,
         sale_prefix: '',
         purchase_prefix: '',
         quotation_prefix: '',
@@ -2893,6 +3897,9 @@ export default {
         zatca_enabled:false,
         // Invoice format for POS printing ('thermal' or 'a4')
         invoice_format: 'thermal',
+        // A4 invoice logo dimensions (pixels)
+        invoice_logo_width: 180,
+        invoice_logo_height: 60,
 
 
         // Security: inactivity auto-logout (minutes) - null means disabled
@@ -2928,6 +3935,13 @@ export default {
         backup_gdrive_has_refresh_token: false,
         backup_gdrive_has_client_secret: false,
         backup_dropbox_has_access_token: false,
+
+        // Pharmacy mode (batch & expiry tracking)
+        pharmacy_mode_supported: true,
+        pharmacy_mode: false,
+        expiry_warning_days: 90,
+        block_expired_sale: false,
+        print_expiry_on_receipt: false,
       },
       // Custom Fields data
       customFieldsActiveTab: 0,
@@ -2972,6 +3986,7 @@ export default {
         show_note: "",
         show_barcode: "",
         show_discount: "",
+        show_product_discount: 1,
         show_tax: 0,
         show_shipping: 0,
         show_phone: "",
@@ -2989,6 +4004,7 @@ export default {
         enable_customer_points: false,
         show_categories: false,
         show_brands: false,
+        allow_overselling: false,
         receipt_layout: 1,
         show_paid: "",
         show_due: "",
@@ -2997,7 +4013,11 @@ export default {
         receipt_paper_size: 80,
         cash_drawer_auto_open: false,
         cash_drawer_printer_name: "",
+        direct_network_printing: false,
+        network_printer_ip: "",
+        network_printer_port: 9100,
       },
+      enable_keyboard_shortcuts: false,
       logoSizeType: 'medium', // Track the selected logo size type
       sms_settings: {
         sms_gateway: [],
@@ -3017,6 +4037,17 @@ export default {
           api_key: '',
           sender_from: '',
         },
+        custom: {
+          api_url: '',
+          method: 'POST',
+          content_type: 'json',
+          sender: '',
+          success_keyword: '',
+          headers: {},
+          payload: {},
+        },
+        customHeaderRows: [],
+        customPayloadRows: [],
       },
       appearance_settings: {
         logo: "",
@@ -3025,12 +4056,24 @@ export default {
         app_name: "",
         page_title_suffix: "",
         developed_by: "",
+        customize_button_visible: true,
+        hide_site_name: false,
         login_hero_title: "",
         login_hero_subtitle: "",
         login_panel_title: "",
         login_panel_subtitle: "",
       },
       appearance_data: new FormData(),
+      pwa_settings: {
+        id: null,
+        icon_192: "",
+        icon_512: "",
+        icon_192_url: "",
+        icon_512_url: "",
+        icon_192_exists: false,
+        icon_512_exists: false,
+      },
+      pwaSubmitting: false,
       mail_settings: {
         host: "",
         port: "",
@@ -3077,6 +4120,11 @@ export default {
    ...mapGetters("config", ["getThemeMode"]),
    ...mapGetters(["currentUser", "getSidebarLayout", "getSideBarToggleProperties"]),
 
+    // List of POS keyboard shortcuts shown in the help modal
+    posShortcutsList() {
+      return POS_SHORTCUTS;
+    },
+
     // Check if sidebar is open on mobile (for large sidebar layout)
     isSidebarOpenOnMobile() {
       if (this.getSidebarLayout === 'vertical') {
@@ -3114,13 +4162,13 @@ export default {
       }
     },
 
-    // Normalize POS receipt layout selection (1, 2, or 3) for demo preview
+    // Normalize POS receipt layout selection (1, 2, 3, 4, or 5) for demo preview
     currentReceiptLayout() {
       const raw = this.pos_settings && this.pos_settings.receipt_layout != null
         ? this.pos_settings.receipt_layout
         : 1;
       const n = Number(raw) || 1;
-      return [1, 2, 3].includes(n) ? n : 1;
+      return [1, 2, 3, 4, 5].includes(n) ? n : 1;
     },
 
 
@@ -3182,8 +4230,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];
@@ -3192,25 +4240,29 @@ export default {
     tabs() {
       // Base tabs definition (kept for compatibility)
       const baseTabs = [
-        { id: 'general', label: this.$t('General'), icon: 'i-Settings-Window', description: 'Company information and basic settings' },
-        { id: 'appearance', label: this.$t('Appearance_Settings'), icon: 'i-Paint-Brush', description: 'App branding, logos, and login page customization' },
-        { id: 'localization', label: this.$t('Localization'), icon: 'i-Globe', description: 'Language, currency, and timezone settings' },
-        { id: 'defaults', label: this.$t('Defaults'), icon: 'i-Data-Settings', description: 'Default customer, warehouse, and gateway settings' },
-        { id: 'dashboard', label: this.$t('Dashboard_Settings') || 'Dashboard Settings', icon: 'i-Bar-Chart4', description: 'Choose your preferred dashboard layout and template' },
-        { id: 'tax', label: this.$t('Tax_Pricing'), icon: 'i-Money-2', description: 'Tax rates and pricing configurations' },
-        { id: 'prefixes', label: this.$t('Prefixes'), icon: 'i-Tag', description: 'Manage prefixes for sales and purchases reference numbers' },
-        { id: 'payment', label: this.$t('Payment_Gateway'), icon: 'i-Credit-Card', description: 'Stripe payment gateway configuration' },
-        { id: 'mail', label: this.$t('mail_settings'), icon: 'i-Mail-Settings', description: 'SMTP mail server configuration' },
-        { id: 'sms', label: this.$t('sms_settings'), icon: 'i-Speach-Bubble', description: 'SMS gateway and provider configurations' },
-        { id: 'pos', label: this.$t('POS_Receipt'), icon: 'i-Cash-Register', description: 'POS receipt configuration' },
-        { id: 'pos_settings', label: this.$t('Pos_Settings'), icon: 'i-Data-Settings', description: 'POS functionality and display settings' },
-        { id: 'cash_drawer', label: this.$t('Cash_drawer'), icon: 'i-Cash-Register', description: this.$t('Cash_Drawer_Auto_Open_Help') },
-        { id: 'zatca', label: 'ZATCA', icon: 'i-File-ClipboardFileText', description: 'ZATCA (Fatoorah) integration settings' },
-        { id: 'invoice', label: this.$t('Invoice'), icon: 'i-Billing', description: 'Invoice and quotation settings' },
-        { id: 'backup', label: this.$t('BackupDatabase'), icon: 'i-Data-Backup', description: 'Database backup and restore management' },
-        { id: 'security', label: this.$t('Security_Settings'), icon: 'i-Security-Settings', description: 'Session timeout and active login sessions' },
-        { id: 'system', label: this.$t('System'), icon: 'i-Gear', description: 'System maintenance and cache management' },
-        { id: 'custom_fields', label: this.$t('CustomFields') || 'Custom Fields', icon: 'i-Data-Settings', description: 'Manage custom fields for customers and suppliers' },
+        { id: 'general', label: this.$t('General'), icon: 'settings', description: 'Company information and basic settings' },
+        { id: 'appearance', label: this.$t('Appearance_Settings'), icon: 'paintbrush', description: 'App branding, logos, and login page customization' },
+        { id: 'pwa', label: this.$t('PWA_Settings') || 'PWA Settings', icon: 'smartphone', description: this.$t('PWA_Settings_Help') || 'Manage the icons used when installing the app on a device.' },
+        { id: 'localization', label: this.$t('Localization'), icon: 'globe', description: 'Language, currency, and timezone settings' },
+        { id: 'features', label: this.$t('Feature_Toggles') || 'Feature Toggles', icon: 'toggle-right', description: this.$t('Feature_Toggles_Help') || 'Enable or disable optional modules and features.' },
+        { id: 'defaults', label: this.$t('Defaults'), icon: 'database-zap', description: 'Default customer, warehouse, and gateway settings' },
+        { id: 'dashboard', label: this.$t('Dashboard_Settings') || 'Dashboard Settings', icon: 'bar-chart', description: 'Choose your preferred dashboard layout and template' },
+        { id: 'tax', label: this.$t('Tax_Pricing'), icon: 'banknote', description: 'Tax rates and pricing configurations' },
+        { id: 'prefixes', label: this.$t('Prefixes'), icon: 'tag', description: 'Manage prefixes for sales and purchases reference numbers' },
+        { id: 'payment', label: this.$t('Payment_Gateway'), icon: 'credit-card', description: 'Stripe payment gateway configuration' },
+        { id: 'mail', label: this.$t('mail_settings'), icon: 'mail', description: 'SMTP mail server configuration' },
+        { id: 'sms', label: this.$t('sms_settings'), icon: 'message-square', description: 'SMS gateway and provider configurations' },
+        { id: 'pos', label: this.$t('POS_Receipt'), icon: 'calculator', description: 'POS receipt configuration' },
+        { id: 'pos_settings', label: this.$t('Pos_Settings'), icon: 'database-zap', description: 'POS functionality and display settings' },
+        { id: 'cash_drawer', label: this.$t('Cash_drawer'), icon: 'calculator', description: this.$t('Cash_Drawer_Auto_Open_Help') },
+        { id: 'direct_network_printing', label: this.$t('Direct_Network_Printing') || 'Direct Network Printing', icon: 'printer', description: this.$t('Direct_Network_Printing_Help') || 'Send receipts directly to a network printer (RAW / port 9100) without relying on the OS print dialog.' },
+        { id: 'zatca', label: 'ZATCA', icon: 'clipboard-list', description: 'ZATCA (Fatoorah) integration settings' },
+        { id: 'invoice', label: this.$t('Invoice'), icon: 'receipt', description: 'Invoice and quotation settings' },
+        { id: 'backup', label: this.$t('BackupDatabase'), icon: 'database-backup', description: 'Database backup and restore management' },
+        { id: 'security', label: this.$t('Security_Settings'), icon: 'shield-check', description: 'Session timeout and active login sessions' },
+        { id: 'system', label: this.$t('System'), icon: 'settings', description: 'System maintenance and cache management' },
+        { id: 'pharmacy', label: this.$t('Pharmacy_Settings'), icon: 'heart-pulse', description: this.$t('Pharmacy_Settings_Help') || 'Enable batch & expiry tracking for pharmacy inventory.' },
+        { id: 'custom_fields', label: this.$t('CustomFields') || 'Custom Fields', icon: 'database-zap', description: 'Manage custom fields for customers and suppliers' },
       ];
 
       // Hide the legacy "Tax & Pricing" tab now that its fields live under "Defaults"
@@ -3246,8 +4298,8 @@ export default {
         {
           label: this.$t("Action") || "Action",
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];
@@ -3464,6 +4516,22 @@ export default {
       window.location.reload();
     },
 
+    //------------- A4 Invoice Logo Size: clamp inputs to safe ranges
+    onInvoiceLogoWidthInput() {
+      let v = parseInt(this.setting.invoice_logo_width, 10);
+      if (isNaN(v)) v = 180;
+      if (v < 20) v = 20;
+      if (v > 600) v = 600;
+      this.setting.invoice_logo_width = v;
+    },
+    onInvoiceLogoHeightInput() {
+      let v = parseInt(this.setting.invoice_logo_height, 10);
+      if (isNaN(v)) v = 60;
+      if (v < 20) v = 20;
+      if (v > 400) v = 400;
+      this.setting.invoice_logo_height = v;
+    },
+
     //------------- Submit General Settings (General tab only)
     Submit_General_Settings() {
       // Validate only the General tab fields via its own observer
@@ -3508,6 +4576,11 @@ export default {
     Submit_POS_Settings() {
       // POS Settings tabs don't have required fields, so skip validation
       this.Update_Pos_Settings();
+    },
+
+    //------ Toggle keyboard shortcuts (per-device, stored in localStorage)
+    onToggleKeyboardShortcuts() {
+      setPosShortcutsEnabled(this.enable_keyboard_shortcuts);
     },
 
     // Print the live POS receipt demo using the same print CSS as real POS receipts
@@ -3649,6 +4722,8 @@ export default {
       self.data.append("is_invoice_footer", self.setting.is_invoice_footer);
       self.data.append("invoice_footer", self.setting.invoice_footer);
       self.data.append("invoice_format", self.setting.invoice_format || "thermal");
+      self.data.append("invoice_logo_width", self.setting.invoice_logo_width || 180);
+      self.data.append("invoice_logo_height", self.setting.invoice_logo_height || 60);
       self.data.append("quotation_with_stock", self.setting.quotation_with_stock);
       self.data.append("show_language", self.setting.show_language);
       self.data.append("timezone", self.setting.timezone);
@@ -3663,7 +4738,15 @@ export default {
       self.data.append("dashboard_font_family", self.setting.dashboard_font_family || "");
       self.data.append("dark_mode", self.setting.dark_mode ? 1 : 0);
       self.data.append("rtl", self.setting.rtl ? 1 : 0);
-      self.data.append("debug_mode", self.setting.debug_mode ? 1 : 0);
+      self.data.append("offline_sync_enabled", self.setting.offline_sync_enabled ? 1 : 0);
+      self.data.append("enable_3_decimal_pricing", self.setting.enable_3_decimal_pricing ? 1 : 0);
+      self.data.append("show_product_gtin", self.setting.show_product_gtin ? 1 : 0);
+      self.data.append("show_serial_tracking", self.setting.show_serial_tracking ? 1 : 0);
+      self.data.append("enable_multi_pack_selling", self.setting.enable_multi_pack_selling ? 1 : 0);
+      self.data.append("enable_kitchen_display", self.setting.enable_kitchen_display ? 1 : 0);
+      self.data.append("accounting_auto_generate_journals", self.setting.accounting_auto_generate_journals ? 1 : 0);
+      self.data.append("purchase_extra_charges_enabled", self.setting.purchase_extra_charges_enabled ? 1 : 0);
+      self.data.append("purchase_custom_fields_enabled", self.setting.purchase_custom_fields_enabled ? 1 : 0);
       self.data.append("sale_prefix", self.setting.sale_prefix || '');
       self.data.append("purchase_prefix", self.setting.purchase_prefix || '');
       self.data.append("quotation_prefix", self.setting.quotation_prefix || '');
@@ -3702,11 +4785,31 @@ export default {
       // Dropbox
       self.data.append("backup_dropbox_path", self.setting.backup_dropbox_path || "");
       self.data.append("backup_dropbox_access_token", self.setting.backup_dropbox_access_token || "");
+
+      // Pharmacy mode (batch & expiry tracking)
+      self.data.append("pharmacy_mode", self.setting.pharmacy_mode ? 1 : 0);
+      self.data.append("expiry_warning_days", self.setting.expiry_warning_days != null && self.setting.expiry_warning_days !== "" ? self.setting.expiry_warning_days : 90);
+      self.data.append("block_expired_sale", self.setting.block_expired_sale ? 1 : 0);
+      self.data.append("print_expiry_on_receipt", self.setting.print_expiry_on_receipt ? 1 : 0);
+
       self.data.append("_method", "put");
+
+      // Defaults tab field "How many items do you want to display in POS"
+      // lives on pos_settings, not the global settings table. Persist it
+      // alongside the general settings save so the Defaults tab actually
+      // stores it.
+      const posSettingsId = self.pos_settings && self.pos_settings.id;
+      const productsPerPage = self.pos_settings && self.pos_settings.products_per_page;
+      const posSidecar = posSettingsId
+        ? axios.put("pos_settings/" + posSettingsId, {
+            products_per_page: productsPerPage,
+          })
+        : Promise.resolve();
 
       axios
         .post("settings/" + self.setting.id, self.data)
         .then(response => {
+          posSidecar.catch(() => {});
           Fire.$emit("Event_Setting");
 
           // Sync Vuex store with saved settings by directly setting the values
@@ -3738,6 +4841,12 @@ export default {
             if (self.setting.price_format) {
               cachePriceFormat(self.setting.price_format);
             }
+          } catch (e) {}
+          // Cache monetary precision (2 or 3) and sync the store so open views update
+          try {
+            const dec = self.setting.enable_3_decimal_pricing ? 3 : 2;
+            cachePriceDecimals(dec);
+            self.$store.commit('setPriceDecimals', dec);
           } catch (e) {}
           this.refreshUserPermissions();
           // Save the active tab so it can be restored after reload (must be before SetLocal which may reload)
@@ -3811,6 +4920,7 @@ export default {
           show_note: this.pos_settings.show_note,
           show_barcode: this.pos_settings.show_barcode,
           show_discount: this.pos_settings.show_discount,
+          show_product_discount: this.pos_settings.show_product_discount,
           show_tax: this.pos_settings.show_tax,
           show_shipping: this.pos_settings.show_shipping,
           show_phone: this.pos_settings.show_phone,
@@ -3828,6 +4938,7 @@ export default {
           enable_customer_points: this.pos_settings.enable_customer_points,
           show_categories: this.pos_settings.show_categories,
           show_brands: this.pos_settings.show_brands,
+          allow_overselling: this.pos_settings.allow_overselling ? 1 : 0,
           show_paid: this.pos_settings.show_paid,
           show_due: this.pos_settings.show_due,
           show_payments: this.pos_settings.show_payments,
@@ -3836,6 +4947,9 @@ export default {
           receipt_layout: this.pos_settings.receipt_layout,
           cash_drawer_auto_open: this.pos_settings.cash_drawer_auto_open ? 1 : 0,
           cash_drawer_printer_name: this.pos_settings.cash_drawer_printer_name || null,
+          direct_network_printing: this.pos_settings.direct_network_printing ? 1 : 0,
+          network_printer_ip: (this.pos_settings.network_printer_ip || "").toString().trim() || null,
+          network_printer_port: this.pos_settings.network_printer_port ? Number(this.pos_settings.network_printer_port) : null,
           invoice_format: this.setting.invoice_format || "thermal",
         })
         .then(response => {
@@ -4061,9 +5175,84 @@ export default {
           this.sms_settings.infobip = response.data.infobip || this.sms_settings.infobip;
           this.sms_settings.sms_gateway = response.data.sms_gateway || [];
           this.sms_settings.default_sms_gateway = response.data.default_sms_gateway || '';
+
+          const c = response.data.custom || {};
+          this.sms_settings.custom = {
+            api_url: c.api_url || '',
+            method: c.method || 'POST',
+            content_type: c.content_type || 'json',
+            sender: c.sender || '',
+            success_keyword: c.success_keyword || '',
+            headers: c.headers || {},
+            payload: c.payload || {},
+          };
+          this.sms_settings.customHeaderRows = this.sms_objectToRows(this.sms_settings.custom.headers);
+          this.sms_settings.customPayloadRows = this.sms_objectToRows(this.sms_settings.custom.payload);
         })
         .catch(error => {
           // Silently fail if SMS settings endpoint doesn't exist
+        });
+    },
+
+    //---------------------------------- Custom SMS helpers ----------------\\
+    sms_addHeaderRow() {
+      this.sms_settings.customHeaderRows.push({ key: '', value: '' });
+    },
+    sms_removeHeaderRow(idx) {
+      this.sms_settings.customHeaderRows.splice(idx, 1);
+    },
+    sms_addPayloadRow() {
+      this.sms_settings.customPayloadRows.push({ key: '', value: '' });
+    },
+    sms_removePayloadRow(idx) {
+      this.sms_settings.customPayloadRows.splice(idx, 1);
+    },
+    sms_rowsToObject(rows) {
+      const obj = {};
+      (rows || []).forEach(r => {
+        const key = (r.key || '').trim();
+        if (key !== '') {
+          obj[key] = r.value || '';
+        }
+      });
+      return obj;
+    },
+    sms_objectToRows(obj) {
+      if (!obj || typeof obj !== 'object') return [];
+      return Object.keys(obj).map(k => ({ key: k, value: obj[k] }));
+    },
+
+    //---------------------------------- Update_Custom_SMS ----------------\\
+    Update_Custom_SMS() {
+      NProgress.start();
+      NProgress.set(0.1);
+      axios
+        .post("update_custom_config", {
+          api_url: this.sms_settings.custom.api_url,
+          method: this.sms_settings.custom.method,
+          content_type: this.sms_settings.custom.content_type,
+          sender: this.sms_settings.custom.sender,
+          success_keyword: this.sms_settings.custom.success_keyword,
+          headers: this.sms_rowsToObject(this.sms_settings.customHeaderRows),
+          payload: this.sms_rowsToObject(this.sms_settings.customPayloadRows),
+        })
+        .then(response => {
+          Fire.$emit("Event_sms");
+          try {
+            if (typeof window !== 'undefined' && window.localStorage) {
+              window.localStorage.setItem('system_settings_submitted_tab', this.activeTab);
+            }
+          } catch (e) {}
+          this.makeToast(
+            "success",
+            this.$t("Successfully_Updated"),
+            this.$t("Success")
+          );
+          NProgress.done();
+        })
+        .catch(error => {
+          NProgress.done();
+          this.makeToast("danger", this.$t("InvalidData"), this.$t("Failed"));
         });
     },
 
@@ -4079,6 +5268,8 @@ export default {
       self.appearance_data.append("page_title_suffix", self.appearance_settings.page_title_suffix);
       self.appearance_data.append("developed_by", self.appearance_settings.developed_by);
       self.appearance_data.append("footer", self.appearance_settings.footer);
+      self.appearance_data.append("customize_button_visible", self.appearance_settings.customize_button_visible ? "1" : "0");
+      self.appearance_data.append("hide_site_name", self.appearance_settings.hide_site_name ? "1" : "0");
       self.appearance_data.append("login_hero_title", self.appearance_settings.login_hero_title || "");
       self.appearance_data.append("login_hero_subtitle", self.appearance_settings.login_hero_subtitle || "");
       self.appearance_data.append("login_panel_title", self.appearance_settings.login_panel_title || "");
@@ -4115,6 +5306,75 @@ export default {
         })
         .catch(error => {
           // Silently fail if appearance settings endpoint doesn't exist
+        });
+    },
+
+    //---------------------------------- PWA Settings ----------------\\
+    Get_Pwa_Settings() {
+      axios
+        .get("get_pwa_settings")
+        .then(response => {
+          const data = (response.data && response.data.settings) || {};
+          this.pwa_settings.id = data.id || null;
+          this.pwa_settings.icon_192_url = data.icon_192_url || "";
+          this.pwa_settings.icon_512_url = data.icon_512_url || "";
+          this.pwa_settings.icon_192_exists = !!data.icon_192_exists;
+          this.pwa_settings.icon_512_exists = !!data.icon_512_exists;
+        })
+        .catch(() => {
+          // Silently fail
+        });
+    },
+
+    async onPwaIcon192Selected(e) {
+      const file = e.target.files[0];
+      if (!file) { this.pwa_settings.icon_192 = ""; return; }
+      try {
+        const { valid } = await this.$refs.PwaIcon192.validate(e);
+        this.pwa_settings.icon_192 = valid ? file : "";
+      } catch (err) {
+        this.pwa_settings.icon_192 = file;
+      }
+    },
+
+    async onPwaIcon512Selected(e) {
+      const file = e.target.files[0];
+      if (!file) { this.pwa_settings.icon_512 = ""; return; }
+      try {
+        const { valid } = await this.$refs.PwaIcon512.validate(e);
+        this.pwa_settings.icon_512 = valid ? file : "";
+      } catch (err) {
+        this.pwa_settings.icon_512 = file;
+      }
+    },
+
+    Submit_Pwa_Settings() {
+      if (!this.pwa_settings.icon_192 && !this.pwa_settings.icon_512) {
+        this.makeToast("warning", this.$t("PWA_Pick_At_Least_One") || "Please select at least one icon to upload.", this.$t("Failed"));
+        return;
+      }
+      this.pwaSubmitting = true;
+      NProgress.start();
+      NProgress.set(0.1);
+
+      const formData = new FormData();
+      if (this.pwa_settings.icon_192) formData.append("icon_192", this.pwa_settings.icon_192);
+      if (this.pwa_settings.icon_512) formData.append("icon_512", this.pwa_settings.icon_512);
+
+      axios
+        .post("update_pwa_settings", formData)
+        .then(() => {
+          this.makeToast("success", this.$t("Successfully_Updated"), this.$t("Success"));
+          this.pwa_settings.icon_192 = "";
+          this.pwa_settings.icon_512 = "";
+          this.Get_Pwa_Settings();
+        })
+        .catch(() => {
+          this.makeToast("danger", this.$t("InvalidData"), this.$t("Failed"));
+        })
+        .finally(() => {
+          this.pwaSubmitting = false;
+          NProgress.done();
         });
     },
 
@@ -4413,6 +5673,12 @@ export default {
               cachePriceFormat(this.setting.price_format);
             }
           } catch (e) {}
+          // Cache monetary precision (2 or 3) and sync the store
+          try {
+            const dec = this.setting.enable_3_decimal_pricing ? 3 : 2;
+            cachePriceDecimals(dec);
+            this.$store.commit('setPriceDecimals', dec);
+          } catch (e) {}
           // If current timeout is a custom value, keep it in the custom input
           try {
             const stm = Number(this.setting.session_timeout_minutes);
@@ -4684,8 +5950,8 @@ export default {
           const submittedTab = window.localStorage.getItem('system_settings_submitted_tab');
           if (submittedTab) {
             // Valid tab IDs that can be restored
-            const validTabs = ['general', 'appearance', 'localization', 'defaults', 'dashboard', 'prefixes', 
-                              'payment', 'mail', 'sms', 'pos', 'pos_settings', 'zatca', 
+            const validTabs = ['general', 'appearance', 'pwa', 'localization', 'defaults', 'dashboard', 'prefixes',
+                              'payment', 'mail', 'sms', 'pos', 'pos_settings', 'zatca',
                               'invoice', 'backup', 'security', 'system'];
             if (validTabs.includes(submittedTab)) {
               // Restore the tab that was active when form was submitted
@@ -4711,6 +5977,9 @@ export default {
       }
     }
 
+    // Hydrate keyboard shortcuts toggle from localStorage (per-device setting)
+    this.enable_keyboard_shortcuts = posShortcutsEnabled();
+
     // Always load data regardless of which tab is active
     this.Get_Settings();
     this.syncDashboardSectionOrderList();
@@ -4718,6 +5987,7 @@ export default {
     this.Get_Pos_Settings();
     this.Get_SMS_Settings();
     this.Get_Appearance_Settings();
+    this.Get_Pwa_Settings();
     this.Get_Mail_Settings();
     this.Get_Backups();
 
@@ -4761,3 +6031,906 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.settings-container {
+  border-radius: 0.5rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+}
+
+/* A4 invoice logo live preview */
+.invoice-logo-preview-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: #f9fafb;
+  border: 1px dashed #d1d5db;
+  border-radius: 6px;
+  min-height: 80px;
+}
+
+.customize-toggle-row {
+  padding: 14px 18px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #fafafa;
+}
+
+.customize-toggle-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f2937;
+  margin-bottom: 4px;
+}
+
+.customize-toggle-hint {
+  font-size: 12px;
+  color: #6b7280;
+  max-width: 680px;
+}
+
+/* Left Sidebar - Vertical Tabs */
+.settings-sidebar {
+  background: linear-gradient(180deg, #f8f9fa 0%, #ffffff 100%);
+  border-right: 1px solid #e9ecef;
+  min-height: 600px;
+}
+
+.settings-tabs-nav {
+  padding: 0;
+}
+
+.settings-header {
+  padding: 1.5rem;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #ffffff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.settings-header h5 {
+  color: #ffffff;
+  font-weight: 600;
+  margin: 0;
+}
+
+.settings-nav {
+  padding: 1rem 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 1.5rem;
+  border: none;
+  background: transparent;
+  color: #495057;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  text-align: left;
+  width: 100%;
+  position: relative;
+  border-left: 3px solid transparent;
+}
+
+.settings-nav-item i {
+  font-size: 1.125rem;
+  width: 20px;
+  text-align: center;
+}
+
+.settings-nav-item:hover {
+  background: rgba(102, 126, 234, 0.08);
+  color: #667eea;
+  border-left-color: #667eea;
+}
+
+.settings-nav-item.active {
+  background: linear-gradient(90deg, rgba(102, 126, 234, 0.15) 0%, rgba(118, 75, 162, 0.1) 100%);
+  color: #667eea;
+  border-left-color: #667eea;
+  font-weight: 600;
+}
+
+.settings-nav-item.active::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0;
+  height: 0;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  border-right: 8px solid #ffffff;
+}
+
+/* Right Content Panel */
+.settings-content {
+  background: #ffffff;
+}
+
+.settings-content-wrapper {
+  padding: 2rem;
+  min-height: 600px;
+}
+
+.settings-content-header {
+  margin-bottom: 2rem;
+  padding-bottom: 1rem;
+  border-bottom: 2px solid #e9ecef;
+}
+
+.settings-content-header h4 {
+  color: #2c3e50;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+.settings-content-header p {
+  font-size: 0.875rem;
+  margin: 0;
+}
+
+.settings-content-body {
+  position: relative;
+}
+
+.tab-content {
+  animation: fadeIn 0.3s ease-in;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Form Styling */
+.tab-content .form-group {
+  margin-bottom: 1.5rem;
+}
+
+.tab-content label {
+  font-weight: 600;
+  color: #495057;
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.tab-content .form-control,
+.tab-content .vs__dropdown-toggle {
+  border-radius: 0.375rem;
+  border: 1px solid #ced4da;
+  transition: all 0.3s ease;
+}
+
+.tab-content .form-control:focus,
+.tab-content .vs__dropdown-toggle:focus {
+  border-color: #667eea;
+  box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+}
+
+/* System Actions Card */
+.system-actions-card {
+  background: #f8f9fa;
+  border-radius: 0.5rem;
+  padding: 2rem;
+  border: 1px solid #e9ecef;
+}
+
+.system-actions-card h5 {
+  color: #2c3e50;
+  font-weight: 600;
+}
+
+.action-btn-system {
+  padding: 0.75rem 2rem;
+  font-weight: 500;
+  border-radius: 0.375rem;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+}
+
+.action-btn-system:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+}
+
+/* Footer Submit Button */
+.settings-footer {
+  margin-top: 2.5rem;
+  padding-top: 2rem;
+  border-top: 2px solid #e9ecef;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.submit-btn {
+  padding: 0.75rem 2.5rem;
+  font-weight: 600;
+  border-radius: 0.375rem;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+  transition: all 0.3s ease;
+}
+
+.submit-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(102, 126, 234, 0.5);
+}
+
+.submit-btn:active {
+  transform: translateY(0);
+}
+
+/* Custom Checkbox Switch Styling */
+.custom-switch {
+  padding-left: 2.5rem;
+}
+
+/* Mobile Tab Selector */
+.mobile-tab-selector {
+  padding: 1rem;
+  background: #ffffff;
+  border-bottom: 1px solid #e9ecef;
+  position: relative;
+  z-index: 1000;
+}
+
+/* Hide mobile tab selector when sidebar is open on mobile */
+@media (max-width: 767.98px) {
+  .mobile-tab-selector.sidebar-open {
+    display: none !important;
+  }
+}
+
+.mobile-tab-select {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  padding-right: 2.5rem;
+  border: 1px solid #ced4da;
+  border-radius: 0.375rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  background: #ffffff;
+  color: #495057;
+  cursor: pointer;
+  min-height: 48px;
+  -webkit-appearance: menulist;
+  -moz-appearance: menulist;
+  appearance: menulist;
+  text-align: left;
+  direction: ltr;
+}
+
+.mobile-tab-select:focus {
+  border-color: #667eea;
+  box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+  outline: none;
+}
+
+/* Ensure dropdown options display fully */
+.mobile-tab-select option {
+  padding: 0.75rem 1rem;
+  font-size: 0.9375rem;
+  white-space: normal;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  height: auto;
+  line-height: 1.5;
+  display: block;
+  text-align: left;
+  direction: ltr;
+  min-height: 44px;
+}
+
+/* Fix for Bootstrap select dropdown */
+.mobile-tab-selector .custom-select,
+.mobile-tab-selector select {
+  background-image: none;
+  background-position: right 0.75rem center;
+  background-repeat: no-repeat;
+  background-size: 8px 10px;
+  padding-right: 2.5rem;
+}
+
+/* Ensure the select wrapper doesn't constrain the dropdown */
+.mobile-tab-selector {
+  overflow: visible !important;
+}
+
+.mobile-tab-selector * {
+  overflow: visible !important;
+}
+
+/* Fix for mobile browsers that might clip the dropdown */
+@media (max-width: 767.98px) {
+  .mobile-tab-selector {
+    position: relative;
+    z-index: 1050;
+  }
+  
+  .mobile-tab-select {
+    position: relative;
+    z-index: 1051;
+  }
+  
+  /* Ensure dropdown menu appears above other content */
+  .mobile-tab-select:focus {
+    z-index: 1052;
+  }
+}
+
+/* Responsive Design */
+@media (max-width: 991.98px) {
+  .settings-sidebar {
+    border-right: none;
+    border-bottom: 1px solid #e9ecef;
+    min-height: auto;
+  }
+
+  .settings-content-wrapper {
+    padding: 1.5rem;
+  }
+
+  .settings-content-header {
+    margin-bottom: 1.5rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .settings-content-header h4 {
+    font-size: 1.25rem;
+  }
+
+  .settings-content-header p {
+    font-size: 0.8125rem;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .settings-container {
+    margin: 0 -15px;
+  }
+
+  .settings-content-wrapper {
+    padding: 1rem;
+  }
+
+  .settings-content-header {
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .settings-content-header h4 {
+    font-size: 1.125rem;
+  }
+
+  .settings-footer {
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .submit-btn {
+    width: 100%;
+  }
+
+  .settings-tabs-nav {
+    max-height: none;
+  }
+
+  .settings-header {
+    padding: 1rem;
+  }
+
+  .settings-header h5 {
+    font-size: 1rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .settings-content-wrapper {
+    padding: 0.75rem;
+  }
+
+  .settings-content-header h4 {
+    font-size: 1rem;
+  }
+
+  .mobile-tab-selector {
+    padding: 0.75rem;
+    position: sticky !important;
+    top: 0;
+    z-index: unset !important;
+    background: #ffffff;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    overflow: visible !important;
+  }
+
+  .mobile-tab-select {
+    font-size: 0.875rem;
+    padding: 0.625rem 0.875rem;
+    min-height: 44px;
+    width: 100%;
+  }
+  
+  .mobile-tab-select option {
+    padding: 0.625rem 0.875rem;
+    font-size: 0.875rem;
+    white-space: normal;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    max-width: 100%;
+  }
+
+  /* Make form elements more mobile-friendly */
+  .tab-content .form-group {
+    margin-bottom: 1rem;
+  }
+
+  .tab-content label {
+    font-size: 0.8125rem;
+  }
+
+  /* Adjust card padding on mobile */
+  .system-actions-card {
+    padding: 1.5rem;
+  }
+
+  /* Make tables responsive on mobile */
+  .tab-content .vgt-table {
+    font-size: 0.8125rem;
+  }
+
+  /* Stack form columns on mobile */
+  .tab-content .row > [class*="col-"] {
+    margin-bottom: 1rem;
+  }
+
+  /* Adjust button sizes on mobile */
+  .tab-content .btn {
+    font-size: 0.875rem;
+    padding: 0.5rem 1rem;
+  }
+}
+
+/* Custom Scrollbar for Sidebar */
+.settings-nav::-webkit-scrollbar {
+  height: 4px;
+}
+
+.settings-nav::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+.settings-nav::-webkit-scrollbar-thumb {
+  background: #667eea;
+  border-radius: 2px;
+}
+
+.settings-nav::-webkit-scrollbar-thumb:hover {
+  background: #764ba2;
+}
+
+.pos-receipt-demo {
+  /* Approximate 88mm receipt width at 96dpi: ~332px */
+  width: 330px;
+  max-width: 100%;
+  margin: 0 auto;
+  background: #ffffff;
+  padding: 10px;
+  border: 1px dashed #dee2e6;
+  font-size: 11px;
+}
+
+.pos-receipt-demo .info {
+  text-align: center;
+}
+
+.pos-receipt-demo .table_data {
+  width: 100%;
+}
+
+/* Layout 5 specific styles (Minimal) */
+.receipt-layout-5 {
+  width: 240px;
+  max-width: 100%;
+  margin: 0 auto;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #111;
+  letter-spacing: 0.2px;
+}
+
+.receipt-layout-5 .minimal-store-name {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+.receipt-layout-5 .minimal-contact {
+  font-size: 10px;
+  color: #555;
+  margin-top: 2px;
+}
+
+.receipt-layout-5 .minimal-divider {
+  border-top: 1px solid #111;
+  margin: 6px 0;
+}
+
+.receipt-layout-5 .minimal-meta {
+  font-size: 10px;
+}
+
+.receipt-layout-5 .minimal-meta-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 1px 0;
+}
+
+.receipt-layout-5 .minimal-meta-row span:first-child {
+  color: #666;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-size: 9px;
+}
+
+.receipt-layout-5 .minimal-items {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10px;
+}
+
+.receipt-layout-5 .minimal-items td {
+  padding: 3px 0;
+  vertical-align: top;
+}
+
+.receipt-layout-5 .minimal-item-name {
+  font-weight: 500;
+}
+
+.receipt-layout-5 .minimal-item-qty {
+  color: #777;
+  font-size: 9px;
+  margin-top: 1px;
+}
+
+.receipt-layout-5 .minimal-item-discount {
+  color: #999;
+  font-size: 9px;
+  font-style: italic;
+  margin-top: 1px;
+  letter-spacing: 0.3px;
+}
+
+.receipt-layout-5 .minimal-item-total {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.receipt-layout-5 .minimal-totals {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10px;
+}
+
+.receipt-layout-5 .minimal-totals td {
+  padding: 2px 0;
+}
+
+.receipt-layout-5 .minimal-totals td:last-child {
+  text-align: right;
+}
+
+.receipt-layout-5 .minimal-totals td:first-child {
+  color: #666;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-size: 9px;
+}
+
+.receipt-layout-5 .minimal-grand td {
+  font-size: 12px !important;
+  font-weight: 700;
+  color: #111 !important;
+  letter-spacing: 0.5px !important;
+  padding-top: 6px;
+  border-top: 1px solid #111;
+  text-transform: none !important;
+}
+
+.receipt-layout-5 .minimal-payments {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10px;
+  margin-top: 6px;
+}
+
+.receipt-layout-5 .minimal-payments th {
+  font-weight: 500;
+  color: #666;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-size: 9px;
+  padding: 3px 0;
+  border-top: 1px solid #eee;
+  border-bottom: 1px solid #eee;
+}
+
+.receipt-layout-5 .minimal-payments th:nth-child(2),
+.receipt-layout-5 .minimal-payments td:nth-child(2) {
+  text-align: center;
+}
+
+.receipt-layout-5 .minimal-payments th:nth-child(3),
+.receipt-layout-5 .minimal-payments td:nth-child(3) {
+  text-align: right;
+}
+
+.receipt-layout-5 .minimal-payments td {
+  padding: 2px 0;
+}
+
+.receipt-layout-5 .minimal-note {
+  text-align: center;
+  font-size: 10px;
+  color: #555;
+  margin: 8px 0 0;
+  font-style: italic;
+}
+
+/* Responsive styles for POS receipt layout controls and preview (System Settings -> POS tab) */
+@media (max-width: 768px) {
+  /* Make layout radio buttons responsive */
+  .tab-content .form-group {
+    width: 100%;
+  }
+
+  .tab-content .btn-group-toggle.btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .tab-content .btn-group-toggle.btn-group .btn {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.875rem;
+    padding: 0.25rem 0.5rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pos-receipt-demo {
+    width: 100%;
+    padding: 12px;
+    font-size: 10px;
+  }
+
+  .pos-receipt-demo .table_data {
+    font-size: 10px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Stack layout buttons vertically on small screens */
+  .tab-content .btn-group-toggle.btn-group {
+    flex-direction: column;
+  }
+
+  .tab-content .btn-group-toggle.btn-group .btn {
+    width: 100%;
+    margin-bottom: 4px;
+    border-radius: 0.25rem !important;
+    font-size: 0.8rem;
+    padding: 0.375rem 0.5rem;
+    white-space: normal;
+    word-wrap: break-word;
+  }
+
+  .tab-content .btn-group-toggle.btn-group .btn:last-child {
+    margin-bottom: 0;
+  }
+
+  .pos-receipt-demo {
+    padding: 8px;
+    font-size: 9px;
+  }
+
+  .pos-receipt-demo .table_data {
+    font-size: 9px !important;
+  }
+
+  .pos-receipt-demo small {
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+  }
+}
+
+@media (max-width: 360px) {
+  .pos-receipt-demo {
+    font-size: 8px;
+    padding: 6px;
+  }
+
+  .pos-receipt-demo .table_data {
+    font-size: 8px !important;
+  }
+
+  .pos-receipt-demo td,
+  .pos-receipt-demo th {
+    padding: 2px 4px;
+  }
+}
+
+/* Backup Tab Styles */
+.backup-table-wrapper {
+  background: #ffffff;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  border: 1px solid #e9ecef;
+}
+
+.btn-generate-backup {
+  padding: 0.625rem 1.5rem;
+  font-weight: 500;
+  border-radius: 0.375rem;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+}
+
+.btn-generate-backup:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+}
+
+.btn-delete-backup {
+  padding: 0.375rem 0.75rem;
+  border-radius: 0.375rem;
+}
+
+.btn-delete-backup:hover {
+  transform: scale(1.05);
+}
+
+/* Dashboard Settings tab */
+.dashboard-settings-tab .dashboard-settings-card {
+  background: #f8f9fa;
+  border: 1px solid #e9ecef;
+}
+
+.dashboard-widget-order-list {
+  margin: 0;
+  padding: 0;
+  max-width: 560px;
+}
+
+.dashboard-widget-order-item {
+  display: flex;
+  align-items: center;
+  padding: 0.65rem 0.9rem;
+  margin-bottom: 0.5rem;
+  background: #fff;
+  border: 1px solid #e9ecef;
+  border-radius: 0.5rem;
+  list-style: none;
+  cursor: default;
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dashboard-widget-order-item:hover {
+  background: #fff;
+  border-color: #dee2e6;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+/* Ghost: placeholder left in the list while dragging */
+.dashboard-widget-order-ghost {
+  opacity: 0.45;
+  background: #e9ecef !important;
+  border: 2px dashed #adb5bd !important;
+  border-radius: 0.5rem;
+}
+
+.dashboard-widget-order-ghost .widget-order-number,
+.dashboard-widget-order-ghost .widget-order-label {
+  opacity: 0.8;
+}
+
+/* Chosen: item when first picked up (still in list) */
+.dashboard-widget-order-chosen {
+  background: #f0f4ff !important;
+  border-color: #8b9dc3 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+/* Drag: the element that follows the cursor */
+.dashboard-widget-order-drag {
+  opacity: 1;
+  background: #fff !important;
+  border: 2px solid #8B5CF6 !important;
+  box-shadow: 0 8px 24px rgba(139, 92, 246, 0.25) !important;
+  border-radius: 0.5rem;
+  cursor: grabbing !important;
+}
+
+.dashboard-widget-order-drag .drag-handle {
+  cursor: grabbing !important;
+  color: #8B5CF6;
+}
+
+.drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-right: 0.75rem;
+  color: #6c757d;
+  cursor: grab;
+  border-radius: 0.375rem;
+  transition: background 0.15s ease, color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.drag-handle:hover {
+  background: #e9ecef;
+  color: #495057;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+.drag-handle .lucide-icon {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.widget-order-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  margin-right: 0.75rem;
+  padding: 0 0.35rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #6c757d;
+  background: #e9ecef;
+  border-radius: 0.375rem;
+  flex-shrink: 0;
+}
+
+.dashboard-widget-order-chosen .widget-order-number,
+.dashboard-widget-order-drag .widget-order-number {
+  background: #8B5CF6;
+  color: #fff;
+}
+
+.widget-order-label {
+  flex: 1;
+  font-weight: 500;
+  color: #212529;
+  font-size: 0.9375rem;
+}
+</style>

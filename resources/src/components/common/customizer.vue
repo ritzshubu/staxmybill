@@ -2,7 +2,7 @@
   <div>
     <div class="customizer" :class="{ open: isOpen }">
       <div class="handle" @click="isOpen = !isOpen">
-        <i class="i-Gear spin"></i>
+        <lucide-icon :name="isOpen ? 'x' : 'settings'" />
       </div>
 
       <vue-perfect-scrollbar
@@ -25,23 +25,56 @@
                   :checked="getSidebarLayout === 'horizontal'"
                 />
                 <span class="option-label">
-                  <i class="i-Split-Horizontal"></i>
-                  Horizontal
+                  <lucide-icon name="rows-2" />
+                  Sidebar 1
                 </span>
               </label>
               <label class="layout-option" :class="{ active: getSidebarLayout === 'vertical' }">
-                <input 
-                  type="radio" 
-                  name="sidebar-layout" 
-                  value="vertical" 
+                <input
+                  type="radio"
+                  name="sidebar-layout"
+                  value="vertical"
                   @change="changeSidebarLayout('vertical')"
                   :checked="getSidebarLayout === 'vertical'"
                 />
                 <span class="option-label">
-                  <i class="i-Split-Vertical"></i>
-                  Vertical
+                  <lucide-icon name="rows-2" />
+                  Sidebar 2
                 </span>
               </label>
+            </div>
+          </div>
+        </div>
+
+        <div class>
+          <div class="card-header">
+            <p class="mb-0">Primary Color</p>
+          </div>
+
+          <div class="card-body">
+            <div class="color-palette">
+              <button
+                v-for="preset in presetColors"
+                :key="preset"
+                type="button"
+                class="color-swatch"
+                :class="{ active: currentPrimaryColor.toLowerCase() === preset.toLowerCase() }"
+                :style="{ background: preset }"
+                :title="preset"
+                @click="selectPrimaryColor(preset)"
+              >
+                <lucide-icon name="check" v-if="currentPrimaryColor.toLowerCase() === preset.toLowerCase()" />
+              </button>
+            </div>
+            <div class="custom-color-row mt-3">
+              <label class="mb-0 mr-2">Custom:</label>
+              <input
+                type="color"
+                class="custom-color-input"
+                :value="currentPrimaryColor"
+                @input="selectPrimaryColor($event.target.value)"
+              />
+              <span class="ml-2 color-hex">{{ currentPrimaryColor }}</span>
             </div>
           </div>
         </div>
@@ -110,20 +143,38 @@ export default {
     return {
       isOpen: false,
       languages: [],
+      presetColors: [
+        '#663399',
+        '#2f47c2',
+        '#0f9d58',
+        '#e91e63',
+        '#ff9800',
+        '#f44336',
+        '#00bcd4',
+        '#212121',
+      ],
     };
   },
 
   computed: {
-    ...mapGetters("config", ["getThemeMode"]),
+    ...mapGetters("config", ["getThemeMode", "getPrimaryColor"]),
     ...mapGetters(["getcompactLeftSideBarBgColor", "getAvailableLanguages", "getSidebarLayout"]),
+    currentPrimaryColor() {
+      return this.getPrimaryColor || '#663399';
+    },
   },
 
   methods: {
-    ...mapActions("config", ["changeThemeMode", "changeThemeRtl", "changeThemeLayout"]),
+    ...mapActions("config", ["changeThemeMode", "changeThemeRtl", "changeThemeLayout", "setPrimaryColor", "initPrimaryColor"]),
     ...mapActions([
       "changecompactLeftSideBarBgColor",
       "setSidebarLayout",
     ]),
+
+    selectPrimaryColor(color) {
+      if (!color) return;
+      this.setPrimaryColor(color);
+    },
 
     changeSidebarLayout(layout) {
       this.setSidebarLayout(layout);
@@ -162,6 +213,7 @@ export default {
 
   async created() {
     this.$store.dispatch("loadAvailableLanguages");
+    this.initPrimaryColor();
   }
 };
 </script>
@@ -242,5 +294,72 @@ body.dark-theme .option-label {
 
 body.dark-theme .layout-option.active .option-label {
   color: #fff;
+}
+
+.color-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.color-swatch {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.color-swatch:hover {
+  transform: scale(1.08);
+}
+
+.color-swatch.active {
+  border-color: #fff;
+  outline: 2px solid #47404f;
+}
+
+.color-swatch i {
+  color: #fff;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.custom-color-row {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  color: #47404f;
+}
+
+.custom-color-input {
+  width: 42px;
+  height: 32px;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  padding: 2px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.color-hex {
+  font-family: monospace;
+  font-size: 12px;
+  color: #888;
+}
+
+body.dark-theme .custom-color-row,
+body.dark-theme .color-hex {
+  color: #e0e0e0;
+}
+
+body.dark-theme .color-swatch.active {
+  outline-color: #fff;
 }
 </style>

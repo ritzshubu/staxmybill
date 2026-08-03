@@ -34,7 +34,6 @@
 
 // icon-size
 .accordion .ul-collapse__icon--size a::before{
-    font-family: 'iconsmind';
     font-size: 18px;
     font-weight: 700;
     vertical-align: bottom;
@@ -45,13 +44,11 @@
 // left icon
 
 .accordion .ul-collapse__left-icon a.collapsed:before{
-    font-family: 'iconsmind';
-    content: "\f083";
+    content: "+";
     margin: 0 8px;
 }
 .accordion .ul-collapse__left-icon a:before{
-    font-family: 'iconsmind';
-    content: "\f072";
+    content: "\2212"; // − minus
     margin: 0 8px;
 }
 
@@ -59,17 +56,15 @@
 // end-left-icon
 // right-icon
 .accordion .ul-collapse__right-icon a.collapsed:before{
-    font-family: 'iconsmind';
-    content: "\f083";
+    content: "+";
     margin: 0 8px;
     float: right;
     position: absolute;
     right: 15px;
-    
+
 }
 .accordion .ul-collapse__right-icon a:before{
-    font-family: 'iconsmind';
-    content: "\f072";
+    content: "\2212"; // − minus
     margin: 0 8px;
     float: right;
     position: absolute;

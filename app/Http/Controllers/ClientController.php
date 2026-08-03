@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use ArPHP\I18N\Arabic;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ClientController extends BaseController
@@ -35,7 +36,7 @@ class ClientController extends BaseController
         $pageStart = \Request::get('page', 1);
         // Start displaying items from this number;
         $order = $request->SortField ?: 'id';
-        $dir = strtolower($request->SortType ?: 'desc');
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         // Validate sort direction
         if (!in_array($dir, ['asc', 'desc'], true)) {
             $dir = 'desc';
@@ -116,6 +117,8 @@ class ClientController extends BaseController
             $item['return_Due'] = $item['total_amount_return'] - $item['total_paid_return'];
 
             $item['id'] = $client->id;
+            $item['firstname'] = $client->firstname;
+            $item['lastname'] = $client->lastname;
             $item['name'] = $client->name;
             $item['phone'] = $client->phone;
             $item['tax_number'] = $client->tax_number;
@@ -252,6 +255,7 @@ class ClientController extends BaseController
             'state' => ['nullable', 'string', 'max:100'],
             'zip' => ['nullable', 'string', 'max:20'],
             'tax_number' => ['nullable', 'string', 'max:100'],
+            'credit_limit' => ['nullable', 'numeric', 'min:0'],
 
             // EcommerceClient-specific (optional)
             'username' => [
@@ -270,7 +274,7 @@ class ClientController extends BaseController
 
         DB::transaction(function () use ($request, $id, $isRoyaltyEligible) {
             // 1) Update Client
-            // Note: opening_balance is intentionally excluded - it can only be set during creation
+            // opening_balance is adjusted via the dedicated adjust-opening-balance endpoint
             Client::whereKey($id)->update([
                 'firstname' => $request->input('firstname'),
                 'lastname' => $request->input('lastname'),
@@ -876,6 +880,42 @@ class ClientController extends BaseController
         return response()->json(['success' => true]);
     }
 
+    public function adjustOpeningBalance(Request $request, $id)
+    {
+        $this->authorizeForUser($request->user('api'), 'update', Client::class);
+
+        $request->validate([
+            'mode' => ['required', Rule::in(['add', 'subtract', 'set'])],
+            'amount' => ['required', 'numeric'],
+        ]);
+
+        $client = Client::findOrFail($id);
+        $current = (float) ($client->opening_balance ?? 0);
+        $amount = (float) $request->input('amount');
+
+        switch ($request->input('mode')) {
+            case 'add':
+                $new = $current + abs($amount);
+                break;
+            case 'subtract':
+                $new = $current - abs($amount);
+                break;
+            case 'set':
+            default:
+                $new = $amount;
+                break;
+        }
+
+        $client->opening_balance = round($new, 2);
+        $client->save();
+
+        return response()->json([
+            'success' => true,
+            'previous_opening_balance' => round($current, 2),
+            'opening_balance' => round((float) $client->opening_balance, 2),
+        ]);
+    }
+
     public function salesByClient(Request $request)
     {
         $request->validate([
@@ -1226,9 +1266,18 @@ class ClientController extends BaseController
 
         // ---------------- PDF ----------------
         $settings = Setting::where('deleted_at', '=', null)->first();
-        $pdf = \PDF::loadView('pdf.customer_ledger', compact(
+        $html = view('pdf.customer_ledger', compact(
             'client', 'sales', 'payments', 'quotations', 'returns', 'settings'
-        ))->setPaper('a4', 'portrait');
+        ))->render();
+
+        $arabic = new Arabic;
+        $p = $arabic->arIdentify($html);
+        for ($i = count($p) - 1; $i >= 0; $i -= 2) {
+            $utf8ar = $arabic->utf8Glyphs(substr($html, $p[$i - 1], $p[$i] - $p[$i - 1]));
+            $html = substr_replace($html, $utf8ar, $p[$i - 1], $p[$i] - $p[$i - 1]);
+        }
+
+        $pdf = \PDF::loadHTML($html, 'UTF-8')->setPaper('a4', 'portrait');
 
         return $pdf->download("customer_ledger_{$client->id}.pdf");
     }

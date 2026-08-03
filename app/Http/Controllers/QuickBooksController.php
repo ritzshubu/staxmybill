@@ -3,28 +3,37 @@
 namespace App\Http\Controllers;
 
 use App\Models\QuickBooksAudit;
+use App\Models\QuickBooksSetting;
 use App\Models\QuickBooksToken;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use QuickBooksOnline\API\DataService\DataService;
 
 class QuickBooksController extends Controller
 {
+    private ?array $qbSettings = null;
+
+    /** Per-tenant QuickBooks setting (memoized per request) */
+    private function qb(string $key)
+    {
+        $this->qbSettings ??= QuickBooksSetting::values();
+
+        return $this->qbSettings[$key] ?? null;
+    }
+
     private function env(): string
     {
-        $e = strtolower(trim(config('services.quickbooks.env', 'Development')));
+        $e = strtolower(trim((string) $this->qb('env')));
 
         return in_array($e, ['development', 'dev', 'sandbox'], true) ? 'Development' : 'Production';
     }
 
     private function redirectUri(): string
     {
-        return (string) config('services.quickbooks.redirect');
+        return (string) $this->qb('redirect');
     }
 
     /** Small audit helper (never blocks the main flow) */
@@ -59,8 +68,8 @@ class QuickBooksController extends Controller
 
         $ds = DataService::Configure([
             'auth_mode' => 'oauth2',
-            'ClientID' => config('services.quickbooks.client_id'),
-            'ClientSecret' => config('services.quickbooks.client_secret'),
+            'ClientID' => $this->qb('client_id'),
+            'ClientSecret' => $this->qb('client_secret'),
             'RedirectURI' => $redirect,
             'scope' => 'com.intuit.quickbooks.accounting',
             'baseUrl' => $env, // Development | Production
@@ -162,8 +171,8 @@ class QuickBooksController extends Controller
 
         $ds = DataService::Configure([
             'auth_mode' => 'oauth2',
-            'ClientID' => config('services.quickbooks.client_id'),
-            'ClientSecret' => config('services.quickbooks.client_secret'),
+            'ClientID' => $this->qb('client_id'),
+            'ClientSecret' => $this->qb('client_secret'),
             'RedirectURI' => $redirect,
             'scope' => 'com.intuit.quickbooks.accounting',
             'baseUrl' => $env,
@@ -249,13 +258,13 @@ class QuickBooksController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    /** GET /quickbooks/settings (behind auth) — read from .env only */
+    /** GET /quickbooks/settings (behind auth) — read from tenant settings */
     public function quickbookgetSettings()
     {
-        return response()->json(config('services.quickbooks'));
+        return response()->json(QuickBooksSetting::values());
     }
 
-    /** POST /quickbooks/settings (behind auth) — write to .env */
+    /** POST /quickbooks/settings (behind auth) — write to tenant settings */
     public function saveSettings(Request $request)
     {
         $data = $request->validate([
@@ -267,20 +276,20 @@ class QuickBooksController extends Controller
             'income_account_name' => 'nullable|string',
         ]);
 
-        $this->writeEnv([
-            'QUICKBOOKS_CLIENT_ID' => $data['client_id'],
-            'QUICKBOOKS_CLIENT_SECRET' => $data['client_secret'],
-            'QUICKBOOKS_REDIRECT_URI' => $data['redirect'],
-            'QUICKBOOKS_ENV' => $data['env'],
-            'QUICKBOOKS_REALM_ID' => $data['realm_id'] ?? '',
-            'QUICKBOOKS_INCOME_ACCOUNT_NAME' => $data['income_account_name'] ?? '',
-        ]);
+        $setting = QuickBooksSetting::query()->first() ?? new QuickBooksSetting;
+        $setting->fill([
+            'client_id' => $data['client_id'],
+            'client_secret' => $data['client_secret'],
+            'redirect_uri' => $data['redirect'],
+            'environment' => $data['env'],
+            'realm_id' => $data['realm_id'] ?? null,
+            'income_account_name' => $data['income_account_name'] ?? null,
+        ])->save();
 
-        // refresh config — only clear, never re-cache in multi-tenant context
-        Artisan::call('config:clear');
+        $this->qbSettings = null;
 
         $this->audit('settings.save', 'info', [
-            'message' => 'Settings saved to .env',
+            'message' => 'Settings saved',
             'request' => ['env' => $data['env'], 'redirect' => $data['redirect']],
         ]);
 
@@ -303,29 +312,6 @@ class QuickBooksController extends Controller
             'updated_at' => (string) $row?->updated_at,
             'connect_url' => route('quickbooks.connect'),
         ]);
-    }
-
-    private function writeEnv(array $pairs): void
-    {
-        $path = base_path('.env');
-        if (! File::exists($path)) {
-            return;
-        }
-
-        $env = File::get($path);
-        foreach ($pairs as $key => $value) {
-            // quote if necessary
-            $escaped = (preg_match('/[\s#"\'=]/', (string) $value))
-                ? '"'.str_replace('"', '\"', (string) $value).'"'
-                : (string) $value;
-
-            if (preg_match("/^{$key}=.*$/m", $env)) {
-                $env = preg_replace("/^{$key}=.*$/m", "{$key}={$escaped}", $env);
-            } else {
-                $env .= PHP_EOL."{$key}={$escaped}";
-            }
-        }
-        File::put($path, $env);
     }
 
     public function audits(Request $request)

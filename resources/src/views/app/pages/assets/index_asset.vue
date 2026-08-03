@@ -8,7 +8,7 @@
       <div class="control-bar">
         <div class="control-right">
           <router-link to="/app/assets/store" class="btn btn-primary btn-sm">
-            <i class="i-Add mr-1"></i>{{ $t('Add') }}
+            <lucide-icon class="mr-1" name="plus" />{{ $t('Add') }}
           </router-link>
         </div>
       </div>
@@ -33,10 +33,10 @@
             </span>
             <span v-else-if="props.column.field == 'actions'">
               <router-link :to="'/app/assets/edit/' + props.row.id" class="btn btn-sm btn-outline-primary mr-2">
-                <i class="i-Edit"></i>
+                <lucide-icon name="pencil" />
               </router-link>
               <button class="btn btn-sm btn-outline-danger" @click="removeAsset(props.row.id)">
-                <i class="i-Close-Window"></i>
+                <lucide-icon name="x" />
               </button>
             </span>
             <span v-else>{{ props.formattedRow[props.column.field] }}</span>

@@ -1,6 +1,6 @@
 <template>
   <!-- NEW FEATURE - SAFE ADDITION -->
-  <div class="main-content accounting-page">
+  <div class="main-content">
     <div class="d-flex align-items-center justify-content-between mb-3">
       <div>
         <h4 class="mb-1">{{ $t('Accounting_Dashboard_Title') }}</h4>
@@ -39,32 +39,32 @@
       <div class="row">
         <div class="col-md-3 mb-2">
           <router-link class="btn btn-outline-primary btn-block" to="/app/accounting-v2/chart-of-accounts">
-            <i class="i-Data mr-1"></i> {{ $t('Chart_of_Accounts_Link') }}
+            <lucide-icon class="mr-1" name="database" /> {{ $t('Chart_of_Accounts_Link') }}
           </router-link>
         </div>
         <div class="col-md-3 mb-2">
           <router-link class="btn btn-outline-primary btn-block" to="/app/accounting-v2/journal-entries">
-            <i class="i-File-ClipboardFileText mr-1"></i> {{ $t('Journal_Entries_Link') }}
+            <lucide-icon class="mr-1" name="clipboard-list" /> {{ $t('Journal_Entries_Link') }}
           </router-link>
         </div>
         <div class="col-md-3 mb-2">
           <router-link class="btn btn-outline-primary btn-block" to="/app/accounting-v2/reports/trial-balance">
-            <i class="i-Balance mr-1"></i> {{ $t('Trial_Balance_Link') }}
+            <lucide-icon class="mr-1" name="scale" /> {{ $t('Trial_Balance_Link') }}
           </router-link>
         </div>
         <div class="col-md-3 mb-2">
           <router-link class="btn btn-outline-primary btn-block" to="/app/accounting-v2/reports/profit-and-loss">
-            <i class="i-Money-Bag mr-1"></i> {{ $t('Profit_Loss_Link') }}
+            <lucide-icon class="mr-1" name="wallet" /> {{ $t('Profit_Loss_Link') }}
           </router-link>
         </div>
         <div class="col-md-3 mb-2">
           <router-link class="btn btn-outline-primary btn-block" to="/app/accounting-v2/reports/balance-sheet">
-            <i class="i-Pie-Chart mr-1"></i> {{ $t('Balance_Sheet_Link') }}
+            <lucide-icon class="mr-1" name="pie-chart" /> {{ $t('Balance_Sheet_Link') }}
           </router-link>
         </div>
         <div class="col-md-3 mb-2">
           <router-link class="btn btn-outline-primary btn-block" to="/app/accounting-v2/reports/tax-report">
-            <i class="i-Receipt-4 mr-1"></i> {{ $t('Tax_Summary_Link') }}
+            <lucide-icon class="mr-1" name="receipt-text" /> {{ $t('Tax_Summary_Link') }}
           </router-link>
         </div>
       </div>
@@ -84,7 +84,8 @@
 import VueApexCharts from 'vue-apexcharts';
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
@@ -116,6 +117,12 @@ export default {
     };
   },
   created() { this.fetch(); },
+  computed: {
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
+  },
   methods: {
     async fetch() {
       try {
@@ -155,14 +162,19 @@ export default {
           this.price_format_key = key;
         }
         const effectiveKey = key || null;
-        return formatPriceDisplayHelper(n, 2, effectiveKey);
+        return formatPriceDisplayHelper(n, this.priceDecimals, effectiveKey);
       } catch (e) {
         const n = parseFloat(v || 0);
-        return n.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+        return n.toLocaleString(undefined, {minimumFractionDigits:this.priceDecimals, maximumFractionDigits:this.priceDecimals});
       }
     }
   }
 };
 </script>
+
+<style scoped>
+.kpi { border-left: 4px solid #663399; }
+</style>
+
 
 

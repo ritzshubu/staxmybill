@@ -25,7 +25,7 @@ class LeaveController extends Controller
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
 
         $leaves = Leave::join('companies', 'companies.id', '=', 'leaves.company_id')
             ->join('departments', 'departments.id', '=', 'leaves.department_id')

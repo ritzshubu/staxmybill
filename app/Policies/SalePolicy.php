@@ -148,6 +148,13 @@ class SalePolicy
         return $user->hasRole($permission->roles);
     }
 
+    public function zatca_settings(User $user)
+    {
+        $permission = Permission::where('name', 'zatca_settings')->first();
+
+        return $user->hasRole($permission->roles);
+    }
+
     public function customer_loyalty_points_report(User $user)
     {
         $permission = Permission::where('name', 'customer_loyalty_points_report')->first();

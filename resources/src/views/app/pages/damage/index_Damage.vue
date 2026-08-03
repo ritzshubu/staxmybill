@@ -28,11 +28,11 @@
       
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button variant="outline-info m-1" size="sm" v-b-toggle.sidebar-right>
-            <i class="i-Filter-2"></i>
+            <lucide-icon name="filter" />
             {{ $t("Filter") }}
           </b-button>
           <b-button @click="Damage_PDF()" size="sm" variant="outline-success m-1">
-            <i class="i-File-Copy"></i> {{$t('Export_PDF')}}
+            <lucide-icon name="copy" /> {{$t('Export_PDF')}}
           </b-button>
           <vue-excel-xlsx
               class="btn btn-sm btn-outline-danger ripple m-1"
@@ -42,7 +42,7 @@
               :file-type="'xlsx'"
               :sheet-name="'Damages'"
               >
-              <i class="i-File-Excel"></i> EXCEL
+              <lucide-icon name="file-spreadsheet" /> EXCEL
           </vue-excel-xlsx>
           <router-link
             class="btn-sm btn btn-primary btn-icon m-1"
@@ -50,7 +50,7 @@
             to="/app/damages/store"
           >
             <span class="ul-btn__icon">
-              <i class="i-Add"></i>
+              <lucide-icon name="plus" />
             </span>
             <span class="ul-btn__text ml-1">{{$t('Add')}}</span>
           </router-link>
@@ -59,10 +59,10 @@
         <template slot="table-row" slot-scope="props">
           <span v-if="props.column.field == 'actions'">
             <a :title="$t('Download_PDF')" v-b-tooltip.hover @click="download_damage_pdf(props.row , props.row.id)">
-              <i class="i-File-TXT text-25 text-primary cursor-pointer"></i>
+              <lucide-icon class="text-25 text-primary cursor-pointer" name="file-text" />
             </a>
             <a v-b-tooltip.hover :title="$t('View')" class="cursor-pointer" @click="showDetails(props.row.id)">
-              <i class="i-Eye text-25 text-info"></i>
+              <lucide-icon class="text-25 text-info" name="eye" />
             </a>
             <router-link
               v-if="currentUserPermissions && currentUserPermissions.includes('adjustment_edit')"
@@ -70,7 +70,7 @@
               :title="$t('Edit')"
               :to="'/app/damages/edit/'+props.row.id"
             >
-              <i class="i-Edit text-25 text-success"></i>
+              <lucide-icon class="text-25 text-success" name="pencil" />
             </router-link>
             <a
               v-b-tooltip.hover
@@ -79,7 +79,7 @@
               v-if="currentUserPermissions && currentUserPermissions.includes('adjustment_delete')"
               @click="Remove_Damage(props.row.id)"
             >
-              <i class="i-Close-Window text-25 text-danger"></i>
+              <lucide-icon class="text-25 text-danger" name="x" />
             </a>
           </span>
         </template>
@@ -117,13 +117,13 @@
               size="sm"
               block
             >
-              <i class="i-Filter-2"></i>
+              <lucide-icon name="filter" />
               {{ $t("Filter") }}
             </b-button>
           </b-col>
           <b-col md="6" sm="12">
             <b-button @click="Reset_Filter()" variant="danger m-1" size="sm" block>
-              <i class="i-Power-2"></i>
+              <lucide-icon name="power" />
               {{ $t("Reset") }}
             </b-button>
           </b-col>
@@ -219,7 +219,7 @@ export default {
         { label: this.$t("Reference"), field: "Ref", tdClass: "text-left", thClass: "text-left" },
         { label: this.$t("warehouse"), field: "warehouse_name", tdClass: "text-left", thClass: "text-left" },
         { label: this.$t("TotalProducts"), field: "items", type: "decimal", tdClass: "text-left", thClass: "text-left" },
-        { label: this.$t("Action"), field: "actions", tdClass: "text-right", thClass: "text-right", sortable: false }
+        { label: this.$t("Action"), field: "actions", tdClass: "text-left", thClass: "text-left", sortable: false }
       ];
     }
   },

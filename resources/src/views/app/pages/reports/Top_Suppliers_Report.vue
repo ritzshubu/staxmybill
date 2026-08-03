@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content reports-page p-2 p-md-4">
+  <div class="main-content p-2 p-md-4">
     <breadcumb :page="$t('Top_Suppliers_Report')" :folder="$t('Reports')" />
 
     <!-- Toolbar -->
@@ -20,7 +20,7 @@
           >
             <template v-slot:input="picker">
               <b-button variant="light" class="btn-pill date-btn" :class="{ 'w-100': isMobile }">
-                <i class="i-Calendar-4 mr-1"></i>
+                <lucide-icon class="mr-1" name="calendar-days" />
                 <span class="d-none d-sm-inline">
                   {{ fmt(picker.startDate) }} — {{ fmt(picker.endDate) }}
                 </span>
@@ -59,13 +59,13 @@
 
         <div class="ml-auto mb-2 d-flex">
           <b-button variant="primary" class="btn-pill mr-2" @click="fetchReport">
-            <i class="i-Reload mr-1"></i> {{$t('Refresh')}}
+            <lucide-icon class="mr-1" name="refresh-cw" /> {{$t('Refresh')}}
           </b-button>
           <b-button variant="outline-secondary" class="btn-pill mr-2" @click="printTableOnly()">
-            <i class="i-Printer mr-1"></i>{{$t('print')}}
+            <lucide-icon class="mr-1" name="printer" />{{$t('print')}}
           </b-button>
           <b-button variant="success" class="btn-pill" @click="exportPDF">
-            <i class="i-File-PDF mr-1"></i> {{$t('Export_PDF')}}
+            <lucide-icon class="mr-1" name="file-text" /> {{$t('Export_PDF')}}
           </b-button>
         </div>
       </div>
@@ -85,16 +85,16 @@
       <!-- KPIs -->
       <b-row>
         <b-col md="3" sm="6" class="mb-3">
-          <StatTile icon="i-Business-ManWoman" :label="$t('Vendors')" :value="num(kpis.vendors_count)" theme="blue"/>
+          <StatTile icon="users" :label="$t('Vendors')" :value="num(kpis.vendors_count)" theme="blue"/>
         </b-col>
         <b-col md="3" sm="6" class="mb-3">
-          <StatTile icon="i-File-HorizontalText" :label="$t('Purchases')" :value="num(kpis.total_purchases)" theme="teal"/>
+          <StatTile icon="file-text" :label="$t('Purchases')" :value="num(kpis.total_purchases)" theme="teal"/>
         </b-col>
         <b-col md="3" sm="6" class="mb-3">
-          <StatTile icon="i-Box" :label="$t('QtyPurchased')" :value="formatQty(kpis.total_qty)" theme="indigo"/>
+          <StatTile icon="package" :label="$t('QtyPurchased')" :value="formatQty(kpis.total_qty)" theme="indigo"/>
         </b-col>
         <b-col md="3" sm="6" class="mb-3">
-          <StatTile icon="i-Money-2" :label="$t('TotalSpend')" :value="money(kpis.total_spend)" theme="green"/>
+          <StatTile icon="banknote" :label="$t('TotalSpend')" :value="money(kpis.total_spend)" theme="green"/>
         </b-col>
       </b-row>
 
@@ -173,7 +173,8 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 const StatTile = {
@@ -183,7 +184,7 @@ const StatTile = {
   render(h,{props}){
     return h("div",{class:["stat-card",`theme-${props.theme}`,"shadow-soft","rounded-xl"]},[
       h("div",{class:"stat-inner"},[
-        h("div",{class:"stat-icon"},[h("i",{class:props.icon})]),
+        h("div",{class:"stat-icon"},[h('lucide-icon', { props: { name: props.icon } })]),
         h("div",{class:"stat-content"},[
           h("div",{class:"stat-label"},props.label),
           h("div",{class:"stat-value"},props.value)
@@ -225,6 +226,10 @@ export default {
   },
   computed:{
     ...mapGetters(["currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     currency(){ return (this.currentUser && this.currentUser.currency) || "USD"; },
     labelRange(){ return `${this.fmt(this.dateRange.startDate)} → ${this.fmt(this.dateRange.endDate)}`; },
     columns(){
@@ -277,7 +282,7 @@ export default {
           this.price_format_key = key;
         }
         const effectiveKey = key || null;
-        const formatted = formatPriceDisplayHelper(n, 2, effectiveKey);
+        const formatted = formatPriceDisplayHelper(n, this.priceDecimals, effectiveKey);
         return `${this.currency} ${formatted}`;
       } catch(e) {
         try {
@@ -585,4 +590,40 @@ export default {
 };
 </script>
 
+<style scoped>
+.rounded-xl{border-radius:1rem;}
+.shadow-soft{box-shadow:0 12px 24px rgba(0,0,0,.06),0 2px 6px rgba(0,0,0,.05);}
+.btn-pill{border-radius:999px;}
+.w-280{width:280px;}
 
+.stat-card{padding:14px 16px;min-height:100px;background:#fff;}
+.stat-inner{display:flex;align-items:center;}
+.stat-icon{width:48px;height:48px;border-radius:12px;background:#f8f9fa;display:flex;align-items:center;justify-content:center;margin-right:12px;}
+.stat-icon i{font-size:22px;}
+.stat-label{font-size:.85rem;font-weight:600;color:#666;}
+.stat-value{font-size:1.3rem;font-weight:700;color:#333;}
+.theme-blue .stat-icon{color:#0b5fff;}
+.theme-teal .stat-icon{color:#138f7a;}
+.theme-indigo .stat-icon{color:#3949ab;}
+.theme-green .stat-icon{color:#2e7d32;}
+
+/* Responsive date range picker */
+.date-range-filter { min-width: 240px; }
+.date-btn { display: inline-flex; align-items: center; }
+@media (max-width: 575.98px) {
+  .date-range-filter { width: 100%; }
+  .daterangepicker {
+    left: 0 !important;
+    right: 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+  }
+  .daterangepicker .ranges, .daterangepicker .drp-calendar {
+    float: none !important; width: 100% !important;
+  }
+
+  /* Wrap quick range buttons into two columns */
+  .quick-ranges { display:flex !important; flex-wrap:wrap; width:100%; }
+  .quick-ranges .btn { flex: 1 1 calc(50% - 6px); margin-bottom:6px; }
+}
+</style>

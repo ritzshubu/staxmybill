@@ -10,10 +10,13 @@ class Provider extends Model
 
     protected $fillable = [
         'name', 'code', 'adresse', 'phone', 'country', 'email', 'city', 'tax_number',
+        'opening_balance', 'credit_limit',
     ];
 
     protected $casts = [
         'code' => 'integer',
+        'opening_balance' => 'double',
+        'credit_limit' => 'double',
     ];
 
     /**

@@ -18,6 +18,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Models\UserWarehouse;
 use App\Models\Warehouse;
+use App\Services\BatchService;
 use App\utils\helpers;
 use ArPHP\I18N\Arabic;
 use Carbon\Carbon;
@@ -26,6 +27,7 @@ use GuzzleHttp\Client as Client_guzzle;
 use GuzzleHttp\Client as Client_termi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Infobip\Api\SendSmsApi;
@@ -60,7 +62,7 @@ class QuotationsController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $helpers = new helpers;
         // Filter fields With Params to retrieve
         $param = [
@@ -188,10 +190,11 @@ class QuotationsController extends BaseController
 
             $data = $request['details'];
 
+            $persistedDetails = [];
             foreach ($data as $key => $value) {
                 $unit = Unit::where('id', $value['sale_unit_id'])->first();
 
-                $orderDetails[] = [
+                $persistedDetails[$key] = QuotationDetail::create([
                     'quotation_id' => $order->id,
                     'quantity' => $value['quantity'],
                     'sale_unit_id' => $value['sale_unit_id'] ? $value['sale_unit_id'] : null,
@@ -204,9 +207,20 @@ class QuotationsController extends BaseController
                     'product_variant_id' => $value['product_variant_id'] ? $value['product_variant_id'] : null,
                     'total' => $value['subtotal'],
                     'imei_number' => $value['imei_number'],
-                ];
+                ]);
             }
-            QuotationDetail::insert($orderDetails);
+
+            // Pharmacy: record user-picked batches against the quotation. No stock
+            // movement here — quotations are proposals; the conversion to a sale
+            // is what actually debits batches.
+            $batchService = app(BatchService::class);
+            if ($batchService->isSupported()) {
+                $batchService->assignForQuotationWithAutoFallback(
+                    $order,
+                    array_values($data),
+                    $persistedDetails
+                );
+            }
         }, 10);
 
         return response()->json(['success' => true]);
@@ -267,6 +281,13 @@ class QuotationsController extends BaseController
                 $new_details_id[] = $new_detail['id'];
             }
 
+            // Pharmacy: clear old quotation-batch picks before re-applying the new
+            // ones. No stock to reverse since quotations don't move stock.
+            $batchService = app(BatchService::class);
+            if ($batchService->isSupported()) {
+                $batchService->clearForQuotationDetails($old_quotation_details);
+            }
+
             // Init quotation with old Parametre
             $old_detail_id = [];
             foreach ($old_quotation_details as $key => $value) {
@@ -281,6 +302,7 @@ class QuotationsController extends BaseController
             }
 
             // Update quotation with New request
+            $newPersistedDetails = [];
             foreach ($new_quotation_details as $key => $product_detail) {
 
                 $QuoteDetail['quotation_id'] = $id;
@@ -297,10 +319,29 @@ class QuotationsController extends BaseController
                 $QuoteDetail['imei_number'] = $product_detail['imei_number'];
 
                 if (! in_array($product_detail['id'], $old_detail_id)) {
-                    QuotationDetail::Create($QuoteDetail);
+                    $persistedDetail = QuotationDetail::Create($QuoteDetail);
                 } else {
                     QuotationDetail::where('id', $product_detail['id'])->update($QuoteDetail);
+                    $persistedDetail = QuotationDetail::find($product_detail['id']);
                 }
+                $newPersistedDetails[$key] = $persistedDetail;
+            }
+
+            // Pharmacy: re-assign batches against the freshly persisted detail rows.
+            if ($batchService->isSupported()) {
+                $alignedInput = [];
+                $alignedPersisted = [];
+                foreach ($new_quotation_details as $key => $product_detail) {
+                    if (isset($newPersistedDetails[$key])) {
+                        $alignedInput[] = $product_detail;
+                        $alignedPersisted[] = $newPersistedDetails[$key];
+                    }
+                }
+                $batchService->assignForQuotationWithAutoFallback(
+                    $current_Quotation,
+                    $alignedInput,
+                    $alignedPersisted
+                );
             }
 
             $current_Quotation->update([
@@ -361,6 +402,16 @@ class QuotationsController extends BaseController
                 // Check If User->id === Quotation->id
                 $this->authorizeForUser($request->user('api'), 'check_record', $Quotation);
             }
+
+            // Pharmacy: clear quotation-batch picks before soft-deleting the
+            // quotation. No stock to reverse — quotations don't move stock.
+            $batchService = app(BatchService::class);
+            if ($batchService->isSupported()) {
+                $batchService->clearForQuotationDetails(
+                    QuotationDetail::where('quotation_id', $id)->get()
+                );
+            }
+
             $Quotation->details()->delete();
             $Quotation->update([
                 'deleted_at' => Carbon::now(),
@@ -413,6 +464,15 @@ class QuotationsController extends BaseController
                     // Check If User->id === Quotation->id
                     $this->authorizeForUser($request->user('api'), 'check_record', $Quotation);
                 }
+
+                // Pharmacy: clear quotation-batch picks for this quotation.
+                $batchService = app(BatchService::class);
+                if ($batchService->isSupported()) {
+                    $batchService->clearForQuotationDetails(
+                        QuotationDetail::where('quotation_id', $Quotation_id)->get()
+                    );
+                }
+
                 $Quotation->details()->delete();
                 $Quotation->update([
                     'deleted_at' => Carbon::now(),
@@ -459,7 +519,9 @@ class QuotationsController extends BaseController
         $quote['client_email'] = $quotation_data['client']->email;
         $quote['client_tax'] = $quotation_data['client']->tax_number;
         $quote['warehouse'] = $quotation_data['warehouse']->name;
-        $quote['GrandTotal'] = number_format($quotation_data['GrandTotal'], 2, '.', '');
+        $quote['GrandTotal'] = number_format($quotation_data['GrandTotal'], helpers::price_decimals(), '.', '');
+
+        $batchesByDetail = app(BatchService::class)->batchesForQuotationDetails($quotation_data['details']);
 
         foreach ($quotation_data['details'] as $detail) {
 
@@ -516,6 +578,8 @@ class QuotationsController extends BaseController
 
             $data['is_imei'] = $detail['product']['is_imei'];
             $data['imei_number'] = $detail->imei_number;
+            $data['is_batch_tracked'] = (bool) ($detail['product']['is_batch_tracked'] ?? false);
+            $data['batches'] = $batchesByDetail[(int) $detail->id] ?? [];
 
             $details[] = $data;
         }
@@ -579,13 +643,13 @@ class QuotationsController extends BaseController
         $quote['client_adr'] = $Quotation['client']->adresse;
         $quote['client_email'] = $Quotation['client']->email;
         $quote['client_tax'] = $Quotation['client']->tax_number;
-        $quote['TaxNet'] = number_format($Quotation->TaxNet, 2, '.', '');
-        $quote['discount'] = number_format($Quotation->discount, 2, '.', '');
-        $quote['shipping'] = number_format($Quotation->shipping, 2, '.', '');
+        $quote['TaxNet'] = number_format($Quotation->TaxNet, helpers::price_decimals(), '.', '');
+        $quote['discount'] = number_format($Quotation->discount, helpers::price_decimals(), '.', '');
+        $quote['shipping'] = number_format($Quotation->shipping, helpers::price_decimals(), '.', '');
         $quote['statut'] = $Quotation->statut;
         $quote['Ref'] = $Quotation->Ref;
         $quote['date'] = $Quotation->date.' '.$Quotation->time;
-        $quote['GrandTotal'] = number_format($Quotation->GrandTotal, 2, '.', '');
+        $quote['GrandTotal'] = number_format($Quotation->GrandTotal, helpers::price_decimals(), '.', '');
 
         $detail_id = 0;
         foreach ($Quotation['details'] as $detail) {
@@ -619,27 +683,27 @@ class QuotationsController extends BaseController
             }
 
             $data['detail_id'] = $detail_id += 1;
-            $data['quantity'] = number_format($detail->quantity, 2, '.', '');
-            $data['total'] = number_format($detail->total, 2, '.', '');
+            $data['quantity'] = number_format($detail->quantity, helpers::price_decimals(), '.', '');
+            $data['total'] = number_format($detail->total, helpers::price_decimals(), '.', '');
             $data['unitSale'] = $unit ? $unit->ShortName : '';
-            $data['price'] = number_format($detail->price, 2, '.', '');
+            $data['price'] = number_format($detail->price, helpers::price_decimals(), '.', '');
 
             if ($detail->discount_method == '2') {
-                $data['DiscountNet'] = number_format($detail->discount, 2, '.', '');
+                $data['DiscountNet'] = number_format($detail->discount, helpers::price_decimals(), '.', '');
             } else {
-                $data['DiscountNet'] = number_format($detail->price * $detail->discount / 100, 2, '.', '');
+                $data['DiscountNet'] = number_format($detail->price * $detail->discount / 100, helpers::price_decimals(), '.', '');
             }
 
             $tax_price = $detail->TaxNet * (($detail->price - $data['DiscountNet']) / 100);
-            $data['Unit_price'] = number_format($detail->price, 2, '.', '');
-            $data['discount'] = number_format($detail->discount, 2, '.', '');
+            $data['Unit_price'] = number_format($detail->price, helpers::price_decimals(), '.', '');
+            $data['discount'] = number_format($detail->discount, helpers::price_decimals(), '.', '');
 
             if ($detail->tax_method == '1') {
                 $data['Net_price'] = $detail->price - $data['DiscountNet'];
-                $data['taxe'] = number_format($tax_price, 2, '.', '');
+                $data['taxe'] = number_format($tax_price, helpers::price_decimals(), '.', '');
             } else {
                 $data['Net_price'] = ($detail->price - $data['DiscountNet'] - $tax_price);
-                $data['taxe'] = number_format($detail->price - $data['Net_price'] - $data['DiscountNet'], 2, '.', '');
+                $data['taxe'] = number_format($detail->price - $data['Net_price'] - $data['DiscountNet'], helpers::price_decimals(), '.', '');
             }
 
             $data['is_imei'] = $detail['product']['is_imei'];
@@ -691,13 +755,13 @@ class QuotationsController extends BaseController
         $quote['client_adr'] = $Quotation['client']->adresse;
         $quote['client_email'] = $Quotation['client']->email;
         $quote['client_tax'] = $Quotation['client']->tax_number;
-        $quote['TaxNet'] = number_format($Quotation->TaxNet, 2, '.', '');
-        $quote['discount'] = number_format($Quotation->discount, 2, '.', '');
-        $quote['shipping'] = number_format($Quotation->shipping, 2, '.', '');
+        $quote['TaxNet'] = number_format($Quotation->TaxNet, helpers::price_decimals(), '.', '');
+        $quote['discount'] = number_format($Quotation->discount, helpers::price_decimals(), '.', '');
+        $quote['shipping'] = number_format($Quotation->shipping, helpers::price_decimals(), '.', '');
         $quote['statut'] = $Quotation->statut;
         $quote['Ref'] = $Quotation->Ref;
         $quote['date'] = $Quotation->date.' '.$Quotation->time;
-        $quote['GrandTotal'] = number_format($Quotation->GrandTotal, 2, '.', '');
+        $quote['GrandTotal'] = number_format($Quotation->GrandTotal, helpers::price_decimals(), '.', '');
 
         $detail_id = 0;
         foreach ($Quotation['details'] as $detail) {
@@ -731,27 +795,27 @@ class QuotationsController extends BaseController
             }
 
             $data['detail_id'] = $detail_id += 1;
-            $data['quantity'] = number_format($detail->quantity, 2, '.', '');
-            $data['total'] = number_format($detail->total, 2, '.', '');
+            $data['quantity'] = number_format($detail->quantity, helpers::price_decimals(), '.', '');
+            $data['total'] = number_format($detail->total, helpers::price_decimals(), '.', '');
             $data['unitSale'] = $unit ? $unit->ShortName : '';
-            $data['price'] = number_format($detail->price, 2, '.', '');
+            $data['price'] = number_format($detail->price, helpers::price_decimals(), '.', '');
 
             if ($detail->discount_method == '2') {
-                $data['DiscountNet'] = number_format($detail->discount, 2, '.', '');
+                $data['DiscountNet'] = number_format($detail->discount, helpers::price_decimals(), '.', '');
             } else {
-                $data['DiscountNet'] = number_format($detail->price * $detail->discount / 100, 2, '.', '');
+                $data['DiscountNet'] = number_format($detail->price * $detail->discount / 100, helpers::price_decimals(), '.', '');
             }
 
             $tax_price = $detail->TaxNet * (($detail->price - $data['DiscountNet']) / 100);
-            $data['Unit_price'] = number_format($detail->price, 2, '.', '');
-            $data['discount'] = number_format($detail->discount, 2, '.', '');
+            $data['Unit_price'] = number_format($detail->price, helpers::price_decimals(), '.', '');
+            $data['discount'] = number_format($detail->discount, helpers::price_decimals(), '.', '');
 
             if ($detail->tax_method == '1') {
                 $data['Net_price'] = $detail->price - $data['DiscountNet'];
-                $data['taxe'] = number_format($tax_price, 2, '.', '');
+                $data['taxe'] = number_format($tax_price, helpers::price_decimals(), '.', '');
             } else {
                 $data['Net_price'] = ($detail->price - $data['DiscountNet'] - $tax_price);
-                $data['taxe'] = number_format($detail->price - $data['Net_price'] - $data['DiscountNet'], 2, '.', '');
+                $data['taxe'] = number_format($detail->price - $data['Net_price'] - $data['DiscountNet'], helpers::price_decimals(), '.', '');
             }
 
             $data['is_imei'] = $detail['product']['is_imei'];
@@ -898,6 +962,8 @@ class QuotationsController extends BaseController
         $quote['statut'] = $Quotation->statut;
         $quote['notes'] = $Quotation->notes;
 
+        $batchesByDetail = app(BatchService::class)->batchesForQuotationDetails($Quotation['details']);
+
         $detail_id = 0;
         foreach ($Quotation['details'] as $detail) {
 
@@ -1001,6 +1067,9 @@ class QuotationsController extends BaseController
                 $data['subtotal'] = ($data['Net_price'] * $data['quantity']) + ($tax_price * $data['quantity']);
             }
 
+            $data['is_batch_tracked'] = (bool) ($detail['product']['is_batch_tracked'] ?? false);
+            $data['batches'] = $batchesByDetail[(int) $detail->id] ?? [];
+
             $details[] = $data;
         }
 
@@ -1054,7 +1123,7 @@ class QuotationsController extends BaseController
         $quotation_url = url('/api/quote_pdf/'.$request->id.'?'.$random_number);
         $quotation_number = $quotation->Ref;
 
-        $total_amount = $currency.' '.number_format($quotation->GrandTotal, 2, '.', ',');
+        $total_amount = $currency.' '.number_format($quotation->GrandTotal, helpers::price_decimals(), '.', ',');
 
         $contact_name = $quotation['client']->name;
         $business_name = $settings->CompanyName;
@@ -1114,7 +1183,7 @@ class QuotationsController extends BaseController
         $quotation_url = url('/api/quote_pdf/'.$request->id.'?'.$random_number);
         $quotation_number = $quotation->Ref;
 
-        $total_amount = $currency.' '.number_format($quotation->GrandTotal, 2, '.', ',');
+        $total_amount = $currency.' '.number_format($quotation->GrandTotal, helpers::price_decimals(), '.', ',');
 
         $contact_name = $quotation['client']->name;
         $business_name = $settings->CompanyName;
@@ -1129,81 +1198,17 @@ class QuotationsController extends BaseController
         $message_text = str_replace('{quotation_number}', $quotation_number, $message_text);
         $message_text = str_replace('{total_amount}', $total_amount, $message_text);
 
-        // twilio
-        if ($default_sms_gateway->title == 'twilio') {
-            try {
-
-                $account_sid = env('TWILIO_SID');
-                $auth_token = env('TWILIO_TOKEN');
-                $twilio_number = env('TWILIO_FROM');
-
-                $client = new Client_Twilio($account_sid, $auth_token);
-                $client->messages->create($receiverNumber, [
-                    'from' => $twilio_number,
-                    'body' => $message_text]);
-
-            } catch (Exception $e) {
-                return response()->json(['message' => $e->getMessage()], 500);
-            }
+        if (! $default_sms_gateway) {
+            return response()->json(['status' => 'error', 'message' => 'SMS gateway is not configured'], 500);
         }
-        // termii
-        elseif ($default_sms_gateway->title == 'termii') {
 
-            $client = new Client_termi;
-            $url = 'https://api.ng.termii.com/api/sms/send';
+        // credentials are resolved from the tenant's own sms_settings table
+        try {
+            app(\App\Services\SmsOtpSender::class)->sendVia($default_sms_gateway->title, $receiverNumber, $message_text);
+        } catch (\Throwable $e) {
+            Log::error('SMS Error: '.$e->getMessage());
 
-            $payload = [
-                'to' => $receiverNumber,
-                'from' => env('TERMI_SENDER'),
-                'sms' => $message_text,
-                'type' => 'plain',
-                'channel' => 'generic',
-                'api_key' => env('TERMI_KEY'),
-            ];
-
-            try {
-                $response = $client->post($url, [
-                    'json' => $payload,
-                ]);
-
-                $result = json_decode($response->getBody(), true);
-
-                return response()->json($result);
-            } catch (\Exception $e) {
-                Log::error('Termii SMS Error: '.$e->getMessage());
-
-                return response()->json(['status' => 'error', 'message' => 'Failed to send SMS'], 500);
-            }
-
-        } elseif ($default_sms_gateway->title == 'infobip') {
-
-            $BASE_URL = env('base_url');
-            $API_KEY = env('api_key');
-            $SENDER = env('sender_from');
-
-            $configuration = (new Configuration)
-                ->setHost($BASE_URL)
-                ->setApiKeyPrefix('Authorization', 'App')
-                ->setApiKey('Authorization', $API_KEY);
-
-            $client = new Client_guzzle;
-
-            $sendSmsApi = new SendSMSApi($client, $configuration);
-            $destination = (new SmsDestination)->setTo($receiverNumber);
-            $message = (new SmsTextualMessage)
-                ->setFrom($SENDER)
-                ->setText($message_text)
-                ->setDestinations([$destination]);
-
-            $request = (new SmsAdvancedTextualRequest)->setMessages([$message]);
-
-            try {
-                $smsResponse = $sendSmsApi->sendSmsMessage($request);
-                echo 'Response body: '.$smsResponse;
-            } catch (Throwable $apiException) {
-                echo 'HTTP Code: '.$apiException->getCode()."\n";
-            }
-
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
 
         return response()->json(['success' => true]);
@@ -1236,7 +1241,7 @@ class QuotationsController extends BaseController
         $quotation_url = url('/api/quote_pdf/'.$request->id.'?'.$random_number);
         $quotation_number = $quotation->Ref;
 
-        $total_amount = $currency.' '.number_format($quotation->GrandTotal, 2, '.', ',');
+        $total_amount = $currency.' '.number_format($quotation->GrandTotal, helpers::price_decimals(), '.', ',');
 
         $contact_name = $quotation['client']->name;
         $business_name = $settings->CompanyName;
@@ -1258,5 +1263,27 @@ class QuotationsController extends BaseController
 
         return response()->json(['message' => $message_text, 'phone' => $receiverNumber]);
 
+    }
+
+    // ------ batches_for_quotation ---------------\\
+    //
+    // Returns FEFO-ordered active batches at the warehouse for batch-tracked
+    // products. Mirrors batches_for_sale but authorized via the Quotation policy.
+    public function batches_for_quotation(Request $request, $product_id, $warehouse_id, $variant_id = null)
+    {
+        $this->authorizeForUser($request->user('api'), 'create', Quotation::class);
+
+        $productId = (int) $product_id;
+        $warehouseId = (int) $warehouse_id;
+        $variantId = ($variant_id !== null && $variant_id !== '' && $variant_id !== 'null' && (int) $variant_id > 0)
+            ? (int) $variant_id
+            : null;
+
+        $batchService = app(BatchService::class);
+
+        return response()->json([
+            'supported' => $batchService->isSupported(),
+            'batches' => $batchService->availableBatchesForSale($productId, $variantId, $warehouseId),
+        ]);
     }
 }

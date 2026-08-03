@@ -21,14 +21,14 @@ use App\Http\Controllers\Api\Portal\PortalProfileController;
 use App\Http\Controllers\Api\Portal\PortalStatementController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('api/portal')->middleware(['web', 'portal.auth', 'throttle:60,1'])->group(function () {
+Route::prefix('api/portal')->middleware(['web', 'throttle:60,1'])->group(function () {
     // Public - no auth (portal login / set password only)
     Route::post('login', [PortalAuthController::class, 'login']);
     Route::get('validate-invite', [PortalAuthController::class, 'validateInviteToken']);
     Route::post('set-password', [PortalAuthController::class, 'setPassword']);
 
     // Protected - portal guard only (separate from admin and store)
-    Route::middleware('auth:portal')->group(function () {
+    Route::middleware('portal.auth')->group(function () {
         Route::post('logout', [PortalAuthController::class, 'logout']);
         Route::get('me', [PortalAuthController::class, 'me']);
 

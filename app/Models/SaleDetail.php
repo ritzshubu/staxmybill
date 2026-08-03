@@ -11,6 +11,7 @@ class SaleDetail extends Model
         'id', 'date', 'sale_id', 'sale_unit_id', 'quantity', 'product_id', 'total', 'product_variant_id',
         'price', 'TaxNet', 'discount', 'discount_method', 'tax_method', 'price_type',
         'warranty_date', 'guarantee_date',
+        'product_pack_id', 'pack_multiplier', 'pack_name',
     ];
 
     protected $casts = [
@@ -27,6 +28,8 @@ class SaleDetail extends Model
         'price_type' => 'string',
         'warranty_date' => 'date',
         'guarantee_date' => 'date',
+        'product_pack_id' => 'integer',
+        'pack_multiplier' => 'double',
     ];
 
     public function sale()
@@ -37,6 +40,11 @@ class SaleDetail extends Model
     public function product()
     {
         return $this->belongsTo('App\Models\Product');
+    }
+
+    public function pack()
+    {
+        return $this->belongsTo(ProductPack::class, 'product_pack_id');
     }
 
     /**

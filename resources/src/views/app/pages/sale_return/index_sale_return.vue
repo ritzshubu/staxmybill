@@ -35,11 +35,11 @@
         </div>
         <div slot="table-actions" class="mt-2 mb-3">
           <b-button variant="outline-info ripple m-1" size="sm" v-b-toggle.sidebar-right>
-            <i class="i-Filter-2"></i>
+            <lucide-icon name="filter" />
             {{ $t("Filter") }}
           </b-button>
           <b-button @click="Sale_Return_PDF()" size="sm" variant="outline-success ripple m-1">
-            <i class="i-File-Copy"></i> PDF
+            <lucide-icon name="copy" /> PDF
           </b-button>
           <vue-excel-xlsx
               class="btn btn-sm btn-outline-danger ripple m-1"
@@ -49,7 +49,7 @@
               :file-type="'xlsx'"
               :sheet-name="'sales_return'"
               >
-              <i class="i-File-Excel"></i> EXCEL
+              <lucide-icon name="file-spreadsheet" /> EXCEL
           </vue-excel-xlsx>
          
         </div>
@@ -72,7 +72,7 @@
                 </template>
                 <b-navbar-nav>
                   <b-dropdown-item title="Show" :to="'/app/sale_return/detail/'+props.row.id">
-                    <i class="nav-icon i-Eye font-weight-bold mr-2"></i>
+                    <lucide-icon class="nav-icon font-weight-bold mr-2" name="eye" />
                     {{$t('ReturnDetail')}}
                   </b-dropdown-item>
                 </b-navbar-nav>
@@ -82,7 +82,7 @@
                   v-if="currentUserPermissions.includes('Sale_Returns_edit')"
                   :to="'/app/sale_return/edit/'+props.row.id+'/'+props.row.sale_id"
                 >
-                  <i class="nav-icon i-Pen-2 font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="pen" />
                   {{$t('EditReturn')}}
                 </b-dropdown-item>
 
@@ -90,7 +90,7 @@
                   v-if="currentUserPermissions.includes('payment_returns_view')"
                   @click="Show_Payments(props.row.id , props.row)"
                 >
-                  <i class="nav-icon i-Money-Bag font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="wallet" />
                   {{$t('ShowPayment')}}
                 </b-dropdown-item>
 
@@ -98,12 +98,12 @@
                   v-if="currentUserPermissions.includes('payment_returns_add')"
                   @click="New_Payment(props.row)"
                 >
-                  <i class="nav-icon i-Add font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="plus" />
                   {{$t('AddPayment')}}
                 </b-dropdown-item>
 
                 <b-dropdown-item title="PDF" @click="Return_PDF(props.row , props.row.id)">
-                  <i class="nav-icon i-File-TXT font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="file-text" />
                   {{$t('DownloadPdf')}}
                 </b-dropdown-item>
 
@@ -112,7 +112,7 @@
                   v-if="currentUserPermissions.includes('Sale_Returns_delete')"
                   @click="Remove_Return(props.row.id)"
                 >
-                  <i class="nav-icon i-Close-Window font-weight-bold mr-2"></i>
+                  <lucide-icon class="nav-icon font-weight-bold mr-2" name="x" />
                   {{$t('DeleteReturn')}}
                 </b-dropdown-item>
               </b-dropdown>
@@ -258,13 +258,13 @@
               variant="primary ripple m-1"
               size="sm"
             >
-              <i class="i-Filter-2"></i>
+              <lucide-icon name="filter" />
               {{ $t("Filter") }}
             </b-button>
           </b-col>
           <b-col md="6" sm="12">
             <b-button @click="Reset_Filter()" variant="danger ripple m-1" size="sm">
-              <i class="i-Power-2"></i>
+              <lucide-icon name="power" />
               {{ $t("Reset") }}
             </b-button>
           </b-col>
@@ -303,7 +303,7 @@
                         class="btn btn-icon btn-info btn-sm"
                         @click="Payment_Return_PDF(facture,facture.id)"
                       >
-                        <i class="i-Billing"></i>
+                        <lucide-icon name="receipt" />
                       </span>
                       <span
                         v-if="currentUserPermissions.includes('payment_returns_edit')"
@@ -311,7 +311,7 @@
                         class="btn btn-icon btn-success btn-sm"
                         @click="Edit_Payment(facture)"
                       >
-                        <i class="i-Pen-2"></i>
+                        <lucide-icon name="pen" />
                       </span>
                      
                       <span
@@ -320,7 +320,7 @@
                         class="btn btn-icon btn-danger btn-sm"
                         @click="Remove_Payment(facture.id)"
                       >
-                        <i class="i-Close"></i>
+                        <lucide-icon name="x" />
                       </span>
                     </div>
                   </td>
@@ -441,7 +441,7 @@
               <label>{{$t('Change')}} :</label>
               <p
                 class="change_amount"
-              >{{parseFloat(facture.received_amount - facture.montant).toFixed(2)}}</p>
+              >{{parseFloat(facture.received_amount - facture.montant).toFixed(priceDecimals)}}</p>
             </b-col>
 
              <!-- Account -->
@@ -473,7 +473,7 @@
                 variant="primary"
                 type="submit"
                 :disabled="paymentProcessing"
-              ><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+              ><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
               <div v-once class="typo__p" v-if="paymentProcessing">
                 <div class="spinner sm spinner-primary mt-3"></div>
               </div>
@@ -493,7 +493,8 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
   formatPriceDisplay as formatPriceDisplayHelper,
-  getPriceFormatSetting
+  getPriceFormatSetting,
+  getPriceDecimals
 } from "../../../../utils/priceFormat";
 
 export default {
@@ -563,6 +564,10 @@ export default {
 
   computed: {
     ...mapGetters(["currentUserPermissions", "currentUser"]),
+    // Monetary precision (2 or 3) driven by the "Enable 3 Decimal Pricing" setting.
+    priceDecimals() {
+      return getPriceDecimals({ store: this.$store });
+    },
     columns() {
       return [
         {
@@ -628,8 +633,8 @@ export default {
         {
           label: this.$t("Action"),
           field: "actions",
-          tdClass: "text-right",
-          thClass: "text-right",
+          tdClass: "text-left",
+          thClass: "text-left",
           sortable: false
         }
       ];
@@ -819,7 +824,8 @@ export default {
     // to the existing formatNumber helper to preserve current behavior.
     formatPriceDisplay(number, dec) {
       try {
-        const decimals = Number.isInteger(dec) ? dec : 0;
+        // Money formatter: always honour the configured price precision (2 or 3).
+        const decimals = this.priceDecimals;
         const key = this.price_format_key || getPriceFormatSetting({ store: this.$store });
         if (key) {
           this.price_format_key = key;
@@ -909,7 +915,7 @@ export default {
       const body = (this.sales_return||[]).map(r => [ r.Ref, r.client_name, r.warehouse_name, r.sale_ref, r.statut, r.GrandTotal, r.paid_amount, r.due, r.payment_status ]);
 
       const totals = (this.sales_return||[]).reduce((a,r)=>({ t:a.t+parseFloat(r.GrandTotal||0), p:a.p+parseFloat(r.paid_amount||0), d:a.d+parseFloat(r.due||0) }), {t:0,p:0,d:0});
-      const foot = [[ this.$t('Total'), '', '', '', '', totals.t.toFixed(2), totals.p.toFixed(2), totals.d.toFixed(2), '' ]];
+      const foot = [[ this.$t('Total'), '', '', '', '', totals.t.toFixed(this.priceDecimals), totals.p.toFixed(this.priceDecimals), totals.d.toFixed(this.priceDecimals), '' ]];
 
       const marginX = 40; const rtl = (this.$i18n && ['ar','fa','ur','he'].includes(this.$i18n.locale)) || (typeof document!=='undefined' && document.documentElement.dir==='rtl');
 
@@ -1188,9 +1194,9 @@ export default {
           .post("payment/returns_sale", {
             sale_return_id: this.sale_return.id,
             date: this.facture.date,
-            montant: parseFloat(this.facture.montant).toFixed(2),
-            received_amount: parseFloat(this.facture.received_amount).toFixed(2),
-            change: parseFloat(this.facture.received_amount - this.facture.montant).toFixed(2),
+            montant: parseFloat(this.facture.montant).toFixed(this.priceDecimals),
+            received_amount: parseFloat(this.facture.received_amount).toFixed(this.priceDecimals),
+            change: parseFloat(this.facture.received_amount - this.facture.montant).toFixed(this.priceDecimals),
             payment_method_id: this.facture.payment_method_id,
             account_id: this.facture.account_id,
             notes: this.facture.notes
@@ -1220,9 +1226,9 @@ export default {
           .put("payment/returns_sale/" + this.facture.id, {
             sale_return_id: this.sale_return.id,
             date: this.facture.date,
-            montant: parseFloat(this.facture.montant).toFixed(2),
-            received_amount: parseFloat(this.facture.received_amount).toFixed(2),
-            change: parseFloat(this.facture.received_amount - this.facture.montant).toFixed(2),
+            montant: parseFloat(this.facture.montant).toFixed(this.priceDecimals),
+            received_amount: parseFloat(this.facture.received_amount).toFixed(this.priceDecimals),
+            change: parseFloat(this.facture.received_amount - this.facture.montant).toFixed(this.priceDecimals),
             payment_method_id: this.facture.payment_method_id,
             account_id: this.facture.account_id,
             notes: this.facture.notes

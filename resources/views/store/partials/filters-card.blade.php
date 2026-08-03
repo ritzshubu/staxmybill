@@ -1,10 +1,9 @@
 @php
-  // Defaults expected from include: $q, $cat, $collection, $min, $max, $sort, $categories, $collections
-  $isOffcanvas = $isOffcanvas ?? false;
+  // Expected vars: $q, $cat, $collection, $min, $max, $sort, $categories, $collections
+  $isDrawer = $isDrawer ?? $isOffcanvas ?? false;
 @endphp
 
-<form method="get" action="{{ route('store.shop') }}" class="filters-sticky">
-  {{-- When rendering from offcanvas, preserve current query --}}
+<form method="get" action="{{ route('store.shop') }}" class="space-y-4">
   @foreach(request()->except(['page']) as $k => $v)
     @if(!in_array($k, ['q','category','collection','min','max','sort']))
       @if(is_array($v))
@@ -15,27 +14,22 @@
     @endif
   @endforeach
 
-  <div class="card border-0 shadow-sm mb-3">
-    <div class="card-body">
-      <div class="d-flex align-items-center justify-content-between mb-2">
-        <h6 class="mb-0">{{ __('messages.Filters') }}</h6>
-        <a href="{{ route('store.shop') }}" class="small text-muted">{{ __('messages.Reset') }}</a>
+  <div class="card">
+    <div class="card-body space-y-4">
+      <div class="flex items-center justify-between">
+        <h6 class="font-semibold m-0">{{ __('messages.Filters') }}</h6>
+        <a href="{{ route('store.shop') }}" class="text-xs text-fg-muted hover:text-accent-500">{{ __('messages.Reset') }}</a>
       </div>
 
-      <div class="mb-3">
+      <div>
         <label class="form-label">{{ __('messages.Search') }}</label>
-        <input
-          type="text"
-          name="q"
-          value="{{ $q }}"
-          class="form-control"
-          placeholder="{{ __('messages.SearchProducts') }}"
-        >
+        <input type="text" name="q" value="{{ $q }}" class="input"
+               placeholder="{{ __('messages.SearchProducts') }}">
       </div>
 
-      <div class="mb-3">
+      <div>
         <label class="form-label">{{ __('messages.Category') }}</label>
-        <select name="category" class="form-select">
+        <select name="category" class="select">
           <option value="">{{ __('messages.AllCategories') }}</option>
           @foreach($categories as $c)
             <option value="{{ $c->id }}" @selected((string)$cat === (string)$c->id)>{{ $c->name }}</option>
@@ -43,9 +37,9 @@
         </select>
       </div>
 
-      <div class="mb-3">
+      <div>
         <label class="form-label">{{ __('messages.Collection') }}</label>
-        <select name="collection" class="form-select">
+        <select name="collection" class="select">
           <option value="">{{ __('messages.AllCollections') }}</option>
           @foreach($collections as $co)
             @php $isSelected = (string)$collection === (string)$co->slug || (string)$collection === (string)$co->id; @endphp
@@ -54,29 +48,29 @@
         </select>
       </div>
 
-      <div class="row g-2 mb-3">
-        <div class="col-6">
+      <div class="grid grid-cols-2 gap-2">
+        <div>
           <label class="form-label">{{ __('messages.MinPrice') }}</label>
-          <input type="number" step="0.01" min="0" name="min" value="{{ $min }}" class="form-control" placeholder="0">
+          <input type="number" step="0.01" min="0" name="min" value="{{ $min }}" class="input" placeholder="0">
         </div>
-        <div class="col-6">
+        <div>
           <label class="form-label">{{ __('messages.MaxPrice') }}</label>
-          <input type="number" step="0.01" min="0" name="max" value="{{ $max }}" class="form-control" placeholder="9999">
+          <input type="number" step="0.01" min="0" name="max" value="{{ $max }}" class="input" placeholder="9999">
         </div>
       </div>
 
-      <div class="mb-3">
+      <div>
         <label class="form-label">{{ __('messages.Sort') }}</label>
-        <select name="sort" class="form-select">
+        <select name="sort" class="select">
           <option value="latest" @selected(($sort ?? 'latest') === 'latest')>{{ __('messages.Latest') }}</option>
           <option value="price_asc" @selected($sort === 'price_asc')>{{ __('messages.PriceUp') }}</option>
           <option value="price_desc" @selected($sort === 'price_desc')>{{ __('messages.PriceDown') }}</option>
         </select>
       </div>
 
-      <button class="btn btn-primary w-100">
-        <i class="bi bi-funnel"></i>
-        {{ $isOffcanvas ? __('messages.ApplyAndClose') : __('messages.ApplyFilters') }}
+      <button class="btn btn-primary btn-block">
+        <x-store.icon name="filter" class="w-4 h-4" />
+        {{ $isDrawer ? __('messages.ApplyAndClose') : __('messages.ApplyFilters') }}
       </button>
     </div>
   </div>

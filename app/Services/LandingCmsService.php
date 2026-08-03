@@ -14,6 +14,7 @@ use App\Models\Central\LandingPricing;
 use App\Models\Central\LandingPrivacyPolicy;
 use App\Models\Central\LandingSeo;
 use App\Models\Central\LandingStat;
+use App\Models\Central\LandingTermsConditions;
 use App\Models\Central\LandingTestimonial;
 use Illuminate\Support\Facades\DB;
 
@@ -29,6 +30,7 @@ class LandingCmsService
         'footer'         => LandingFooter::class,
         'seo'            => LandingSeo::class,
         'privacy_policy' => LandingPrivacyPolicy::class,
+        'terms_conditions' => LandingTermsConditions::class,
     ];
 
     /**
@@ -76,7 +78,9 @@ class LandingCmsService
     public function getTestimonials(): \Illuminate\Support\Collection
     {
         try {
-            return LandingTestimonial::orderBy('sort_order')->get();
+            return LandingTestimonial::where('is_active', true)
+                ->orderBy('sort_order')
+                ->get();
         } catch (\Throwable $e) {
             return collect();
         }
@@ -85,7 +89,9 @@ class LandingCmsService
     public function getFaqs(): \Illuminate\Support\Collection
     {
         try {
-            return LandingFaq::orderBy('sort_order')->get();
+            return LandingFaq::where('is_active', true)
+                ->orderBy('sort_order')
+                ->get();
         } catch (\Throwable $e) {
             return collect();
         }

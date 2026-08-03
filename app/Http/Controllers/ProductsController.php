@@ -13,14 +13,18 @@ use App\Models\SubCategory;
 use App\Models\CombinedProduct;
 use App\Models\CountStock;
 use App\Models\Product;
+use App\Models\ProductImage;
+use App\Models\ProductPack;
 use App\Models\product_warehouse;
 use App\Models\ProductVariant;
+use App\Models\Setting;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\UserWarehouse;
 use App\Models\Warehouse;
 use App\Models\WarehouseLocation;
 use App\Models\ProductWarehouseLocation;
+use App\Services\ProductGalleryService;
 use App\utils\helpers;
 use Carbon\Carbon;
 use DB;
@@ -48,7 +52,7 @@ class ProductsController extends BaseController
         $pageStart = (int) ($request->get('page', 1));
         $offSet = ($pageStart * max($perPage, 1)) - max($perPage, 1);
         $order = $request->get('SortField', 'id');
-        $dir = $request->get('SortType', 'desc');
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
 
         $helpers = new helpers;
         $warehouseId = $request->integer('warehouse_id');
@@ -71,7 +75,7 @@ class ProductsController extends BaseController
         $columns = [0 => 'name', 1 => 'category_id', 2 => 'brand_id', 3 => 'code', 4 => 'sub_category_id'];
         $param = [0 => 'like', 1 => '=', 2 => '=', 3 => 'like', 4 => '='];
 
-        $productsQuery = Product::with('unit', 'category', 'subCategory', 'brand')
+        $productsQuery = Product::with('unit', 'category', 'subCategory', 'brand', 'categories')
             ->whereNull('deleted_at');
          
 
@@ -86,6 +90,11 @@ class ProductsController extends BaseController
                         ->orWhere('products.code', 'LIKE', "%{$s}%")
                         ->orWhere(function ($q) use ($s) {
                             $q->whereHas('category', function ($cq) use ($s) {
+                                $cq->where('name', 'LIKE', "%{$s}%");
+                            });
+                        })
+                        ->orWhere(function ($q) use ($s) {
+                            $q->whereHas('categories', function ($cq) use ($s) {
                                 $cq->where('name', 'LIKE', "%{$s}%");
                             });
                         })
@@ -136,6 +145,9 @@ class ProductsController extends BaseController
             $item['code'] = $product->code;
             $item['category'] = optional($product->category)->name;
             $item['sub_category'] = optional($product->subCategory)->name;
+            $item['categories_display'] = $product->categories->isNotEmpty()
+                ? $product->categories->pluck('name')->filter()->unique()->values()->implode("\n")
+                : ($item['category'] ?? '');
             $item['brand'] = $product->brand ? $product->brand->name : 'N/D';
 
             $isActive = (int) ($product->is_active ?? 1) === 1;
@@ -153,8 +165,8 @@ class ProductsController extends BaseController
                 // - 2 decimals
                 // - NO thousands separator (third param '.', fourth param '')
                 // So the frontend priceFormat helper can safely re‑format.
-                $item['cost'] = number_format((float) $product->cost, 2, '.', '');
-                $item['price'] = number_format((float) $product->price, 2, '.', '');
+                $item['cost'] = number_format((float) $product->cost, helpers::price_decimals(), '.', '');
+                $item['price'] = number_format((float) $product->price, helpers::price_decimals(), '.', '');
                 $item['unit'] = optional($product->unit)->ShortName;
 
                 $qtyQuery = product_warehouse::where('product_id', $product->id)
@@ -174,8 +186,8 @@ class ProductsController extends BaseController
 
                 $item['type'] = 'Combo';
                 $item['name'] = $product->name; // PLAIN TEXT
-                $item['cost'] = number_format((float) $product->cost, 2, '.', '');
-                $item['price'] = number_format((float) $product->price, 2, '.', '');
+                $item['cost'] = number_format((float) $product->cost, helpers::price_decimals(), '.', '');
+                $item['price'] = number_format((float) $product->price, helpers::price_decimals(), '.', '');
                 $item['unit'] = optional($product->unit)->ShortName;
 
                 $qtyQuery = product_warehouse::where('product_id', $product->id)
@@ -202,10 +214,10 @@ class ProductsController extends BaseController
                 // For variant products, display the parent product name
                 $item['name'] = $product->name;
                 $item['cost'] = $variants
-                    ->map(fn ($v) => number_format((float) $v->cost, 2, '.', ''))
+                    ->map(fn ($v) => number_format((float) $v->cost, helpers::price_decimals(), '.', ''))
                     ->implode("\n");
                 $item['price'] = $variants
-                    ->map(fn ($v) => number_format((float) $v->price, 2, '.', ''))
+                    ->map(fn ($v) => number_format((float) $v->price, helpers::price_decimals(), '.', ''))
                     ->implode("\n");
                 $item['unit'] = optional($product->unit)->ShortName;
 
@@ -229,7 +241,7 @@ class ProductsController extends BaseController
                 $item['cost'] = '----';
                 $item['quantity'] = '----';
                 $item['unit'] = '----';
-                $item['price'] = number_format((float) $product->price, 2, '.', '');
+                $item['price'] = number_format((float) $product->price, helpers::price_decimals(), '.', '');
             }
 
             $data[] = $item;
@@ -300,6 +312,40 @@ class ProductsController extends BaseController
         ]);
     }
 
+    /**
+     * Store an uploaded variant image under the tenant-aware products upload dir (same convention as product images).
+     * Resizes to 800x800 (keeping aspect ratio). Returns the stored filename, or 'no-image.png' when no/invalid file.
+     */
+    private function storeVariantImage($file): string
+    {
+        if (! $file) {
+            return 'no-image.png';
+        }
+
+        try {
+            $ext = strtolower($file->getClientOriginalExtension());
+            if (! in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)) {
+                $ext = 'jpg';
+            }
+            $filename = rand(11111111, 99999999).'.'.$ext;
+
+            $path = upload_public_path('products');
+            if (! \Illuminate\Support\Facades\File::isDirectory($path)) {
+                \Illuminate\Support\Facades\File::makeDirectory($path, 0755, true);
+            }
+
+            $image_resize = Image::make($file->getRealPath());
+            $image_resize->resize(800, 800, function ($constraint) {
+                $constraint->aspectRatio();
+                $constraint->upsize();
+            })->save($path.'/'.$filename);
+
+            return $filename;
+        } catch (\Throwable $e) {
+            return 'no-image.png';
+        }
+    }
+
     // -------------- Store new  Product  ---------------\\
 
     public function store(Request $request)
@@ -327,6 +373,7 @@ class ProductsController extends BaseController
                     'regex:/^[^<>]*$/', // prevents <script>, <details>, etc.
                 ],
                 'Type_barcode' => 'required',
+                'gtin' => 'nullable|string|max:64',
                 'category_id' => 'required',
                 'type' => 'required',
                 'tax_method' => 'required',
@@ -488,6 +535,7 @@ class ProductsController extends BaseController
                 $Product->type = $request['type'];
                 $Product->name = $request['name'];
                 $Product->code = $request['code'];
+                $Product->gtin = $request->filled('gtin') ? trim((string) $request->input('gtin')) : null;
                 $Product->Type_barcode = $request['Type_barcode'];
                 $Product->category_id = $request['category_id'];
                 $Product->sub_category_id = $request['sub_category_id'] ?? null;
@@ -576,9 +624,38 @@ class ProductsController extends BaseController
                 $Product->is_featured = $request['is_featured'] == 'true' ? 1 : 0;
                 $Product->hide_from_online_store = $request['hide_from_online_store'] == 'true' ? 1 : 0;
 
+                $Product->is_preorder = filter_var($request->input('is_preorder', false), FILTER_VALIDATE_BOOLEAN);
+                $Product->preorder_available_date = $Product->is_preorder && $request->filled('preorder_available_date') && $request['preorder_available_date'] !== 'null'
+                    ? $request['preorder_available_date'] : null;
+                $Product->preorder_limit = $Product->is_preorder && $request->filled('preorder_limit') && $request['preorder_limit'] !== '' && $request['preorder_limit'] !== 'null'
+                    ? (int) $request['preorder_limit'] : null;
+                $Product->preorder_note = $Product->is_preorder && $request->filled('preorder_note') && $request['preorder_note'] !== 'null'
+                    ? $request['preorder_note'] : null;
+
+                // Pharmacy / Batch & Expiry tracking (per-product opt-in; defaults preserve legacy behavior)
+                $Product->is_batch_tracked = filter_var($request->input('is_batch_tracked', false), FILTER_VALIDATE_BOOLEAN);
+                $Product->shelf_life_days = $request->filled('shelf_life_days') && $request['shelf_life_days'] !== 'null' && $request['shelf_life_days'] !== ''
+                    ? (int) $request['shelf_life_days'] : null;
+                $Product->generic_name = $request->filled('generic_name') && $request['generic_name'] !== 'null' ? $request['generic_name'] : null;
+                $Product->strength = $request->filled('strength') && $request['strength'] !== 'null' ? $request['strength'] : null;
+                $Product->dosage_form = $request->filled('dosage_form') && $request['dosage_form'] !== 'null' ? $request['dosage_form'] : null;
+                $Product->pack_size = $request->filled('pack_size') && $request['pack_size'] !== 'null' ? $request['pack_size'] : null;
+                $Product->manufacturer = $request->filled('manufacturer') && $request['manufacturer'] !== 'null' ? $request['manufacturer'] : null;
+                $Product->prescription_required = filter_var($request->input('prescription_required', false), FILTER_VALIDATE_BOOLEAN);
+                $Product->drug_schedule = $request->filled('drug_schedule') && $request['drug_schedule'] !== 'null' ? $request['drug_schedule'] : null;
+
                 if ($request->hasFile('image')) {
                     $image = $request->file('image');
-                    $filename = rand(11111111, 99999999).'_'.$image->getClientOriginalName();
+                    $ext = strtolower($image->getClientOriginalExtension());
+                    if (! in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)) {
+                        $ext = 'jpg';
+                    }
+                    $filename = rand(11111111, 99999999).'.'.$ext;
+
+                    $path = upload_public_path('products');
+                    if (! \Illuminate\Support\Facades\File::isDirectory($path)) {
+                        \Illuminate\Support\Facades\File::makeDirectory($path, 0755, true);
+                    }
 
                     $image_resize = Image::make($image->getRealPath());
 
@@ -586,7 +663,7 @@ class ProductsController extends BaseController
                     $image_resize->resize(800, 800, function ($constraint) {
                         $constraint->aspectRatio();
                         $constraint->upsize();
-                    })->save(upload_public_path('products/'.$filename));
+                    })->save($path.'/'.$filename);
 
                 } else {
                     $filename = 'no-image.png';
@@ -594,6 +671,10 @@ class ProductsController extends BaseController
 
                 $Product->image = $filename;
                 $Product->save();
+
+                $this->syncProductMultiCategories($request, $Product);
+
+                app(ProductGalleryService::class)->syncAfterCreate($request, $Product, $filename);
 
                 if ($request['type'] == 'is_combo') {
                     $materiels = json_decode($request['materiels'], true);
@@ -607,21 +688,42 @@ class ProductsController extends BaseController
                     $Product->combinedProducts()->sync($syncData);
                 }
 
+                // Multi-Pack Selling: persist per-product selling packs
+                $this->syncProductPacks($request, $Product);
+
                 // Store Variants Product
                 if ($request['type'] == 'is_variant') {
                     $variants = json_decode($request->variants);
 
                     $hasWholesaleColumn = Schema::hasColumn('product_variants', 'wholesale');
                     $hasMinPriceColumn = Schema::hasColumn('product_variants', 'min_price');
+                    $hasGtinColumn = Schema::hasColumn('product_variants', 'gtin');
+                    $variantImages = $request->file('variant_images', []);
                     $Product_variants_data = [];
-                    foreach ($variants as $variant) {
+                    foreach ($variants as $index => $variant) {
+                        $newVariantImage = is_array($variantImages) ? ($variantImages[$index] ?? null) : null;
+                        if ($newVariantImage) {
+                            $variantImageName = $this->storeVariantImage($newVariantImage);
+                        } elseif (isset($variant->image) && $variant->image !== '' && $variant->image !== 'null') {
+                            // Preserve an existing filename (e.g. when duplicating a product).
+                            $variantImageName = $variant->image;
+                        } else {
+                            $variantImageName = 'no-image.png';
+                        }
+
                         $row = [
                             'product_id' => $Product->id,
                             'name' => $variant->text,
                             'cost' => $variant->cost,
                             'price' => $variant->price,
                             'code' => $variant->code,
+                            'image' => $variantImageName,
                         ];
+                        if ($hasGtinColumn) {
+                            $row['gtin'] = isset($variant->gtin) && $variant->gtin !== ''
+                                ? $variant->gtin
+                                : null;
+                        }
                         if ($hasWholesaleColumn) {
                             $row['wholesale'] = isset($variant->wholesale) && $variant->wholesale !== ''
                                 ? $variant->wholesale
@@ -797,6 +899,7 @@ class ProductsController extends BaseController
                     'max:255',
                     'regex:/^[^<>]*$/', // prevents <script>, <details>, etc.
                 ],
+                'gtin' => 'nullable|string|max:64',
                 'category_id' => 'required',
                 'tax_method' => 'required',
                 'discount_method' => 'required',
@@ -960,6 +1063,7 @@ class ProductsController extends BaseController
                 $Product->type = $request['type'];
                 $Product->name = $request['name'];
                 $Product->code = $request['code'];
+                $Product->gtin = $request->filled('gtin') ? trim((string) $request->input('gtin')) : null;
                 $Product->Type_barcode = $request['Type_barcode'];
                 $Product->category_id = $request['category_id'];
                 // normalize optional sub-category (can be null/empty)
@@ -1070,6 +1174,27 @@ class ProductsController extends BaseController
                 $Product->is_active = filter_var($request->input('is_active', $Product->is_active ?? 1), FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
                 $Product->is_featured = $request['is_featured'] == 'true' ? 1 : 0;
                 $Product->hide_from_online_store = $request['hide_from_online_store'] == 'true' ? 1 : 0;
+
+                $Product->is_preorder = filter_var($request->input('is_preorder', false), FILTER_VALIDATE_BOOLEAN);
+                $Product->preorder_available_date = $Product->is_preorder && $request->filled('preorder_available_date') && $request['preorder_available_date'] !== 'null'
+                    ? $request['preorder_available_date'] : null;
+                $Product->preorder_limit = $Product->is_preorder && $request->filled('preorder_limit') && $request['preorder_limit'] !== '' && $request['preorder_limit'] !== 'null'
+                    ? (int) $request['preorder_limit'] : null;
+                $Product->preorder_note = $Product->is_preorder && $request->filled('preorder_note') && $request['preorder_note'] !== 'null'
+                    ? $request['preorder_note'] : null;
+
+                // Pharmacy / Batch & Expiry tracking (per-product opt-in; defaults preserve legacy behavior)
+                $Product->is_batch_tracked = filter_var($request->input('is_batch_tracked', false), FILTER_VALIDATE_BOOLEAN);
+                $Product->shelf_life_days = $request->filled('shelf_life_days') && $request['shelf_life_days'] !== 'null' && $request['shelf_life_days'] !== ''
+                    ? (int) $request['shelf_life_days'] : null;
+                $Product->generic_name = $request->filled('generic_name') && $request['generic_name'] !== 'null' ? $request['generic_name'] : null;
+                $Product->strength = $request->filled('strength') && $request['strength'] !== 'null' ? $request['strength'] : null;
+                $Product->dosage_form = $request->filled('dosage_form') && $request['dosage_form'] !== 'null' ? $request['dosage_form'] : null;
+                $Product->pack_size = $request->filled('pack_size') && $request['pack_size'] !== 'null' ? $request['pack_size'] : null;
+                $Product->manufacturer = $request->filled('manufacturer') && $request['manufacturer'] !== 'null' ? $request['manufacturer'] : null;
+                $Product->prescription_required = filter_var($request->input('prescription_required', false), FILTER_VALIDATE_BOOLEAN);
+                $Product->drug_schedule = $request->filled('drug_schedule') && $request['drug_schedule'] !== 'null' ? $request['drug_schedule'] : null;
+
                 // Store Variants Product
                 $oldVariants = ProductVariant::where('product_id', $id)
                     ->where('deleted_at', null)
@@ -1080,6 +1205,9 @@ class ProductsController extends BaseController
                     ->toArray();
 
                 if ($request['type'] == 'is_variant') {
+
+                    // Uploaded variant images (indexed by variant position) — shared by both update branches below.
+                    $variantImages = $request->file('variant_images', []);
 
                     if ($oldVariants->isNotEmpty()) {
                         $new_variants_id = [];
@@ -1107,7 +1235,21 @@ class ProductsController extends BaseController
                             }
                         }
 
+                        $hasGtinColumn = Schema::hasColumn('product_variants', 'gtin');
+
                         foreach ($request['variants'] as $key => $variant) {
+                            $variantGtin = isset($variant['gtin']) && $variant['gtin'] !== ''
+                                ? $variant['gtin']
+                                : null;
+
+                            // New uploaded image for this variant (by index) overrides the existing filename.
+                            $newVariantImage = is_array($variantImages) ? ($variantImages[$key] ?? null) : null;
+                            $variantImageName = $newVariantImage
+                                ? $this->storeVariantImage($newVariantImage)
+                                : ((isset($variant['image']) && $variant['image'] !== '' && $variant['image'] !== 'null')
+                                    ? $variant['image']
+                                    : 'no-image.png');
+
                             if (array_key_exists($var, $variant)) {
 
                                 $ProductVariantDT = new ProductVariant;
@@ -1182,6 +1324,14 @@ class ProductsController extends BaseController
                                 }
                             }
 
+                            if ($hasGtinColumn) {
+                                $ProductVariantDT->gtin = $variantGtin;
+                                $ProductVariantUP['gtin'] = $variantGtin;
+                            }
+
+                            $ProductVariantDT->image = $variantImageName;
+                            $ProductVariantUP['image'] = $variantImageName;
+
                             if (! in_array($new_variants_id[$key], $old_variants_id)) {
                                 $ProductVariantDT->save();
 
@@ -1211,13 +1361,24 @@ class ProductsController extends BaseController
                                 'deleted_at' => Carbon::now(),
                             ]);
 
-                        foreach ($request['variants'] as $variant) {
+                        foreach ($request['variants'] as $vIdx => $variant) {
                             $product_warehouse_DT = [];
                             $ProductVarDT = new ProductVariant;
 
                             // -- Field Required
                             $ProductVarDT->product_id = $id;
                             $ProductVarDT->code = $variant['code'];
+                            if (Schema::hasColumn('product_variants', 'gtin')) {
+                                $ProductVarDT->gtin = isset($variant['gtin']) && $variant['gtin'] !== ''
+                                    ? $variant['gtin']
+                                    : null;
+                            }
+                            $newVarImg = is_array($variantImages) ? ($variantImages[$vIdx] ?? null) : null;
+                            $ProductVarDT->image = $newVarImg
+                                ? $this->storeVariantImage($newVarImg)
+                                : ((isset($variant['image']) && $variant['image'] !== '' && $variant['image'] !== 'null')
+                                    ? $variant['image']
+                                    : 'no-image.png');
                             $ProductVarDT->name = $variant['text'];
                             $ProductVarDT->cost = $variant['cost'];
                             $ProductVarDT->price = $variant['price'];
@@ -1287,7 +1448,14 @@ class ProductsController extends BaseController
 
                     $image = $request->file('image');
                     $path = upload_public_path('products');
-                    $filename = rand(11111111, 99999999).'_'.$image->getClientOriginalName();
+                    if (! \Illuminate\Support\Facades\File::isDirectory($path)) {
+                        \Illuminate\Support\Facades\File::makeDirectory($path, 0755, true);
+                    }
+                    $ext = strtolower($image->getClientOriginalExtension());
+                    if (! in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)) {
+                        $ext = 'jpg';
+                    }
+                    $filename = rand(11111111, 99999999).'.'.$ext;
 
                     // Resize to one standard size (800x800)
                     $image_resize = Image::make($image->getRealPath());
@@ -1306,7 +1474,14 @@ class ProductsController extends BaseController
 
                     $image = $request->file('image');
                     $path = upload_public_path('products');
-                    $filename = rand(11111111, 99999999).'_'.$image->getClientOriginalName();
+                    if (! \Illuminate\Support\Facades\File::isDirectory($path)) {
+                        \Illuminate\Support\Facades\File::makeDirectory($path, 0755, true);
+                    }
+                    $ext = strtolower($image->getClientOriginalExtension());
+                    if (! in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)) {
+                        $ext = 'jpg';
+                    }
+                    $filename = rand(11111111, 99999999).'.'.$ext;
 
                     $image_resize = Image::make($image->getRealPath());
                     $image_resize->resize(800, 800, function ($constraint) {
@@ -1322,6 +1497,13 @@ class ProductsController extends BaseController
                 $Product->image = $filename;
                 $Product->save();
 
+                $this->syncProductMultiCategories($request, $Product);
+
+                // Multi-Pack Selling: reconcile per-product selling packs
+                $this->syncProductPacks($request, $Product);
+
+                app(ProductGalleryService::class)->syncAfterUpdate($request, $Product);
+
                 // Update default warehouse location (Rack/Location) per warehouse (no stock-by-location)
                 $payloadLoc = json_decode($request->input('warehouse_locations', '{}'), true);
                 if (is_array($payloadLoc)) {
@@ -1333,8 +1515,8 @@ class ProductsController extends BaseController
                     }
 
                     foreach ($warehouseIds as $wid) {
-                        $locData = $payloadLoc[$wid] ?? null;
-                        $locId = is_array($locData) ? ($locData['warehouse_location_id'] ?? null) : $locData;
+                        $entry = $payloadLoc[$wid] ?? null;
+                        $locId = is_array($entry) ? ($entry['warehouse_location_id'] ?? null) : $entry;
                         ProductWarehouseLocation::updateOrCreate(
                             ['product_id' => $Product->id, 'warehouse_id' => $wid],
                             ['warehouse_location_id' => $locId ?: null]
@@ -1367,7 +1549,16 @@ class ProductsController extends BaseController
 
             $Product = Product::findOrFail($id);
 
-            $pathIMG = upload_public_path('products/').$Product->image;
+            if (Schema::hasTable('category_product')) {
+                $Product->categories()->detach();
+            }
+            if (Schema::hasTable('product_subcategory')) {
+                $Product->subcategories()->detach();
+            }
+
+            ProductGalleryService::deleteAllForProduct($Product);
+
+            $pathIMG = upload_public_path('products').'/'.$Product->image;
             if (file_exists($pathIMG)) {
                 if ($Product->image != 'no-image.png') {
                     @unlink($pathIMG);
@@ -1404,7 +1595,16 @@ class ProductsController extends BaseController
                 $Product = Product::findOrFail($product_id);
                 $Product->deleted_at = Carbon::now();
 
-                $pathIMG = upload_public_path('products/').$Product->image;
+                if (Schema::hasTable('category_product')) {
+                    $Product->categories()->detach();
+                }
+                if (Schema::hasTable('product_subcategory')) {
+                    $Product->subcategories()->detach();
+                }
+
+                ProductGalleryService::deleteAllForProduct($Product);
+
+                $pathIMG = upload_public_path('products').'/'.$Product->image;
                 if (file_exists($pathIMG)) {
                     if ($Product->image != 'no-image.png') {
                         @unlink($pathIMG);
@@ -1436,7 +1636,9 @@ class ProductsController extends BaseController
         $this->authorizeForUser($request->user('api'), 'view', Product::class);
         $helpers = new helpers;
 
-        $Product = Product::where('deleted_at', '=', null)->findOrFail($id);
+        $Product = Product::with(['category', 'categories', 'subCategory', 'subcategories', 'images'])
+            ->where('deleted_at', '=', null)
+            ->findOrFail($id);
         // get warehouses assigned to user
         $user_auth = auth()->user();
         if ($user_auth->is_all_warehouses) {
@@ -1449,11 +1651,15 @@ class ProductsController extends BaseController
         $item['id'] = $Product->id;
         $item['type'] = $Product->type;
         $item['code'] = $Product->code;
+        $item['gtin'] = $Product->gtin ?? '';
         $item['points'] = $Product->points;
         $item['Type_barcode'] = $Product->Type_barcode;
         $item['name'] = $Product->name;
         $item['note'] = $Product->note;
-        $item['category'] = $Product['category']->name;
+        $item['category'] = optional($Product->category)->name;
+        $item['categories'] = $Product->apiCategoriesList();
+        $item['sub_category'] = optional($Product->subCategory)->name;
+        $item['subcategories'] = $Product->apiSubcategoriesList();
         $item['brand'] = $Product['brand'] ? $Product['brand']->name : 'N/D';
         $item['price'] = $Product->price;
         $item['wholesale_price'] = $Product->wholesale_price;
@@ -1474,6 +1680,9 @@ class ProductsController extends BaseController
         $item['has_guarantee'] = (bool) $Product->has_guarantee;
         $item['guarantee_period'] = $Product->guarantee_period;
         $item['guarantee_unit'] = $Product->guarantee_unit;
+
+        // Pharmacy: surface batch tracking flag so the detail UI can render the Batches section.
+        $item['is_batch_tracked'] = (bool) ($Product->is_batch_tracked ?? false);
 
         if ($Product->type == 'is_single') {
             $item['type_name'] = 'Single';
@@ -1511,15 +1720,17 @@ class ProductsController extends BaseController
                 ->get();
             foreach ($productsVariants as $variant) {
                 $ProductVariant['code'] = $variant->code;
+                $ProductVariant['gtin'] = $variant->gtin ?? null;
+                $ProductVariant['image'] = $variant->image ?: 'no-image.png';
                 $ProductVariant['name'] = $variant->name;
-                $ProductVariant['cost'] = number_format($variant->cost, 2, '.', ',');
-                $ProductVariant['price'] = number_format($variant->price, 2, '.', ',');
+                $ProductVariant['cost'] = number_format($variant->cost, helpers::price_decimals(), '.', ',');
+                $ProductVariant['price'] = number_format($variant->price, helpers::price_decimals(), '.', ',');
                 $ProductVariant['wholesale'] = isset($variant->wholesale)
-                    ? number_format((float) $variant->wholesale, 2, '.', ',')
-                    : number_format(0, 2, '.', ',');
+                    ? number_format((float) $variant->wholesale, helpers::price_decimals(), '.', ',')
+                    : number_format(0, helpers::price_decimals(), '.', ',');
                 $ProductVariant['min_price'] = isset($variant->min_price)
-                    ? number_format((float) $variant->min_price, 2, '.', ',')
-                    : number_format(0, 2, '.', ',');
+                    ? number_format((float) $variant->min_price, helpers::price_decimals(), '.', ',')
+                    : number_format(0, helpers::price_decimals(), '.', ',');
 
                 $item['products_variants_data'][] = $ProductVariant;
 
@@ -1557,8 +1768,14 @@ class ProductsController extends BaseController
             $item['CountQTY'][] = $war;
         }
 
-        $firstimage = explode(',', $Product->image);
-        $item['image'] = $firstimage[0];
+        $allimages = $Product->productGalleryFilenames();
+        $mainImage = $Product->primaryProductImageFilename();
+        if ($mainImage !== '' && ($key = array_search($mainImage, $allimages, true)) !== false && $key !== 0) {
+            array_splice($allimages, $key, 1);
+            array_unshift($allimages, $mainImage);
+        }
+        $item['image'] = $mainImage !== '' ? $mainImage : ($allimages[0] ?? '');
+        $item['images'] = $allimages;
 
         $data[] = $item;
 
@@ -1798,6 +2015,7 @@ class ProductsController extends BaseController
         $item['is_imei'] = $Product_data['is_imei'];
         $item['not_selling'] = $Product_data['not_selling'];
         $item['hide_from_online_store'] = $Product_data['hide_from_online_store'] ?? 0;
+        $item['is_batch_tracked'] = (bool) ($Product_data['is_batch_tracked'] ?? false);
 
         // product single
         if ($Product_data['type'] == 'is_single') {
@@ -2038,6 +2256,29 @@ class ProductsController extends BaseController
             }
         }
 
+        // Multi-Pack Selling: expose active packs for single products when the
+        // feature is enabled. Empty otherwise, so non-pack flows are unchanged.
+        $item['packs'] = [];
+        $setting = Setting::whereNull('deleted_at')->first();
+        if ((bool) ($setting->enable_multi_pack_selling ?? false) && $Product_data['type'] == 'is_single') {
+            $packs = ProductPack::where('product_id', $id)
+                ->where('is_active', 1)
+                ->whereNull('deleted_at')
+                ->orderBy('is_default', 'desc')
+                ->orderBy('id')
+                ->get();
+            foreach ($packs as $pack) {
+                $item['packs'][] = [
+                    'id' => $pack->id,
+                    'name' => $pack->name,
+                    'multiplier' => (float) $pack->multiplier,
+                    'price' => (float) $pack->price,
+                    'is_active' => (bool) $pack->is_active,
+                    'is_default' => (bool) $pack->is_default,
+                ];
+            }
+        }
+
         $data[] = $item;
 
         return response()->json($data[0]);
@@ -2146,6 +2387,13 @@ class ProductsController extends BaseController
             ->orderBy('code')
             ->get(['id', 'warehouse_id', 'code', 'name']);
 
+        // Whether the Barcode (GTIN / UPC / EAN / ISBN) field should be shown on the
+        // create form. Controlled from System Settings; defaults to false.
+        $setting = Setting::whereNull('deleted_at')->first();
+        $show_product_gtin = (bool) ($setting->show_product_gtin ?? false);
+        $show_serial_tracking = (bool) ($setting->show_serial_tracking ?? false);
+        $enable_multi_pack_selling = (bool) ($setting->enable_multi_pack_selling ?? false);
+
         return response()->json([
             'categories' => $categories,
             'subcategories' => $subcategories,
@@ -2153,6 +2401,9 @@ class ProductsController extends BaseController
             'units' => $units,
             'warehouses' => $warehouses,
             'warehouse_locations' => $warehouse_locations,
+            'show_product_gtin' => $show_product_gtin,
+            'show_serial_tracking' => $show_serial_tracking,
+            'enable_multi_pack_selling' => $enable_multi_pack_selling,
         ]);
 
     }
@@ -2188,6 +2439,7 @@ class ProductsController extends BaseController
         $item['id'] = $Product->id;
         $item['type'] = $Product->type;
         $item['code'] = $Product->code;
+        $item['gtin'] = $Product->gtin ?? '';
         $item['points'] = $Product->points;
         $item['Type_barcode'] = $Product->Type_barcode;
         $item['name'] = $Product->name;
@@ -2312,6 +2564,8 @@ class ProductsController extends BaseController
                 $variant_item['id'] = $variant->id;
                 $variant_item['text'] = $variant->name;
                 $variant_item['code'] = $variant->code;
+                $variant_item['gtin'] = $variant->gtin ?? '';
+                $variant_item['image'] = $variant->image ?: 'no-image.png';
                 $variant_item['price'] = $variant->price;
                 $variant_item['cost'] = $variant->cost;
                 $variant_item['wholesale'] = $variant->wholesale ?? 0;
@@ -2324,14 +2578,92 @@ class ProductsController extends BaseController
             $item['ProductVariant'] = [];
         }
 
+        // Multi-Pack Selling: per-product selling packs (empty for products that don't use them)
+        $item['packs'] = [];
+        foreach (ProductPack::where('product_id', $id)->whereNull('deleted_at')->orderBy('is_default', 'desc')->orderBy('id')->get() as $pack) {
+            $item['packs'][] = [
+                'id' => $pack->id,
+                'name' => $pack->name,
+                'multiplier' => (float) $pack->multiplier,
+                'price' => (float) $pack->price,
+                'is_active' => (bool) $pack->is_active,
+                'is_default' => (bool) $pack->is_default,
+            ];
+        }
+
         $item['is_imei'] = $Product->is_imei ? true : false;
         $item['not_selling'] = $Product->not_selling ? true : false;
         $item['is_featured'] = $Product->is_featured ? true : false;
         $item['hide_from_online_store'] = $Product->hide_from_online_store ? true : false;
         $item['is_active'] = $Product->is_active ? true : false;
 
+        $item['is_preorder'] = (bool) $Product->is_preorder;
+        $item['preorder_available_date'] = $Product->preorder_available_date
+            ? $Product->preorder_available_date->format('Y-m-d') : '';
+        $item['preorder_limit'] = $Product->preorder_limit !== null ? $Product->preorder_limit : '';
+        $item['preorder_note'] = $Product->preorder_note ?? '';
+
+        // Pharmacy / Batch & Expiry payload (always present, defaults are safe for non-pharmacy products)
+        $item['is_batch_tracked'] = (bool) $Product->is_batch_tracked;
+        $item['shelf_life_days'] = $Product->shelf_life_days !== null ? (int) $Product->shelf_life_days : '';
+        $item['generic_name'] = $Product->generic_name ?? '';
+        $item['strength'] = $Product->strength ?? '';
+        $item['dosage_form'] = $Product->dosage_form ?? '';
+        $item['pack_size'] = $Product->pack_size ?? '';
+        $item['manufacturer'] = $Product->manufacturer ?? '';
+        $item['prescription_required'] = (bool) $Product->prescription_required;
+        $item['drug_schedule'] = $Product->drug_schedule ?? '';
+
+        $item['product_images'] = [];
+        if (Schema::hasTable('product_images')) {
+            $item['product_images'] = ProductImage::where('product_id', $id)
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get()
+                ->map(function ($img) {
+                    return [
+                        'id' => $img->id,
+                        'image_path' => $img->image_path,
+                        'url' => global_asset(upload_path('products').'/'.$img->image_path),
+                        'is_main' => (bool) $img->is_main,
+                        'sort_order' => (int) $img->sort_order,
+                    ];
+                })
+                ->values()
+                ->all();
+        }
+
+        $Product->loadMissing(['categories', 'subcategories']);
+
+        $pivotCatIds = $Product->categories->pluck('id')->map(fn ($v) => (int) $v)->values()->all();
+        $primaryCat = (int) ($Product->category_id ?? 0);
+        if ($pivotCatIds === [] && $primaryCat > 0) {
+            $item['assigned_category_ids'] = [$primaryCat];
+        } elseif ($primaryCat > 0) {
+            $item['assigned_category_ids'] = array_values(array_unique(array_merge(
+                [$primaryCat],
+                array_values(array_diff($pivotCatIds, [$primaryCat]))
+            )));
+        } else {
+            $item['assigned_category_ids'] = $pivotCatIds;
+        }
+
+        $pivotSubIds = $Product->subcategories->pluck('id')->map(fn ($v) => (int) $v)->values()->all();
+        $primarySub = (int) ($Product->sub_category_id ?? 0);
+        if ($pivotSubIds === [] && $primarySub > 0) {
+            $item['assigned_subcategory_ids'] = [$primarySub];
+        } elseif ($primarySub > 0) {
+            $item['assigned_subcategory_ids'] = array_values(array_unique(array_merge(
+                [$primarySub],
+                array_values(array_diff($pivotSubIds, [$primarySub]))
+            )));
+        } else {
+            $item['assigned_subcategory_ids'] = $pivotSubIds;
+        }
+
         $data = $item;
         $categories = Category::where('deleted_at', null)->get(['id', 'name']);
+        $all_subcategories = SubCategory::orderBy('name')->get(['id', 'name', 'category_id']);
         $brands = Brand::where('deleted_at', null)->get(['id', 'name']);
 
         $product_units = Unit::where('id', $Product->unit_id)
@@ -2362,9 +2694,15 @@ class ProductsController extends BaseController
             ->whereIn('warehouse_id', $allowedWarehouseIds)
             ->get(['warehouse_id', 'warehouse_location_id']);
 
+        $setting = Setting::whereNull('deleted_at')->first();
+        $show_product_gtin = (bool) ($setting->show_product_gtin ?? false);
+        $show_serial_tracking = (bool) ($setting->show_serial_tracking ?? false);
+        $enable_multi_pack_selling = (bool) ($setting->enable_multi_pack_selling ?? false);
+
         return response()->json([
             'product' => $data,
             'categories' => $categories,
+            'all_subcategories' => $all_subcategories,
             'brands' => $brands,
             'units' => $units,
             'units_sub' => $product_units,
@@ -2372,6 +2710,9 @@ class ProductsController extends BaseController
             'warehouses' => $warehouses,
             'warehouse_locations' => $warehouse_locations,
             'product_warehouse_locations' => $product_warehouse_locations,
+            'show_product_gtin' => $show_product_gtin,
+            'show_serial_tracking' => $show_serial_tracking,
+            'enable_multi_pack_selling' => $enable_multi_pack_selling,
         ]);
 
     }
@@ -2428,6 +2769,7 @@ class ProductsController extends BaseController
             $price = $row['retail_price'] ?? ($row['price'] ?? null);
             $cost = $row['cost'] ?? null;
             $categoryName = $row['category'] ?? '';
+            $subCategoryName = $row['sub_category'] ?? ($row['subcategory'] ?? '');
             $unitName = $row['unit'] ?? '';
             $brandName = $row['brand'] ?? '';
             $stockAlert = $row['stock_alert'] ?? 0;
@@ -2468,6 +2810,16 @@ class ProductsController extends BaseController
 
             $category = Category::firstOrCreate(['name' => $categoryName]);
 
+            $subCategoryId = null;
+            $subCategoryName = trim($subCategoryName);
+            if ($subCategoryName !== '') {
+                $subCategory = SubCategory::firstOrCreate(
+                    ['category_id' => $category->id, 'name' => $subCategoryName],
+                    ['status' => true]
+                );
+                $subCategoryId = $subCategory->id;
+            }
+
             $unit = Unit::where('ShortName', $unitName)->orWhere('name', $unitName)->first();
             if (! $unit) {
                 return response()->json(['status' => false, 'message' => "Unit \"$unitName\" for \"$name\" does not exist."]);
@@ -2487,6 +2839,7 @@ class ProductsController extends BaseController
                 'price' => (float) $price,
                 'cost' => (float) $cost,
                 'category_id' => $category->id,
+                'sub_category_id' => $subCategoryId,
                 'unit_id' => $unit->id,
                 'unit_sale_id' => $unit->id,
                 'unit_purchase_id' => $unit->id,
@@ -2526,6 +2879,13 @@ class ProductsController extends BaseController
                         // payload
                         ...$data,
                     ]);
+
+                    if (Schema::hasTable('category_product') && ! empty($data['category_id'])) {
+                        $product->categories()->sync([(int) $data['category_id']]);
+                    }
+                    if (Schema::hasTable('product_subcategory') && ! empty($data['sub_category_id'])) {
+                        $product->subcategories()->sync([(int) $data['sub_category_id']]);
+                    }
 
                     // Prepare product_warehouse rows for each warehouse
                     foreach ($warehouses as $wid) {
@@ -2605,6 +2965,7 @@ class ProductsController extends BaseController
             $code = trim($row['code'] ?? '');
             $price = $row['retail_price'] ?? ($row['price'] ?? null);
             $categoryName = $row['category'] ?? '';
+            $subCategoryName = $row['sub_category'] ?? ($row['subcategory'] ?? '');
             $unitName = $row['unit'] ?? '';
             $brandName = $row['brand'] ?? '';
             $note = $row['note'] ?? null;
@@ -2641,6 +3002,16 @@ class ProductsController extends BaseController
 
             $category = Category::firstOrCreate(['name' => $categoryName]);
 
+            $subCategoryId = null;
+            $subCategoryName = trim($subCategoryName);
+            if ($subCategoryName !== '') {
+                $subCategory = SubCategory::firstOrCreate(
+                    ['category_id' => $category->id, 'name' => $subCategoryName],
+                    ['status' => true]
+                );
+                $subCategoryId = $subCategory->id;
+            }
+
             $unit = Unit::where('ShortName', $unitName)->orWhere('name', $unitName)->first();
             if (! $unit) {
                 return response()->json(['status' => false, 'message' => "Unit \"$unitName\" for \"$name\" does not exist."]);
@@ -2660,6 +3031,7 @@ class ProductsController extends BaseController
                 'price' => (float) $price,
                 'cost' => 0,
                 'category_id' => $category->id,
+                'sub_category_id' => $subCategoryId,
                 'unit_id' => $unit->id,
                 'unit_sale_id' => $unit->id,
                 'unit_purchase_id' => $unit->id,
@@ -2693,6 +3065,13 @@ class ProductsController extends BaseController
                         'discount_method' => 1,
                         ...$data,
                     ]);
+
+                    if (Schema::hasTable('category_product') && ! empty($data['category_id'])) {
+                        $product->categories()->sync([(int) $data['category_id']]);
+                    }
+                    if (Schema::hasTable('product_subcategory') && ! empty($data['sub_category_id'])) {
+                        $product->subcategories()->sync([(int) $data['sub_category_id']]);
+                    }
 
                     foreach ($warehouses as $wid) {
                         $pwRows[] = [
@@ -2820,6 +3199,7 @@ class ProductsController extends BaseController
             $parentName = $clean((string) $firstVal($r, ['product_name', 'name'], ''));
             $parentCode = $clean((string) $firstVal($r, ['product_code', 'code', 'parent_code'], ''));
             $category = $clean((string) $firstVal($r, ['category', 'category_name'], ''));
+            $subCategoryName = $clean((string) $firstVal($r, ['sub_category', 'subcategory', 'sub_category_name'], ''), true);
             $unitName = $clean((string) $firstVal($r, ['unit', 'unit_name', 'unit_short'], ''));
             $brandName = $clean((string) $firstVal($r, ['brand', 'brand_name'], ''), true);
 
@@ -2897,9 +3277,9 @@ class ProductsController extends BaseController
                         'name' => $parentName,
                         'code' => $parentCode,
                         'category' => $category,
+                        'sub_category' => $subCategoryName,
                         'unit' => $unitName,
                         'brand' => $brandName,
-                        // forced defaults per your requirement
                         'stock_alert' => 0,
                         'note' => null,
                     ],
@@ -2937,6 +3317,17 @@ class ProductsController extends BaseController
                     // Category (create if missing)
                     $category = Category::firstOrCreate(['name' => trim($p['category'])]);
 
+                    // Sub-category (optional, create if missing)
+                    $subCategoryId = null;
+                    $subCatName = trim((string) ($p['sub_category'] ?? ''));
+                    if ($subCatName !== '') {
+                        $subCat = SubCategory::firstOrCreate(
+                            ['category_id' => $category->id, 'name' => $subCatName],
+                            ['status' => true]
+                        );
+                        $subCategoryId = $subCat->id;
+                    }
+
                     // Unit (must exist)
                     $unit = Unit::where('ShortName', $p['unit'])->orWhere('name', $p['unit'])->first();
                     if (! $unit) {
@@ -2963,9 +3354,10 @@ class ProductsController extends BaseController
                         'tax_method' => 1,
                         'price' => 0,
                         'cost' => 0,
-                        'name' => $p['name'],   // already sanitized
-                        'code' => $p['code'],   // already sanitized
+                        'name' => $p['name'],
+                        'code' => $p['code'],
                         'category_id' => $category->id,
+                        'sub_category_id' => $subCategoryId,
                         'unit_id' => $unit->id,
                         'unit_sale_id' => $unit->id,
                         'unit_purchase_id' => $unit->id,
@@ -3205,7 +3597,7 @@ class ProductsController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
         $helpers = new helpers;
 
         $count_stock = CountStock::whereNull('deleted_at')
@@ -3310,7 +3702,7 @@ class ProductsController extends BaseController
         $stockExport = new StockExport($stock);
 
         $excelFileName = 'stock_export_'.now()->format('YmdHis').'.xlsx';
-        $excelFolderPath = upload_public_path('count_stock/');
+        $excelFolderPath = upload_public_path('count_stock').'/';
         $excelFilePath = $excelFolderPath.$excelFileName;
 
         // Check if the directory exists, if not, create it
@@ -3674,7 +4066,7 @@ class ProductsController extends BaseController
             $original = Product::whereNull('deleted_at')
                 ->with(['variants' => function ($q) {
                     $q->whereNull('deleted_at');
-                }])
+                }, 'images'])
                 ->findOrFail($id);
 
             $newCode = $this->generateUniqueCode();
@@ -3682,10 +4074,14 @@ class ProductsController extends BaseController
             $newImage = 'no-image.png';
             $oldImage = $original->image;
             if (! empty($oldImage) && $oldImage !== 'no-image.png') {
-                $srcPath = upload_public_path('products/'.$oldImage);
+                $srcPath = upload_public_path('products').'/'.$oldImage;
                 if (file_exists($srcPath)) {
-                    $newImage = rand(11111111, 99999999).'_'.$oldImage;
-                    $dstPath = upload_public_path('products/'.$newImage);
+                    $ext = strtolower(pathinfo($oldImage, PATHINFO_EXTENSION));
+                    if (! in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)) {
+                        $ext = 'jpg';
+                    }
+                    $newImage = rand(11111111, 99999999).'.'.$ext;
+                    $dstPath = upload_public_path('products').'/'.$newImage;
                     @copy($srcPath, $dstPath);
                 }
             }
@@ -3698,6 +4094,32 @@ class ProductsController extends BaseController
             $copy->save();
 
             $newProductId = $copy->id;
+
+            $original->loadMissing(['categories', 'subcategories']);
+            if (Schema::hasTable('category_product')) {
+                if ($original->categories->isNotEmpty()) {
+                    $copy->categories()->sync($original->categories->pluck('id')->all());
+                } elseif ($copy->category_id) {
+                    $copy->categories()->sync([(int) $copy->category_id]);
+                }
+            }
+            if (Schema::hasTable('product_subcategory')) {
+                if ($original->subcategories->isNotEmpty()) {
+                    $copy->subcategories()->sync($original->subcategories->pluck('id')->all());
+                } elseif ($copy->sub_category_id) {
+                    $copy->subcategories()->sync([(int) $copy->sub_category_id]);
+                }
+            }
+
+            ProductGalleryService::duplicateImages($original, $copy);
+            if (Schema::hasTable('product_images') && $copy->images()->count() === 0 && ! empty($newImage) && $newImage !== 'no-image.png') {
+                ProductImage::create([
+                    'product_id' => $copy->id,
+                    'image_path' => $newImage,
+                    'is_main' => true,
+                    'sort_order' => 0,
+                ]);
+            }
 
             $variantIdMap = [];
             if ($original->is_variant) {
@@ -3797,5 +4219,243 @@ class ProductsController extends BaseController
         $inVariants = ProductVariant::whereNull('deleted_at')->where('code', $code)->exists();
 
         return $inVariants;
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    protected function normalizeMultiCategoryIds($raw): array
+    {
+        return $this->normalizeOrderedMultiIds($raw);
+    }
+
+    /**
+     * Decode request input to a flat int list, preserving order and first occurrence of each id.
+     *
+     * @return array<int, int>
+     */
+    protected function normalizeOrderedMultiIds($raw): array
+    {
+        if ($raw === null || $raw === '') {
+            return [];
+        }
+        if (is_string($raw)) {
+            $decoded = json_decode($raw, true);
+            if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+                $raw = $decoded;
+            } else {
+                $raw = preg_split('/\s*,\s*/', $raw, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            }
+        }
+        if (! is_array($raw)) {
+            return [];
+        }
+        $seen = [];
+        $out = [];
+        foreach ($raw as $v) {
+            if ($v === null || $v === '' || $v === 'null') {
+                continue;
+            }
+            $i = (int) $v;
+            if ($i <= 0 || isset($seen[$i])) {
+                continue;
+            }
+            $seen[$i] = true;
+            $out[] = $i;
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array<int, int>  $orderedIds
+     * @return array<int, int>
+     */
+    protected function filterCategoryIdsPreservingOrder(array $orderedIds): array
+    {
+        if ($orderedIds === []) {
+            return [];
+        }
+        $allowed = Category::whereNull('deleted_at')
+            ->whereIn('id', $orderedIds)
+            ->pluck('id')
+            ->map(fn ($v) => (int) $v)
+            ->flip()
+            ->all();
+        $out = [];
+        foreach ($orderedIds as $id) {
+            $id = (int) $id;
+            if ($id > 0 && isset($allowed[$id])) {
+                $out[] = $id;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array<int, int>  $orderedIds
+     * @return array<int, int>
+     */
+    protected function filterSubcategoryIdsPreservingOrder(array $orderedIds): array
+    {
+        if ($orderedIds === []) {
+            return [];
+        }
+        $allowed = SubCategory::whereIn('id', $orderedIds)
+            ->pluck('id')
+            ->map(fn ($v) => (int) $v)
+            ->flip()
+            ->all();
+        $out = [];
+        foreach ($orderedIds as $id) {
+            $id = (int) $id;
+            if ($id > 0 && isset($allowed[$id])) {
+                $out[] = $id;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Dual-write: pivot tables plus primary category/subcategory columns (first selected wins).
+     */
+    protected function syncProductMultiCategories(Request $request, Product $product): void
+    {
+        $categoryDirty = false;
+        $subDirty = false;
+
+        if (Schema::hasTable('category_product') && $request->has('multi_category_ids')) {
+            $ids = $this->normalizeOrderedMultiIds($request->input('multi_category_ids'));
+            if ($ids !== []) {
+                $valid = $this->filterCategoryIdsPreservingOrder($ids);
+                if ($valid !== []) {
+                    $product->category_id = $valid[0];
+                    $categoryDirty = true;
+                    $product->categories()->sync($valid);
+                }
+            }
+        }
+
+        if (Schema::hasTable('product_subcategory') && $request->has('multi_subcategory_ids')) {
+            $subIds = $this->normalizeOrderedMultiIds($request->input('multi_subcategory_ids'));
+            if ($subIds !== []) {
+                $validSub = $this->filterSubcategoryIdsPreservingOrder($subIds);
+                $product->sub_category_id = $validSub !== [] ? $validSub[0] : null;
+                $subDirty = true;
+                $product->subcategories()->sync($validSub);
+            } else {
+                $product->sub_category_id = null;
+                $subDirty = true;
+                $product->subcategories()->detach();
+            }
+        }
+
+        if ($categoryDirty || $subDirty) {
+            $product->saveQuietly();
+        }
+    }
+
+    /**
+     * Multi-Pack Selling: reconcile the product's selling packs from the request.
+     *
+     * Expects a `packs` field (JSON array or array) of pack rows shaped like
+     * { id?, name, multiplier, price, is_active, is_default }. Exactly one
+     * default pack (multiplier 1, always active) is guaranteed. Packs are
+     * matched by id: existing rows are updated, new rows inserted, removed rows
+     * soft-deleted. Packs only apply to single products.
+     */
+    protected function syncProductPacks(Request $request, Product $product): void
+    {
+        $setting = Setting::whereNull('deleted_at')->first();
+        if (! (bool) ($setting->enable_multi_pack_selling ?? false)) {
+            return;
+        }
+
+        if ($product->type !== 'is_single' || ! $request->has('packs')) {
+            return;
+        }
+
+        $raw = $request->input('packs');
+        $packs = is_array($raw) ? $raw : json_decode($raw, true);
+        if (! is_array($packs)) {
+            $packs = [];
+        }
+
+        // Sanitize incoming rows; drop anything invalid.
+        $clean = [];
+        $hasDefault = false;
+        foreach ($packs as $p) {
+            $name = isset($p['name']) ? trim((string) $p['name']) : '';
+            $multiplier = isset($p['multiplier']) ? (float) $p['multiplier'] : 0;
+            $price = isset($p['price']) ? (float) $p['price'] : 0;
+            $isDefault = ! empty($p['is_default']);
+            $isActive = $isDefault ? true : ! empty($p['is_active']);
+
+            if ($isDefault) {
+                if ($hasDefault) {
+                    continue; // only the first default wins
+                }
+                // Force the canonical default: multiplier 1, active, named.
+                $multiplier = 1.0;
+                $name = $name !== '' ? $name : 'Default';
+                // Default pack sells in the base unit; fall back to the product
+                // price when no explicit price was set so it never sells at 0.
+                if ($price <= 0) {
+                    $price = (float) $product->price;
+                }
+                $hasDefault = true;
+            } elseif ($name === '' || $multiplier <= 0 || $price < 0) {
+                continue;
+            }
+
+            $clean[] = [
+                'id' => ! empty($p['id']) ? (int) $p['id'] : null,
+                'name' => $name,
+                'multiplier' => $multiplier,
+                'price' => max(0, $price),
+                'is_active' => $isActive,
+                'is_default' => $isDefault,
+            ];
+        }
+
+        // Guarantee a default pack exists.
+        if (! $hasDefault) {
+            array_unshift($clean, [
+                'id' => null,
+                'name' => 'Default',
+                'multiplier' => 1.0,
+                'price' => max(0, (float) $product->price),
+                'is_active' => true,
+                'is_default' => true,
+            ]);
+        }
+
+        // Reconcile against existing rows by id.
+        $existing = ProductPack::where('product_id', $product->id)->whereNull('deleted_at')->get()->keyBy('id');
+        $keptIds = [];
+
+        foreach ($clean as $row) {
+            if ($row['id'] && $existing->has($row['id'])) {
+                $pack = $existing->get($row['id']);
+            } else {
+                $pack = new ProductPack;
+                $pack->product_id = $product->id;
+            }
+            $pack->name = $row['name'];
+            $pack->multiplier = $row['multiplier'];
+            $pack->price = $row['price'];
+            $pack->is_active = $row['is_active'];
+            $pack->is_default = $row['is_default'];
+            $pack->save();
+            $keptIds[] = $pack->id;
+        }
+
+        // Soft-delete rows that were removed in the UI.
+        ProductPack::where('product_id', $product->id)
+            ->whereNull('deleted_at')
+            ->whereNotIn('id', $keptIds ?: [0])
+            ->delete();
     }
 }

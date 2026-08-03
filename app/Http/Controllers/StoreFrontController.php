@@ -20,6 +20,13 @@ class StoreFrontController extends Controller
     {
         $s = StoreSetting::firstOrFail();
 
+        // Theme switch: when the Real Estate theme is active, the storefront
+        // homepage is served by the dedicated real estate controller. This keeps
+        // the default eCommerce storefront untouched.
+        if (($s->theme ?? 'default') === 'real_estate') {
+            return app(RealEstateStoreController::class)->home($request);
+        }
+
         // 1) Load lineup (already cast to array by StoreSetting::$casts)
         $lineup = is_array($s->homepage_lineup) ? $s->homepage_lineup : [];
 
@@ -140,7 +147,10 @@ class StoreFrontController extends Controller
                 $products = Product::query()
                     ->where('products.is_active', 1)
                     ->where('products.hide_from_online_store', 0)
-                    ->with(['variants:id,product_id,name,price,image']) // for QuickView/variant picker
+                    ->with([
+                        'variants:id,product_id,name,price,image',
+                        'images:id,product_id,image_path,is_main,sort_order',
+                    ]) // QuickView / gallery + variant picker
                     ->join('collection_product', 'collection_product.product_id', '=', 'products.id')
                     ->where('collection_product.collection_id', $collection->id)
                     ->leftJoinSub($minVariantSub, 'pvmin', function ($join) {
@@ -216,16 +226,17 @@ class StoreFrontController extends Controller
             ->get();
 
         foreach ($banners as $b) {
-            $b->image_url = asset($b->image ?: 'images/brands/no-image.png');
+            $b->image_url = global_asset($b->image ?: upload_path('banners').'/no-image.png');
         }
 
-        $categories = Category::orderBy('name')->get();
+        $categories = Category::with('subcategories')->where('show_in_store', 1)->orderBy('name')->get();
 
         $viewData = [
             's' => $s,
             'blocks' => $blocks,
             'categories' => $categories,
             'banners' => $banners,
+            'showCategoryBar' => true,
         ];
 
         return view('store.index', $viewData);
@@ -243,6 +254,7 @@ class StoreFrontController extends Controller
 
         $q = trim((string) $request->get('q', ''));
         $cat = $request->get('category');
+        $subCat = $request->get('sub_category');
         $minPrice = $request->get('min');
         $maxPrice = $request->get('max');
         $sort = $request->get('sort', 'latest');   // latest|price_asc|price_desc
@@ -280,7 +292,10 @@ class StoreFrontController extends Controller
             ->where('is_active', 1)
             ->where('hide_from_online_store', 0)
             // Note: product_variants table doesn't have a `qty` column; stock comes from product_warehouse.qte
-            ->with(['variants:id,product_id,name,price,image']) // eager for Quick View / picker
+            ->with([
+                'variants:id,product_id,name,price,image',
+                'images:id,product_id,image_path,is_main,sort_order',
+            ]) // Quick View / gallery + picker
             ->leftJoinSub($minVariantSub, 'pvmin', function ($join) {
                 $join->on('pvmin.product_id', '=', 'products.id');
             })
@@ -301,9 +316,35 @@ class StoreFrontController extends Controller
             ->when($q !== '', function ($qb) use ($q) {
                 $qb->where('products.name', 'like', "%{$q}%");
             })
-            // Category
+            // Category (legacy column OR category_product pivot)
             ->when($cat, function ($qb) use ($cat) {
-                $qb->where('products.category_id', $cat);
+                $cid = (int) $cat;
+                $qb->where(function ($q) use ($cid) {
+                    $q->where('products.category_id', $cid);
+                    if (Schema::hasTable('category_product')) {
+                        $q->orWhereExists(function ($sub) use ($cid) {
+                            $sub->select(DB::raw(1))
+                                ->from('category_product')
+                                ->whereColumn('category_product.product_id', 'products.id')
+                                ->where('category_product.category_id', $cid);
+                        });
+                    }
+                });
+            })
+            // Sub Category (legacy column OR product_subcategory pivot)
+            ->when($subCat, function ($qb) use ($subCat) {
+                $sid = (int) $subCat;
+                $qb->where(function ($q) use ($sid) {
+                    $q->where('products.sub_category_id', $sid);
+                    if (Schema::hasTable('product_subcategory')) {
+                        $q->orWhereExists(function ($sub) use ($sid) {
+                            $sub->select(DB::raw(1))
+                                ->from('product_subcategory')
+                                ->whereColumn('product_subcategory.product_id', 'products.id')
+                                ->where('product_subcategory.sub_category_id', $sid);
+                        });
+                    }
+                });
             })
             // Price range (by final price)
             ->when(is_numeric($minPrice), function ($qb) use ($finalExpr, $minPrice) {
@@ -333,7 +374,7 @@ class StoreFrontController extends Controller
         }
 
         $products = $products->paginate(12)->withQueryString();
-        $categories = Category::orderBy('name')->get(['id', 'name']);
+        $categories = Category::with('subcategories')->where('show_in_store', 1)->orderBy('name')->get(['id', 'name']);
         $collections = Collection::orderBy('title')
             ->get(['id', 'title', 'slug'])
             ->map(function ($c) {
@@ -359,6 +400,7 @@ class StoreFrontController extends Controller
             'max' => $maxPrice,
             'sort' => $sort,
             'collection' => $coll,
+            'showCategoryBar' => true,
         ]);
     }
  
@@ -368,31 +410,6 @@ class StoreFrontController extends Controller
         $s = StoreSetting::first();
 
         return view('store.contact', compact('s'));
-    }
-
-    public function sendContact(Request $request)
-    {
-        $data = $request->validate([
-            'name' => 'required|string|max:190',
-            'email' => 'required|email',
-            'phone' => 'nullable|string|max:190',
-            'subject' => 'nullable|string|max:190',
-            'message' => 'required|string|max:5000',
-            'company' => 'nullable|string|max:190', // honeypot
-        ]);
-
-        // Honeypot → quietly succeed
-        if (! empty($data['company'])) {
-            return back()->with('success', __('Thanks!'))->withInput();
-        }
-
-        $s = StoreSetting::first();
-
-        // Example mail:
-        // \Mail::to($s->contact_email ?? config('mail.from.address'))
-        //     ->send(new \App\Mail\ContactFormMail($data));
-
-        return back()->with('success', __('Your message has been sent. Thank you!'));
     }
 
     /**
@@ -482,6 +499,11 @@ class StoreFrontController extends Controller
      */
     private function productHasStock($p): bool
     {
+        // Pre-order products should always be considered "available"
+        if ($p->is_preorder) {
+            return true;
+        }
+
         if ($p->relationLoaded('variants') && $p->variants && $p->variants->isNotEmpty()) {
             return $p->variants->contains(fn ($v) => (float) ($v->stock ?? 0) > 0);
         }
@@ -502,6 +524,50 @@ class StoreFrontController extends Controller
             $q->whereNull('deleted_at');
         }
 
-        return $q->distinct()->pluck('product_id')->all();
+        $inStockIds = $q->distinct()->pluck('product_id')->all();
+
+        // Include pre-order products even when out of stock
+        $preorderIds = DB::table('products')
+            ->where('is_preorder', true)
+            ->where('is_active', 1)
+            ->whereNull('deleted_at')
+            ->pluck('id')
+            ->all();
+
+        return array_values(array_unique(array_merge($inStockIds, $preorderIds)));
+    }
+    /**
+     * Search suggestions for autocomplete.
+     */
+    public function searchSuggestions(Request $request)
+    {
+        $q = trim((string) $request->get('q', ''));
+        if (strlen($q) < 2) {
+            return response()->json([]);
+        }
+
+        $s = StoreSetting::first();
+        $warehouseId = $s->default_warehouse_id ?? null;
+
+        $products = Product::query()
+            ->where('is_active', 1)
+            ->where('hide_from_online_store', 0)
+            ->where(function ($query) use ($q) {
+                $query->where('name', 'like', "%{$q}%")
+                    ->orWhere('code', 'like', "%{$q}%")
+                    ->orWhere('note', 'like', "%{$q}%");
+            })
+            ->take(8)
+            ->get(['id', 'name', 'code', 'image', 'price', 'tax_method', 'TaxNet', 'discount', 'discount_method']);
+
+        foreach ($products as $p) {
+            $p->loadMissing(['images' => fn ($q) => $q->orderBy('sort_order')->orderBy('id')]);
+            $fn = $p->primaryProductImageFilename();
+            $p->image_url = global_asset(upload_path('products').'/'.($fn ?: 'no-image.png'));
+            $p->display_price = $p->computeFinalPrice()['final'];
+            $p->url = route('store.shop', ['q' => $p->name]); 
+        }
+
+        return response()->json($products);
     }
 }

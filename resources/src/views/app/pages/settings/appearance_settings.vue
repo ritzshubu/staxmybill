@@ -134,11 +134,49 @@
                     </validation-provider>
                   </b-col>
 
+                  <!-- Customize Button Visibility -->
+                  <b-col lg="12" md="12" sm="12" class="mb-3">
+                    <div class="d-flex align-items-center justify-content-between customize-toggle-row">
+                      <div>
+                        <div class="customize-toggle-title">Show the floating Customize button</div>
+                        <div class="customize-toggle-hint">
+                          When enabled, a Customize button appears at the bottom-right of every page so users can quickly change theme, layout, primary color and language.
+                        </div>
+                      </div>
+                      <label class="switch switch-primary ml-3 mb-0">
+                        <input
+                          type="checkbox"
+                          v-model="setting.customize_button_visible"
+                        />
+                        <span class="slider"></span>
+                      </label>
+                    </div>
+                  </b-col>
 
-           
+                  <!-- Hide Site Name in Sidebar -->
+                  <b-col lg="12" md="12" sm="12" class="mb-3">
+                    <div class="d-flex align-items-center justify-content-between customize-toggle-row">
+                      <div>
+                        <div class="customize-toggle-title">{{ $t('hide_site_name') }}</div>
+                        <div class="customize-toggle-hint">
+                          {{ $t('hide_site_name_hint') }}
+                        </div>
+                      </div>
+                      <label class="switch switch-primary ml-3 mb-0">
+                        <input
+                          type="checkbox"
+                          v-model="setting.hide_site_name"
+                        />
+                        <span class="slider"></span>
+                      </label>
+                    </div>
+                  </b-col>
+
+
+
                   <b-col md="12">
                     <b-form-group>
-                      <b-button variant="primary" type="submit"><i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}</b-button>
+                      <b-button variant="primary" type="submit"><lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}</b-button>
                     </b-form-group>
                   </b-col>
                 </b-row>
@@ -190,10 +228,70 @@
                     </b-form-group>
                   </b-col>
 
+                  <b-col lg="6" md="6" sm="12">
+                    <b-form-group label="Hero badge text">
+                      <b-form-input
+                        v-model="setting.login_hero_badge"
+                        class="form-control"
+                        placeholder="Secure & Reliable"
+                      ></b-form-input>
+                    </b-form-group>
+                  </b-col>
+
+                  <b-col lg="6" md="6" sm="12">
+                    <b-form-group label="Hero feature 1">
+                      <b-form-input
+                        v-model="setting.login_hero_feature_1"
+                        class="form-control"
+                        placeholder="Real-time inventory tracking"
+                      ></b-form-input>
+                    </b-form-group>
+                  </b-col>
+
+                  <b-col lg="6" md="6" sm="12">
+                    <b-form-group label="Hero feature 2">
+                      <b-form-input
+                        v-model="setting.login_hero_feature_2"
+                        class="form-control"
+                        placeholder="Multi-location POS support"
+                      ></b-form-input>
+                    </b-form-group>
+                  </b-col>
+
+                  <b-col lg="6" md="6" sm="12">
+                    <b-form-group label="Hero feature 3">
+                      <b-form-input
+                        v-model="setting.login_hero_feature_3"
+                        class="form-control"
+                        placeholder="Advanced reporting & analytics"
+                      ></b-form-input>
+                    </b-form-group>
+                  </b-col>
+
+                  <b-col lg="6" md="6" sm="12">
+                    <b-form-group label="Sign in button text">
+                      <b-form-input
+                        v-model="setting.login_btn_text"
+                        class="form-control"
+                        placeholder="Sign in"
+                      ></b-form-input>
+                    </b-form-group>
+                  </b-col>
+
+                  <b-col lg="6" md="6" sm="12">
+                    <b-form-group label="Login footer text">
+                      <b-form-input
+                        v-model="setting.login_footer_text"
+                        class="form-control"
+                        placeholder="Leave empty to use app name"
+                      ></b-form-input>
+                    </b-form-group>
+                  </b-col>
+
                   <b-col md="12">
                     <b-form-group>
                       <b-button variant="primary" type="submit">
-                        <i class="i-Yes me-2 font-weight-bold"></i> {{$t('submit')}}
+                        <lucide-icon class="me-2 font-weight-bold" name="check" /> {{$t('submit')}}
                       </b-button>
                     </b-form-group>
                   </b-col>
@@ -228,11 +326,19 @@ export default {
         app_name:"",
         page_title_suffix:"",
         developed_by:"",
+        customize_button_visible: true,
+        hide_site_name: false,
         // Login page appearance
         login_hero_title: "",
         login_hero_subtitle: "",
         login_panel_title: "",
         login_panel_subtitle: "",
+        login_hero_badge: "",
+        login_hero_feature_1: "",
+        login_hero_feature_2: "",
+        login_hero_feature_3: "",
+        login_btn_text: "",
+        login_footer_text: "",
       },
 
     };
@@ -302,11 +408,19 @@ export default {
       self.data.append("page_title_suffix", self.setting.page_title_suffix);
       self.data.append("developed_by", self.setting.developed_by);
       self.data.append("footer", self.setting.footer);
+      self.data.append("customize_button_visible", self.setting.customize_button_visible ? "1" : "0");
+      self.data.append("hide_site_name", self.setting.hide_site_name ? "1" : "0");
       // Login page appearance
       self.data.append("login_hero_title", self.setting.login_hero_title || "");
       self.data.append("login_hero_subtitle", self.setting.login_hero_subtitle || "");
       self.data.append("login_panel_title", self.setting.login_panel_title || "");
       self.data.append("login_panel_subtitle", self.setting.login_panel_subtitle || "");
+      self.data.append("login_hero_badge", self.setting.login_hero_badge || "");
+      self.data.append("login_hero_feature_1", self.setting.login_hero_feature_1 || "");
+      self.data.append("login_hero_feature_2", self.setting.login_hero_feature_2 || "");
+      self.data.append("login_hero_feature_3", self.setting.login_hero_feature_3 || "");
+      self.data.append("login_btn_text", self.setting.login_btn_text || "");
+      self.data.append("login_footer_text", self.setting.login_footer_text || "");
      
       self.data.append("_method", "put");
 

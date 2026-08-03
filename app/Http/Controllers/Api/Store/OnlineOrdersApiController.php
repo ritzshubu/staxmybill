@@ -27,6 +27,8 @@ class OnlineOrdersApiController extends Controller
         $q = trim((string) $request->query('q', ''));
         $from = $request->query('from');            // YYYY-MM-DD
         $to = $request->query('to');              // YYYY-MM-DD
+        $statusFilter = trim((string) $request->query('status', ''));
+        $preorderFilter = $request->query('preorder', '');
         $sort = $request->query('sort', 'created_at');
         $dir = $request->query('dir', 'desc');
         $per = max(1, min(200, (int) $request->query('per_page', 10)));
@@ -45,6 +47,12 @@ class OnlineOrdersApiController extends Controller
                         });
                 });
             })
+            ->when($statusFilter !== '' && in_array($statusFilter, ['pending', 'confirmed', 'cancelled'], true),
+                fn ($qq) => $qq->where('status', $statusFilter))
+            ->when($preorderFilter === 'yes', fn ($qq) => $qq->where('has_preorder_items', true))
+            ->when($preorderFilter === 'no', fn ($qq) => $qq->where(function ($w) {
+                $w->where('has_preorder_items', false)->orWhereNull('has_preorder_items');
+            }))
             ->when($from, fn ($qq) => $qq->whereDate('date', '>=', $from))
             ->when($to, fn ($qq) => $qq->whereDate('date', '<=', $to))
             ->when(in_array($sort, $allowedSort, true),
@@ -58,7 +66,10 @@ class OnlineOrdersApiController extends Controller
                 'code' => $o->ref,
                 'customer_name' => optional($o->client)->name,
                 'status' => $o->status,
+                'has_preorder_items' => (bool) $o->has_preorder_items,
                 'total' => (float) $o->total,
+                'payment_method' => $o->payment_method ?? 'cod',
+                'payment_status' => $o->payment_status ?? 'pending',
                 'created_at' => optional($o->created_at)->toDateTimeString() ?? (string) $o->date,
             ];
         });
@@ -91,6 +102,7 @@ class OnlineOrdersApiController extends Controller
             'id' => $order->id,
             'code' => $order->ref,
             'status' => $order->status,
+            'has_preorder_items' => (bool) $order->has_preorder_items,
             'shipping_status' => null,
             'customer_name' => optional($order->client)->name,
             'customer_email' => optional($order->client)->email,
@@ -106,6 +118,9 @@ class OnlineOrdersApiController extends Controller
             'discount' => 0.0,
             'total' => (float) $order->total,
 
+            'payment_method' => $order->payment_method ?? 'cod',
+            'payment_status' => $order->payment_status ?? 'pending',
+
             'items' => $order->items->map(function ($d) {
                 $name = optional($d->product)->name ?? ('#'.$d->product_id);
                 $variant = optional($d->productVariant)->name;
@@ -118,6 +133,7 @@ class OnlineOrdersApiController extends Controller
                     'qty' => (float) $d->qty,
                     'price' => (float) $d->price,
                     'line_total' => (float) $d->line_total,
+                    'is_preorder' => (bool) $d->is_preorder,
                 ];
             })->values(),
         ]);
@@ -165,8 +181,13 @@ class OnlineOrdersApiController extends Controller
             }
 
             // Pre-check stock (outside tx just to compile the list; final check in tx w/ locks)
+            // Pre-order items are exempt from stock validation
             $insufficient = [];
             foreach ($order->items as $it) {
+                if ($it->is_preorder) {
+                    continue;
+                }
+
                 $product = Product::find($it->product_id);
                 $unit = $this->saleUnitForProduct($product); // may be null
                 $need = $this->requiredBaseQty($it->qty, $unit);
@@ -202,8 +223,12 @@ class OnlineOrdersApiController extends Controller
             // Transaction: final check WITH LOCKS, create Sale, details, decrement stock
             $sale = DB::transaction(function () use ($order, $warehouseId) {
 
-                // Final stock check with row locks
+                // Final stock check with row locks (skip pre-order items)
                 foreach ($order->items as $it) {
+                    if ($it->is_preorder) {
+                        continue;
+                    }
+
                     $product = Product::find($it->product_id);
                     $unit = $this->saleUnitForProduct($product);
                     $need = $this->requiredBaseQty($it->qty, $unit);
@@ -219,11 +244,13 @@ class OnlineOrdersApiController extends Controller
 
                     $have = $pw ? (float) $pw->qte : 0.0;
                     if ($have < $need) {
-                        // Concurrency safety: bail here
                         $name = $product ? $product->name : ('#'.$it->product_id);
                         throw new \RuntimeException("Insufficient stock for {$name} (need {$need}, have {$have}).");
                     }
                 }
+
+                $alreadyPaid = ($order->payment_status ?? '') === 'paid';
+                $grandTotal  = (float) $order->total;
 
                 // Create Sale header
                 $sale = Sale::create([
@@ -240,28 +267,46 @@ class OnlineOrdersApiController extends Controller
                     'shipping' => 0,
                     'TaxNet' => 0,
                     'tax_rate' => 0,
-                    'GrandTotal' => (float) $order->total,
+                    'GrandTotal' => $grandTotal,
 
-                    'paid_amount' => 0,
-                    'payment_statut' => 'unpaid',
+                    'paid_amount' => $alreadyPaid ? $grandTotal : 0,
+                    'payment_statut' => $alreadyPaid ? 'paid' : 'unpaid',
                     'notes' => null,
-                    'user_id' => optional(Auth::user())->id, // admin who confirmed
+                    'user_id' => optional(Auth::user())->id,
                 ]);
 
-                // Create details + decrement stock
+                // If the online order was already paid, create a payment_sales record
+                if ($alreadyPaid) {
+                    $paymentMethodId = $this->resolvePaymentMethodId($order->payment_method ?? 'cod');
+
+                    $paymentRef = $this->generatePaymentRef();
+
+                    DB::table('payment_sales')->insert([
+                        'user_id'           => optional(Auth::user())->id ?? 0,
+                        'date'              => $sale->date,
+                        'Ref'               => $paymentRef,
+                        'sale_id'           => $sale->id,
+                        'account_id'        => null,
+                        'montant'           => $grandTotal,
+                        'change'            => 0,
+                        'payment_method_id' => $paymentMethodId,
+                        'notes'             => 'Auto-created from online order ' . ($order->ref ?? '#' . $order->id),
+                        'created_at'        => now(),
+                        'updated_at'        => now(),
+                    ]);
+                }
+
+                // Create details + decrement stock (skip decrement for pre-order items)
                 foreach ($order->items as $it) {
                     $product = Product::find($it->product_id);
                     $unit = $this->saleUnitForProduct($product);
                     $need = $this->requiredBaseQty($it->qty, $unit);
 
-                    // Pull meta from the order item; fallback to product fields if missing
                     $taxNet = isset($it->TaxNet) ? (float) $it->TaxNet : (float) ($product->TaxNet ?? 0);
-                    $taxMethod = $it->tax_method ?? ($product->tax_method ?? null);        // '1' Exclusive, '2' Inclusive
+                    $taxMethod = $it->tax_method ?? ($product->tax_method ?? null);
                     $discount = isset($it->discount) ? (float) $it->discount : (float) ($product->discount ?? 0);
-                    $discountMethod = $it->discount_method ?? ($product->discount_method ?? null); // '1' % , '2' fixed
+                    $discountMethod = $it->discount_method ?? ($product->discount_method ?? null);
 
-                    // IMPORTANT: $it->price is already the final unit price the customer saw
-                    // (your frontend sent display_price). So we DO NOT recompute tax/discount here.
                     $unitPrice = (float) $it->price;
                     $qty = (float) $it->qty;
 
@@ -270,17 +315,21 @@ class OnlineOrdersApiController extends Controller
                         'sale_id' => $sale->id,
                         'sale_unit_id' => $unit ? $unit->id : null,
                         'quantity' => $qty,
-                        'price' => $unitPrice,               // final unit price used for payment
-                        'TaxNet' => $taxNet,                  // <-- from online_order_items (fallback product)
-                        'tax_method' => $taxMethod,               // <-- from online_order_items (fallback product)
-                        'discount' => $discount,                // <-- from online_order_items (fallback product)
-                        'discount_method' => $discountMethod,          // <-- from online_order_items (fallback product)
+                        'price' => $unitPrice,
+                        'TaxNet' => $taxNet,
+                        'tax_method' => $taxMethod,
+                        'discount' => $discount,
+                        'discount_method' => $discountMethod,
                         'product_id' => (int) $it->product_id,
                         'product_variant_id' => $it->product_variant_id ?: null,
-                        'total' => round($unitPrice * $qty, 2), // no extra tax/discount here to avoid double-counting
+                        'total' => round($unitPrice * $qty, 2),
                     ]);
 
-                    // decrement stock (same as before)
+                    // Pre-order items: no stock to decrement
+                    if ($it->is_preorder) {
+                        continue;
+                    }
+
                     $pw = product_warehouse::where('deleted_at', '=', null)
                         ->where('warehouse_id', $warehouseId)
                         ->where('product_id', $it->product_id)
@@ -348,6 +397,62 @@ class OnlineOrdersApiController extends Controller
         $unitId = $p->sale_unit_id ?? $p->unit_sale_id ?? $p->unit_id ?? null;
 
         return $unitId ? Unit::find($unitId) : null;
+    }
+
+    /**
+     * Map the online order payment_method string to a payment_methods.id.
+     * Credit Card is always id=1 (seeded). For others, look up by name or create on the fly.
+     */
+    protected function resolvePaymentMethodId(string $method): int
+    {
+        $nameMap = [
+            'credit_card'  => 'Credit Card',
+            'mobile_money' => 'Mobile Money',
+            'cod'          => 'Cash on Delivery',
+        ];
+
+        $name = $nameMap[$method] ?? $nameMap['cod'];
+
+        // Credit Card is guaranteed id=1 from the original seed
+        if ($method === 'credit_card') {
+            return 1;
+        }
+
+        // Look up existing row (case-insensitive) or create it
+        $row = DB::table('payment_methods')
+            ->whereNull('deleted_at')
+            ->whereRaw('LOWER(name) = ?', [strtolower($name)])
+            ->first();
+
+        if ($row) {
+            return (int) $row->id;
+        }
+
+        return (int) DB::table('payment_methods')->insertGetId([
+            'name'       => $name,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    protected function generatePaymentRef(): string
+    {
+        $prefix = 'INV/SL';
+
+        $last = DB::table('payment_sales')
+            ->where('Ref', 'like', $prefix . '_%')
+            ->where('deleted_at', null)
+            ->orderByDesc('id')
+            ->first();
+
+        if ($last) {
+            $parts = explode('_', $last->Ref);
+            $seq = isset($parts[1]) && is_numeric($parts[1]) ? ((int) $parts[1] + 1) : 1;
+        } else {
+            $seq = 1;
+        }
+
+        return $prefix . '_' . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
     }
 
     public function getNumberOrder()

@@ -1,5 +1,5 @@
 <template>
-  <div class="main-content document-detail-page">
+  <div class="main-content">
     <breadcumb class="no-print" :page="$t('SaleDetail')" :folder="$t('Sales')"/>
     <div v-if="isLoading" class="loading_page spinner spinner-primary mr-3 no-print"></div>
 
@@ -14,7 +14,7 @@
                 class="action-btn btn-back"
                 title="Back"
               >
-                <i class="i-Left"></i>
+                <lucide-icon name="chevron-left" />
                 <span>{{$t('Back')}}</span>
               </router-link>
             </div>
@@ -27,7 +27,7 @@
                 class="action-btn btn-edit"
                 :to="{ name:'edit_sale', params: { id: $route.params.id } }"
               >
-                <i class="i-Edit"></i>
+                <lucide-icon name="pencil" />
                 <span>{{$t('EditSale')}}</span>
               </router-link>
 
@@ -37,7 +37,7 @@
                 class="action-btn btn-delete"
                 title="Delete"
               >
-                <i class="i-Close-Window"></i>
+                <lucide-icon name="x" />
                 <span>{{$t('Del')}}</span>
               </button>
             </div>
@@ -45,11 +45,11 @@
             <!-- Communication Actions Group -->
             <div class="button-group communication-actions">
               <button @click="Send_Email()" class="action-btn btn-email" title="Send Email">
-                <i class="i-Envelope-2"></i>
+                <lucide-icon name="mail" />
                 <span>{{$t('Email')}}</span>
               </button>
               <button @click="Sale_SMS()" class="action-btn btn-sms" title="Send SMS">
-                <i class="i-Speach-Bubble"></i>
+                <lucide-icon name="message-square" />
                 <span>SMS</span>
               </button>
             </div>
@@ -57,11 +57,11 @@
             <!-- Export & Print Actions Group -->
             <div class="button-group export-actions">
               <button @click="Sale_PDF()" class="action-btn btn-pdf" title="Download PDF">
-                <i class="i-File-TXT"></i>
+                <lucide-icon name="file-text" />
                 <span>PDF</span>
               </button>
               <button @click="print()" class="action-btn btn-print" title="Print">
-                <i class="i-Billing"></i>
+                <lucide-icon name="receipt" />
                 <span>{{$t('print')}}</span>
               </button>
             </div>
@@ -74,7 +74,16 @@
           <table class="invoice-header-table">
             <tr>
               <td class="invoice-logo-cell">
-                <img v-if="company.logo" :src="$imgUrl('settings', company.logo)" alt="Logo" class="invoice-logo" />
+                <img
+                  v-if="company.logo"
+                  :src="$imgUrl('settings', company.logo)"
+                  alt="Logo"
+                  class="invoice-logo"
+                  :style="{
+                    maxWidth: (company.invoice_logo_width || 180) + 'px',
+                    maxHeight: (company.invoice_logo_height || 60) + 'px'
+                  }"
+                />
               </td>
               <td class="invoice-title-cell">
                 <div class="invoice-main-title">SALES INVOICE</div>
@@ -160,9 +169,22 @@
                   <div class="invoice-product-name">{{detail.name}}</div>
                   <div class="invoice-product-code">Code: {{detail.code}}</div>
                   <div v-if="detail.is_imei && detail.imei_number !== null" class="invoice-product-imei">SN: {{detail.imei_number}}</div>
+                  <div v-if="detail.is_batch_tracked && (detail.batches || []).length > 0" class="invoice-product-batches">
+                    <div class="invoice-product-batches-title">{{ $t('Batches') || 'Batches' }}</div>
+                    <div class="invoice-product-batch-chips">
+                      <span v-for="(b, bIdx) in detail.batches" :key="'b-' + index + '-' + bIdx" class="invoice-product-batch-chip">
+                        <strong>{{ b.batch_no }}</strong>
+                        <span v-if="b.expiry_date" :style="expiry_pill_style(b.expiry_date)">{{ b.expiry_date }}</span>
+                        <span class="invoice-product-batch-qty">× {{ formatNumber(Number(b.qty) || 0, 2) }}</span>
+                      </span>
+                    </div>
+                  </div>
                 </td>
                 <td class="invoice-product-price-cell">{{ formatPriceDisplay(detail.price, 2) }}</td>
-                <td class="invoice-product-price-cell">{{formatNumber(detail.quantity,2)}} {{detail.unit_sale}}</td>
+                <td class="invoice-product-price-cell">
+                  {{formatNumber(detail.quantity,2)}} {{ packLineUnit(detail) }}
+                  <div v-if="detail.pack_name && Number(detail.pack_multiplier) > 1" style="font-size:11px;color:#6b7280;font-weight:400;">(&times;{{ detail.pack_multiplier }}) = {{ formatNumber(detail.quantity * detail.pack_multiplier, 2) }} {{ detail.unit_sale }}</div>
+                </td>
                 <td class="invoice-product-discount-cell">{{ formatPriceDisplay(detail.DiscountNet, 2) }}</td>
                 <td class="invoice-product-price-cell">{{ formatPriceDisplay(detail.taxe, 2) }}</td>
                 <td class="invoice-product-total-cell">{{ formatPriceDisplay(detail.total, 2) }}</td>
@@ -191,6 +213,16 @@
                   <span class="invoice-product-card-label">SN:</span>
                   <span class="invoice-product-card-value">{{detail.imei_number}}</span>
                 </div>
+                <div v-if="detail.is_batch_tracked && (detail.batches || []).length > 0" class="invoice-product-card-batches">
+                  <div class="invoice-product-batches-title">{{ $t('Batches') || 'Batches' }}</div>
+                  <div class="invoice-product-batch-chips">
+                    <span v-for="(b, bIdx) in detail.batches" :key="'mb-' + index + '-' + bIdx" class="invoice-product-batch-chip">
+                      <strong>{{ b.batch_no }}</strong>
+                      <span v-if="b.expiry_date" :style="expiry_pill_style(b.expiry_date)">{{ b.expiry_date }}</span>
+                      <span class="invoice-product-batch-qty">× {{ formatNumber(Number(b.qty) || 0, 2) }}</span>
+                    </span>
+                  </div>
+                </div>
                 <div class="invoice-product-card-details">
                   <div class="invoice-product-card-detail-item">
                     <span class="invoice-product-card-detail-label">Price:</span>
@@ -198,7 +230,7 @@
                   </div>
                   <div class="invoice-product-card-detail-item">
                     <span class="invoice-product-card-detail-label">Qty:</span>
-                    <span class="invoice-product-card-detail-value">{{formatNumber(detail.quantity,2)}} {{detail.unit_sale}}</span>
+                    <span class="invoice-product-card-detail-value">{{formatNumber(detail.quantity,2)}} {{ packLineUnit(detail) }}<template v-if="detail.pack_name && Number(detail.pack_multiplier) > 1"> (&times;{{ detail.pack_multiplier }} = {{ formatNumber(detail.quantity * detail.pack_multiplier, 2) }} {{ detail.unit_sale }})</template></span>
                   </div>
                   <div class="invoice-product-card-detail-item">
                     <span class="invoice-product-card-detail-label">Disc:</span>
@@ -407,6 +439,12 @@ export default {
       return `${value[0]}.${formated}`;
     },
 
+    // Multi-Pack Selling: show the pack name as the line unit when a real pack
+    // (×>1) was sold; otherwise the product's base sale unit.
+    packLineUnit(d){
+      return (d && d.pack_name && Number(d.pack_multiplier) > 1) ? d.pack_name : (d.unit_sale || '');
+    },
+
     // Price formatting for display only (does NOT affect calculations or stored values)
     // Uses the global/system price_format setting when available; otherwise falls back
     // to the existing formatNumber helper to preserve current behavior.
@@ -434,6 +472,28 @@ export default {
     formatDisplayDate(value) {
       const dateFormat = this.$store.getters.getDateFormat || Util.getDateFormat(this.$store);
       return Util.formatDisplayDate(value, dateFormat);
+    },
+
+    //------------------------------ Expiry Pill Style -------------------------\\
+    expiry_pill_style(dateStr) {
+      const base = {
+        display: "inline-block",
+        padding: "2px 8px",
+        fontSize: "11px",
+        fontWeight: "600",
+        borderRadius: "10px",
+        marginLeft: "6px",
+      };
+      if (!dateStr) return Object.assign({}, base, { background: "#f3f4f6", color: "#6b7280" });
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const exp = new Date(dateStr);
+      if (isNaN(exp.getTime())) return Object.assign({}, base, { background: "#f3f4f6", color: "#6b7280" });
+      exp.setHours(0, 0, 0, 0);
+      const diffDays = Math.round((exp - today) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) return Object.assign({}, base, { background: "#fee2e2", color: "#991b1b" });
+      if (diffDays <= 30) return Object.assign({}, base, { background: "#fef3c7", color: "#92400e" });
+      return Object.assign({}, base, { background: "#dcfce7", color: "#166534" });
     },
 
     //------------------------------ Get Status Badge Class -------------------------\\
@@ -672,3 +732,1764 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.main-content {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.action-buttons-wrapper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  padding: 1rem 0;
+}
+
+.button-group {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  border: none;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  text-decoration: none;
+  position: relative;
+  overflow: hidden;
+}
+
+.action-btn i {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.action-btn span {
+  white-space: nowrap;
+}
+
+.action-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.action-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* Back Button */
+.btn-back {
+  background: linear-gradient(135deg, #6c757d 0%, #5a6268 100%);
+  color: #ffffff;
+}
+
+.btn-back:hover {
+  background: linear-gradient(135deg, #5a6268 0%, #545b62 100%);
+  color: #ffffff;
+}
+
+/* Edit Button */
+.btn-edit {
+  background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+  color: #ffffff;
+}
+
+.btn-edit:hover {
+  background: linear-gradient(135deg, #218838 0%, #1aa179 100%);
+  color: #ffffff;
+}
+
+/* Delete Button */
+.btn-delete {
+  background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+  color: #ffffff;
+}
+
+.btn-delete:hover {
+  background: linear-gradient(135deg, #c82333 0%, #bd2130 100%);
+  color: #ffffff;
+}
+
+/* Email Button */
+.btn-email {
+  background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
+  color: #ffffff;
+}
+
+.btn-email:hover {
+  background: linear-gradient(135deg, #138496 0%, #117a8b 100%);
+  color: #ffffff;
+}
+
+/* SMS Button */
+.btn-sms {
+  background: linear-gradient(135deg, #6c757d 0%, #5a6268 100%);
+  color: #ffffff;
+}
+
+.btn-sms:hover {
+  background: linear-gradient(135deg, #5a6268 0%, #545b62 100%);
+  color: #ffffff;
+}
+
+/* PDF Button */
+.btn-pdf {
+  background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+  color: #ffffff;
+}
+
+.btn-pdf:hover {
+  background: linear-gradient(135deg, #0056b3 0%, #004085 100%);
+  color: #ffffff;
+}
+
+/* Print Button */
+.btn-print {
+  background: linear-gradient(135deg, #ffc107 0%, #e0a800 100%);
+  color: #212529;
+}
+
+.btn-print:hover {
+  background: linear-gradient(135deg, #e0a800 0%, #d39e00 100%);
+  color: #212529;
+}
+
+/* Products - Desktop/Default Styles */
+.invoice-products-mobile {
+  display: none;
+}
+
+.invoice-products-desktop {
+  display: table;
+}
+
+/* Responsive Design - Tablet */
+@media (max-width: 1024px) and (min-width: 769px) {
+  .invoice-print {
+    padding: 12px 15px;
+    font-size: 8.5pt;
+  }
+
+  .invoice-header-table {
+    margin-bottom: 10px;
+  }
+
+  .invoice-logo {
+    max-height: 50px;
+    max-width: 150px;
+  }
+
+  .invoice-main-title {
+    font-size: 16pt;
+  }
+
+  /* Bill To / From - Stack vertically on tablet */
+  .invoice-billto-table {
+    display: block;
+    margin-bottom: 15px;
+  }
+
+  .invoice-billto-table tr {
+    display: block;
+  }
+
+  .invoice-billto-cell {
+    display: block;
+    width: 100% !important;
+    margin-bottom: 12px;
+  }
+
+  .invoice-spacer-cell {
+    display: none;
+  }
+
+  /* Show mobile cards on tablet, hide desktop table */
+  .invoice-products-desktop {
+    display: none;
+  }
+
+  .invoice-products-mobile {
+    display: block;
+    margin-bottom: 15px;
+  }
+
+  .invoice-products-mobile-header {
+    font-size: 10pt;
+    padding: 10px 14px;
+  }
+
+  .invoice-product-card {
+    padding: 14px;
+  }
+
+  .invoice-product-card-name {
+    font-size: 10pt;
+  }
+
+  .invoice-product-card-total {
+    font-size: 11pt;
+  }
+
+  .invoice-product-card-row {
+    font-size: 8pt;
+  }
+
+  .invoice-product-card-detail-label {
+    font-size: 7.5pt;
+  }
+
+  .invoice-product-card-detail-value {
+    font-size: 9pt;
+  }
+
+  /* Summary - Full width on tablet for better visibility */
+  .invoice-summary-wrapper {
+    display: block;
+    margin-bottom: 15px;
+  }
+
+  .invoice-summary-wrapper tr {
+    display: block;
+  }
+
+  .invoice-summary-spacer {
+    display: none;
+  }
+
+  .invoice-summary-cell {
+    display: block;
+    width: 100% !important;
+  }
+
+  .invoice-summary-table {
+    width: 100%;
+  }
+
+  .invoice-summary-label,
+  .invoice-summary-value,
+  .invoice-summary-discount-value {
+    padding: 6px 12px;
+    font-size: 8pt;
+  }
+
+  .invoice-summary-value,
+  .invoice-summary-discount-value {
+    text-align: right !important;
+  }
+
+  .invoice-summary-total-label,
+  .invoice-summary-total-value {
+    padding: 8px 12px;
+    font-size: 10pt;
+  }
+
+  .invoice-summary-total-value {
+    text-align: right !important;
+  }
+
+  .invoice-summary-paid-label,
+  .invoice-summary-paid-value,
+  .invoice-summary-due-label,
+  .invoice-summary-due-value {
+    padding: 6px 12px;
+    font-size: 8.5pt;
+  }
+
+  .invoice-summary-paid-value,
+  .invoice-summary-due-value {
+    text-align: right !important;
+  }
+}
+
+/* Responsive Design - Mobile and Tablet */
+@media (max-width: 768px) {
+  .print-card {
+    padding: 0.5rem;
+  }
+
+  .print-card .card-body {
+    padding: 0.75rem;
+  }
+
+  .action-buttons-wrapper {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+    padding: 0.75rem 0;
+  }
+
+  .button-group {
+    flex-direction: row;
+    flex-wrap: wrap;
+    width: 100%;
+    gap: 0.5rem;
+  }
+
+  .action-btn {
+    flex: 1 1 auto;
+    min-width: calc(50% - 0.25rem);
+    justify-content: center;
+    padding: 0.625rem 0.875rem;
+    font-size: 0.8125rem;
+  }
+
+  .action-btn span {
+    display: none;
+  }
+
+  .action-btn i {
+    font-size: 1.1rem;
+  }
+
+  /* Invoice responsive styles */
+  .invoice {
+    padding: 10px;
+    border-radius: 0;
+    overflow-x: hidden;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .invoice-print {
+    padding: 10px 12px;
+    font-size: 8pt;
+  }
+
+  /* Header - Stack vertically on mobile */
+  .invoice-header-table {
+    display: block;
+    margin-bottom: 15px;
+  }
+
+  .invoice-header-table tr {
+    display: block;
+  }
+
+  .invoice-logo-cell {
+    display: block;
+    width: 100%;
+    text-align: center;
+    margin-bottom: 10px;
+  }
+
+  .invoice-logo {
+    max-height: 50px;
+    max-width: 150px;
+  }
+
+  .invoice-title-cell {
+    display: block;
+    width: 100%;
+    text-align: center;
+  }
+
+  .invoice-main-title {
+    font-size: 14pt;
+    margin-bottom: 8px;
+  }
+
+  .invoice-ref-badge {
+    font-size: 9pt;
+    padding: 4px 10px;
+    margin-bottom: 10px;
+  }
+
+  .invoice-meta-table {
+    width: 100%;
+    margin: 10px auto 0;
+    max-width: 300px;
+  }
+
+  .invoice-meta-label,
+  .invoice-meta-value {
+    text-align: center;
+    padding: 4px;
+    font-size: 7.5pt;
+  }
+
+  /* Bill To / From - Stack vertically on mobile */
+  .invoice-billto-table {
+    display: block;
+    margin-bottom: 15px;
+  }
+
+  .invoice-billto-table tr {
+    display: block;
+  }
+
+  .invoice-billto-cell {
+    display: block;
+    width: 100% !important;
+    margin-bottom: 12px;
+  }
+
+  .invoice-spacer-cell {
+    display: none;
+  }
+
+  .invoice-box-header {
+    font-size: 8.5pt;
+    padding: 6px 10px;
+  }
+
+  .invoice-box-content {
+    padding: 10px;
+  }
+
+  .invoice-box-name {
+    font-size: 9.5pt;
+  }
+
+  .invoice-box-details {
+    font-size: 7pt;
+  }
+
+  /* Products - Hide desktop table, show mobile cards */
+  .invoice-products-desktop {
+    display: none;
+  }
+
+  .invoice-products-mobile {
+    display: block;
+    margin-bottom: 15px;
+  }
+
+  .invoice-products-mobile-header {
+    background: #1a56db;
+    color: #ffffff;
+    padding: 8px 12px;
+    font-size: 9pt;
+    font-weight: bold;
+    text-transform: uppercase;
+    border-radius: 4px 4px 0 0;
+    margin-bottom: 0;
+  }
+
+  .invoice-product-card {
+    border: 1px solid #e5e7eb;
+    border-top: none;
+    background: #ffffff;
+    padding: 12px;
+  }
+
+  .invoice-product-card:nth-child(even) {
+    background: #f9fafb;
+  }
+
+  .invoice-product-card:last-child {
+    border-radius: 0 0 4px 4px;
+  }
+
+  .invoice-product-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #e5e7eb;
+  }
+
+  .invoice-product-card-name {
+    font-size: 9pt;
+    font-weight: 600;
+    color: #1f2937;
+    flex: 1;
+    margin-right: 10px;
+  }
+
+  .invoice-product-card-total {
+    font-size: 10pt;
+    font-weight: bold;
+    color: #1a56db;
+    white-space: nowrap;
+  }
+
+  .invoice-product-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .invoice-product-card-row {
+    display: flex;
+    font-size: 7.5pt;
+    color: #6b7280;
+  }
+
+  .invoice-product-card-label {
+    font-weight: 600;
+    color: #1f2937;
+    margin-right: 8px;
+    min-width: 50px;
+  }
+
+  .invoice-product-card-value {
+    color: #6b7280;
+  }
+
+  .invoice-product-card-details {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 6px;
+    padding-top: 8px;
+    border-top: 1px dashed #e5e7eb;
+  }
+
+  .invoice-product-card-detail-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .invoice-product-card-detail-label {
+    font-size: 7pt;
+    font-weight: 600;
+    color: #6b7280;
+    text-transform: uppercase;
+  }
+
+  .invoice-product-card-detail-value {
+    font-size: 8pt;
+    font-weight: 600;
+    color: #1f2937;
+  }
+
+  .invoice-product-card-detail-value.discount {
+    color: #ef4444;
+  }
+
+  /* Summary - Full width on mobile */
+  .invoice-summary-wrapper {
+    margin-bottom: 15px;
+  }
+
+  .invoice-summary-spacer {
+    display: none;
+  }
+
+  .invoice-summary-cell {
+    display: block;
+    width: 100% !important;
+  }
+
+  .invoice-summary-table {
+    width: 100%;
+  }
+
+  .invoice-summary-label,
+  .invoice-summary-value,
+  .invoice-summary-discount-value {
+    padding: 6px 10px;
+    font-size: 7.5pt;
+  }
+
+  .invoice-summary-value,
+  .invoice-summary-discount-value {
+    text-align: right !important;
+  }
+
+  .invoice-summary-total-label,
+  .invoice-summary-total-value {
+    padding: 8px 10px;
+    font-size: 9pt;
+  }
+
+  .invoice-summary-total-value {
+    text-align: right !important;
+  }
+
+  .invoice-summary-paid-label,
+  .invoice-summary-paid-value {
+    padding: 6px 10px;
+    font-size: 8pt;
+  }
+
+  .invoice-summary-paid-value {
+    text-align: right !important;
+  }
+
+  .invoice-summary-due-label,
+  .invoice-summary-due-value {
+    padding: 6px 10px;
+    font-size: 8pt;
+  }
+
+  .invoice-summary-due-value {
+    text-align: right !important;
+  }
+
+  /* Footer */
+  .invoice-footer {
+    margin-top: 15px;
+    padding-top: 12px;
+  }
+
+  .invoice-footer-text p {
+    font-size: 7pt;
+  }
+
+  .invoice-footer-thanks p {
+    font-size: 9pt;
+  }
+}
+
+/* Responsive Design - Small Mobile */
+@media (max-width: 576px) {
+  .action-btn {
+    padding: 0.75rem 0.5rem;
+    font-size: 0.75rem;
+    min-width: calc(50% - 0.25rem);
+  }
+
+  .invoice-print {
+    padding: 8px 10px;
+    font-size: 7.5pt;
+  }
+
+  .invoice-main-title {
+    font-size: 12pt;
+  }
+
+  .invoice-ref-badge {
+    font-size: 8pt;
+    padding: 3px 8px;
+  }
+
+  .invoice-meta-table {
+    max-width: 100%;
+  }
+
+  .invoice-meta-label,
+  .invoice-meta-value {
+    font-size: 7pt;
+  }
+
+  .invoice-box-header {
+    font-size: 8pt;
+    padding: 5px 8px;
+  }
+
+  .invoice-box-content {
+    padding: 8px;
+  }
+
+  .invoice-box-name {
+    font-size: 9pt;
+  }
+
+  .invoice-box-details {
+    font-size: 6.5pt;
+  }
+
+  /* Mobile cards on small screens */
+  .invoice-products-mobile-header {
+    font-size: 8pt;
+    padding: 6px 10px;
+  }
+
+  .invoice-product-card {
+    padding: 10px;
+  }
+
+  .invoice-product-card-header {
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+  }
+
+  .invoice-product-card-name {
+    font-size: 8.5pt;
+  }
+
+  .invoice-product-card-total {
+    font-size: 9pt;
+  }
+
+  .invoice-product-card-row {
+    font-size: 7pt;
+  }
+
+  .invoice-product-card-label {
+    min-width: 45px;
+    font-size: 6.5pt;
+  }
+
+  .invoice-product-card-details {
+    gap: 6px;
+    margin-top: 4px;
+    padding-top: 6px;
+  }
+
+  .invoice-product-card-detail-label {
+    font-size: 6.5pt;
+  }
+
+  .invoice-product-card-detail-value {
+    font-size: 7.5pt;
+  }
+
+  .invoice-summary-label,
+  .invoice-summary-value,
+  .invoice-summary-discount-value {
+    padding: 5px 8px;
+    font-size: 7pt;
+  }
+
+  .invoice-summary-value,
+  .invoice-summary-discount-value {
+    text-align: right !important;
+  }
+
+  .invoice-summary-total-label,
+  .invoice-summary-total-value {
+    padding: 7px 8px;
+    font-size: 8.5pt;
+  }
+
+  .invoice-summary-total-value {
+    text-align: right !important;
+  }
+
+  .invoice-summary-paid-label,
+  .invoice-summary-paid-value,
+  .invoice-summary-due-label,
+  .invoice-summary-due-value {
+    padding: 5px 8px;
+    font-size: 7.5pt;
+  }
+
+  .invoice-summary-paid-value,
+  .invoice-summary-due-value {
+    text-align: right !important;
+  }
+}
+
+/* Print styles for screen preview (also used by print) */
+
+/* Screen-only styles - hide certain elements in print */
+@media screen {
+  .no-print {
+    display: block;
+  }
+  
+  .invoice {
+    background: white;
+    padding: 20px;
+    border-radius: 4px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
+
+.invoice-print {
+  font-family: 'DejaVu Sans', 'Arial', sans-serif;
+  font-size: 9pt;
+  color: #1f2937;
+  line-height: 1.4;
+  padding: 15px 20px;
+  max-width: 100%;
+}
+
+/* Header Section */
+.invoice-header-table {
+  width: 100%;
+  margin-bottom: 12px;
+  border-collapse: collapse;
+}
+
+.invoice-logo-cell {
+  width: 30%;
+  vertical-align: top;
+}
+
+.invoice-logo {
+  max-height: 60px;
+  max-width: 180px;
+}
+
+.invoice-title-cell {
+  width: 70%;
+  vertical-align: top;
+  text-align: right;
+}
+
+.invoice-main-title {
+  font-size: 18pt;
+  font-weight: bold;
+  color: #1a56db;
+  margin-bottom: 6px;
+  letter-spacing: 0.5px;
+}
+
+.invoice-ref-badge {
+  display: inline-block;
+  background: #f3f4f6;
+  padding: 5px 12px;
+  border-radius: 4px;
+  font-size: 10pt;
+  font-weight: bold;
+  color: #4b5563;
+  margin-bottom: 8px;
+}
+
+.invoice-meta-table {
+  width: 100%;
+  font-size: 8pt;
+  margin-top: 6px;
+  border-collapse: collapse;
+}
+
+.invoice-meta-label {
+  text-align: right;
+  color: #6b7280;
+  font-weight: 600;
+  padding: 3px;
+}
+
+.invoice-meta-value {
+  text-align: right;
+  color: #1f2937;
+  font-weight: 500;
+  padding: 3px;
+}
+
+.invoice-status-badge {
+  padding: 3px 8px;
+  border-radius: 3px;
+  font-size: 7pt;
+  font-weight: bold;
+  text-transform: uppercase;
+  display: inline-block;
+}
+
+.invoice-status-completed {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.invoice-status-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.invoice-status-partial {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.invoice-status-default {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+/* Divider */
+.invoice-divider {
+  height: 2px;
+  background: #1a56db;
+  margin: 8px 0 10px 0;
+}
+
+/* Bill To / From Section */
+.invoice-billto-table {
+  width: 100%;
+  margin-bottom: 12px;
+  border-collapse: collapse;
+}
+
+.invoice-billto-cell {
+  width: 48%;
+  vertical-align: top;
+}
+
+.invoice-spacer-cell {
+  width: 4%;
+}
+
+.invoice-box {
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.invoice-box-header {
+  background: #1a56db;
+  padding: 5px 10px;
+  border-bottom: 1px solid #3b82f6;
+  color: #ffffff;
+  font-size: 9pt;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.invoice-box-content {
+  padding: 8px 10px;
+  background: #f9fafb;
+}
+
+.invoice-box-name {
+  font-size: 10pt;
+  font-weight: bold;
+  color: #1f2937;
+  margin-bottom: 4px;
+}
+
+.invoice-box-details {
+  font-size: 7.5pt;
+  color: #6b7280;
+  line-height: 1.5;
+}
+
+.invoice-box-details div {
+  margin-bottom: 2px;
+}
+
+.invoice-box-details strong {
+  color: #1f2937;
+}
+
+/* Products Table */
+.invoice-products-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 10px;
+  border: 1px solid #e5e7eb;
+}
+
+.invoice-products-header {
+  background: #1a56db;
+}
+
+.invoice-products-th-left {
+  padding: 6px 5px;
+  text-align: left;
+  font-size: 8pt;
+  font-weight: bold;
+  color: #ffffff;
+  text-transform: uppercase;
+  border-right: 1px solid rgba(255,255,255,0.2);
+}
+
+.invoice-products-th-right {
+  padding: 6px 5px;
+  text-align: right;
+  font-size: 8pt;
+  font-weight: bold;
+  color: #ffffff;
+  text-transform: uppercase;
+  border-right: 1px solid rgba(255,255,255,0.2);
+}
+
+.invoice-products-table thead tr th:last-child {
+  border-right: none;
+}
+
+.invoice-product-name-cell {
+  padding: 5px;
+  vertical-align: top;
+}
+
+.invoice-product-name {
+  font-weight: 600;
+  font-size: 8.5pt;
+  color: #1f2937;
+  margin-bottom: 1px;
+}
+
+.invoice-product-code {
+  font-size: 7pt;
+  color: #6b7280;
+}
+
+.invoice-product-imei {
+  font-size: 7pt;
+  color: #3b82f6;
+  margin-top: 1px;
+}
+
+.invoice-product-batches {
+  margin-top: 4px;
+}
+
+.invoice-product-batches-title {
+  font-size: 7pt;
+  font-weight: 600;
+  color: #6366f1;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  margin-bottom: 2px;
+}
+
+.invoice-product-batch-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.invoice-product-batch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  border-radius: 6px;
+  font-size: 7.5pt;
+  color: #1f2937;
+  line-height: 1.3;
+}
+
+.invoice-product-batch-chip strong {
+  color: #4338ca;
+  font-weight: 600;
+}
+
+.invoice-product-batch-qty {
+  color: #374151;
+  font-weight: 500;
+}
+
+.invoice-product-card-batches {
+  margin: 6px 0;
+  padding: 6px 8px;
+  background: #f8fafc;
+  border-left: 3px solid #6366f1;
+  border-radius: 4px;
+}
+
+.invoice-product-price-cell {
+  padding: 5px;
+  text-align: right;
+  font-size: 8.5pt;
+  color: #1f2937;
+}
+
+.invoice-product-discount-cell {
+  padding: 5px;
+  text-align: right;
+  font-size: 8.5pt;
+  color: #ef4444;
+}
+
+.invoice-product-total-cell {
+  padding: 5px;
+  text-align: right;
+  font-size: 9pt;
+  font-weight: bold;
+  color: #1a56db;
+}
+
+.invoice-products-row-even {
+  background: #f9fafb;
+}
+
+.invoice-products-table tbody tr {
+  border-bottom: 1px solid #e5e7eb;
+}
+
+/* Summary Section */
+.invoice-summary-wrapper {
+  width: 100%;
+  margin-bottom: 10px;
+  border-collapse: collapse;
+}
+
+.invoice-summary-spacer {
+  width: 58%;
+}
+
+.invoice-summary-cell {
+  width: 42%;
+  vertical-align: top;
+}
+
+.invoice-summary-table {
+  width: 100%;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  border-collapse: collapse;
+}
+
+.invoice-summary-row {
+  background: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.invoice-summary-row-alt {
+  background: #f9fafb;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.invoice-summary-label {
+  padding: 5px 10px;
+  font-size: 8pt;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.invoice-summary-value {
+  padding: 5px 10px;
+  text-align: right !important;
+  font-size: 8.5pt;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.invoice-summary-discount-value {
+  padding: 5px 10px;
+  text-align: right !important;
+  font-size: 8.5pt;
+  font-weight: 600;
+  color: #ef4444;
+}
+
+.invoice-summary-total-row {
+  background: #1a56db;
+}
+
+.invoice-summary-total-label {
+  padding: 8px 10px;
+  font-size: 10pt;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.invoice-summary-total-value {
+  padding: 8px 10px;
+  text-align: right !important;
+  font-size: 11pt;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.invoice-summary-paid-row {
+  background: #d1fae5;
+  border-bottom: 1px solid #a7f3d0;
+}
+
+.invoice-summary-paid-label {
+  padding: 6px 10px;
+  font-size: 8.5pt;
+  font-weight: bold;
+  color: #065f46;
+}
+
+.invoice-summary-paid-value {
+  padding: 6px 10px;
+  text-align: right !important;
+  font-size: 9pt;
+  font-weight: bold;
+  color: #065f46;
+}
+
+.invoice-summary-due-row {
+  background: #fef3c7;
+}
+
+.invoice-summary-due-label {
+  padding: 6px 10px;
+  font-size: 8.5pt;
+  font-weight: bold;
+  color: #92400e;
+}
+
+.invoice-summary-due-value {
+  padding: 6px 10px;
+  text-align: right !important;
+  font-size: 9pt;
+  font-weight: bold;
+  color: #92400e;
+}
+
+/* Footer */
+.invoice-footer {
+  margin-top: 15px;
+  padding-top: 10px;
+  border-top: 2px solid #e5e7eb;
+}
+
+.invoice-footer-text {
+  padding: 8px 10px;
+  background: #f9fafb;
+  border-left: 3px solid #1a56db;
+  border-radius: 3px;
+  margin-bottom: 10px;
+}
+
+.invoice-footer-text p {
+  font-size: 7.5pt;
+  color: #6b7280;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.invoice-footer-thanks {
+  text-align: center;
+  padding: 8px 0;
+}
+
+.invoice-footer-thanks p {
+  font-size: 10pt;
+  font-weight: bold;
+  color: #1a56db;
+  margin: 0;
+  letter-spacing: 0.3px;
+}
+</style>
+
+<!-- Non-scoped styles for htmlToPaper - these will be copied to print window -->
+<style>
+/* Base invoice styles for print window */
+#print_Invoice {
+  font-family: 'DejaVu Sans', 'Arial', sans-serif;
+}
+
+.invoice-print {
+  font-family: 'DejaVu Sans', 'Arial', sans-serif;
+  font-size: 9pt;
+  color: #1f2937;
+  line-height: 1.4;
+  padding: 15px 20px;
+  max-width: 100%;
+}
+
+/* Header Section */
+.invoice-header-table {
+  width: 100%;
+  margin-bottom: 12px;
+  border-collapse: collapse;
+}
+
+.invoice-logo-cell {
+  width: 30%;
+  vertical-align: top;
+}
+
+.invoice-logo {
+  max-height: 60px;
+  max-width: 180px;
+}
+
+.invoice-title-cell {
+  width: 70%;
+  vertical-align: top;
+  text-align: right;
+}
+
+.invoice-main-title {
+  font-size: 18pt;
+  font-weight: bold;
+  color: #1a56db;
+  margin-bottom: 6px;
+  letter-spacing: 0.5px;
+}
+
+.invoice-ref-badge {
+  display: inline-block;
+  background: #f3f4f6;
+  padding: 5px 12px;
+  border-radius: 4px;
+  font-size: 10pt;
+  font-weight: bold;
+  color: #4b5563;
+  margin-bottom: 8px;
+}
+
+.invoice-meta-table {
+  width: 100%;
+  font-size: 8pt;
+  margin-top: 6px;
+  border-collapse: collapse;
+}
+
+.invoice-meta-label {
+  text-align: right;
+  color: #6b7280;
+  font-weight: 600;
+  padding: 3px;
+}
+
+.invoice-meta-value {
+  text-align: right;
+  color: #1f2937;
+  font-weight: 500;
+  padding: 3px;
+}
+
+.invoice-status-badge {
+  padding: 3px 8px;
+  border-radius: 3px;
+  font-size: 7pt;
+  font-weight: bold;
+  text-transform: uppercase;
+  display: inline-block;
+}
+
+.invoice-status-completed {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.invoice-status-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.invoice-status-partial {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.invoice-status-default {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+.invoice-divider {
+  height: 2px;
+  background: #1a56db;
+  margin: 8px 0 10px 0;
+}
+
+/* Bill To / From Section */
+.invoice-billto-table {
+  width: 100%;
+  margin-bottom: 12px;
+  border-collapse: collapse;
+}
+
+.invoice-billto-cell {
+  width: 48%;
+  vertical-align: top;
+}
+
+.invoice-spacer-cell {
+  width: 4%;
+}
+
+.invoice-box {
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.invoice-box-header {
+  background: #1a56db;
+  padding: 5px 10px;
+  border-bottom: 1px solid #3b82f6;
+  color: #ffffff;
+  font-size: 9pt;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.invoice-box-content {
+  padding: 8px 10px;
+  background: #f9fafb;
+}
+
+.invoice-box-name {
+  font-size: 10pt;
+  font-weight: bold;
+  color: #1f2937;
+  margin-bottom: 4px;
+}
+
+.invoice-box-details {
+  font-size: 7.5pt;
+  color: #6b7280;
+  line-height: 1.5;
+}
+
+.invoice-box-details div {
+  margin-bottom: 2px;
+}
+
+.invoice-box-details strong {
+  color: #1f2937;
+}
+
+/* Products Table */
+.invoice-products-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 10px;
+  border: 1px solid #e5e7eb;
+}
+
+.invoice-products-header {
+  background: #1a56db;
+}
+
+.invoice-products-th-left {
+  padding: 6px 5px;
+  text-align: left;
+  font-size: 8pt;
+  font-weight: bold;
+  color: #ffffff;
+  text-transform: uppercase;
+  border-right: 1px solid rgba(255,255,255,0.2);
+}
+
+.invoice-products-th-right {
+  padding: 6px 5px;
+  text-align: right;
+  font-size: 8pt;
+  font-weight: bold;
+  color: #ffffff;
+  text-transform: uppercase;
+  border-right: 1px solid rgba(255,255,255,0.2);
+}
+
+.invoice-products-table thead tr th:last-child {
+  border-right: none;
+}
+
+.invoice-product-name-cell {
+  padding: 5px;
+  vertical-align: top;
+}
+
+.invoice-product-name {
+  font-weight: 600;
+  font-size: 8.5pt;
+  color: #1f2937;
+  margin-bottom: 1px;
+}
+
+.invoice-product-code {
+  font-size: 7pt;
+  color: #6b7280;
+}
+
+.invoice-product-imei {
+  font-size: 7pt;
+  color: #3b82f6;
+  margin-top: 1px;
+}
+
+.invoice-product-batches {
+  margin-top: 4px;
+}
+
+.invoice-product-batches-title {
+  font-size: 7pt;
+  font-weight: 600;
+  color: #6366f1;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  margin-bottom: 2px;
+}
+
+.invoice-product-batch-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.invoice-product-batch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  border-radius: 6px;
+  font-size: 7.5pt;
+  color: #1f2937;
+  line-height: 1.3;
+}
+
+.invoice-product-batch-chip strong {
+  color: #4338ca;
+  font-weight: 600;
+}
+
+.invoice-product-batch-qty {
+  color: #374151;
+  font-weight: 500;
+}
+
+.invoice-product-card-batches {
+  margin: 6px 0;
+  padding: 6px 8px;
+  background: #f8fafc;
+  border-left: 3px solid #6366f1;
+  border-radius: 4px;
+}
+
+.invoice-product-price-cell {
+  padding: 5px;
+  text-align: right;
+  font-size: 8.5pt;
+  color: #1f2937;
+}
+
+.invoice-product-discount-cell {
+  padding: 5px;
+  text-align: right;
+  font-size: 8.5pt;
+  color: #ef4444;
+}
+
+.invoice-product-total-cell {
+  padding: 5px;
+  text-align: right;
+  font-size: 9pt;
+  font-weight: bold;
+  color: #1a56db;
+}
+
+.invoice-products-row-even {
+  background: #f9fafb;
+}
+
+.invoice-products-table tbody tr {
+  border-bottom: 1px solid #e5e7eb;
+}
+
+/* Summary Section */
+.invoice-summary-wrapper {
+  width: 100%;
+  margin-bottom: 10px;
+  border-collapse: collapse;
+}
+
+.invoice-summary-spacer {
+  width: 58%;
+}
+
+.invoice-summary-cell {
+  width: 42%;
+  vertical-align: top;
+}
+
+.invoice-summary-table {
+  width: 100%;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  border-collapse: collapse;
+}
+
+.invoice-summary-row {
+  background: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.invoice-summary-row-alt {
+  background: #f9fafb;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.invoice-summary-label {
+  padding: 5px 10px;
+  font-size: 8pt;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.invoice-summary-value {
+  padding: 5px 10px;
+  text-align: right !important;
+  font-size: 8.5pt;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.invoice-summary-discount-value {
+  padding: 5px 10px;
+  text-align: right !important;
+  font-size: 8.5pt;
+  font-weight: 600;
+  color: #ef4444;
+}
+
+.invoice-summary-total-row {
+  background: #1a56db;
+}
+
+.invoice-summary-total-label {
+  padding: 8px 10px;
+  font-size: 10pt;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.invoice-summary-total-value {
+  padding: 8px 10px;
+  text-align: right !important;
+  font-size: 11pt;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.invoice-summary-paid-row {
+  background: #d1fae5;
+  border-bottom: 1px solid #a7f3d0;
+}
+
+.invoice-summary-paid-label {
+  padding: 6px 10px;
+  font-size: 8.5pt;
+  font-weight: bold;
+  color: #065f46;
+}
+
+.invoice-summary-paid-value {
+  padding: 6px 10px;
+  text-align: right !important;
+  font-size: 9pt;
+  font-weight: bold;
+  color: #065f46;
+}
+
+.invoice-summary-due-row {
+  background: #fef3c7;
+}
+
+.invoice-summary-due-label {
+  padding: 6px 10px;
+  font-size: 8.5pt;
+  font-weight: bold;
+  color: #92400e;
+}
+
+.invoice-summary-due-value {
+  padding: 6px 10px;
+  text-align: right !important;
+  font-size: 9pt;
+  font-weight: bold;
+  color: #92400e;
+}
+
+/* Footer */
+.invoice-footer {
+  margin-top: 15px;
+  padding-top: 10px;
+  border-top: 2px solid #e5e7eb;
+}
+
+.invoice-footer-text {
+  padding: 8px 10px;
+  background: #f9fafb;
+  border-left: 3px solid #1a56db;
+  border-radius: 3px;
+  margin-bottom: 10px;
+}
+
+.invoice-footer-text p {
+  font-size: 7.5pt;
+  color: #6b7280;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.invoice-footer-thanks {
+  text-align: center;
+  padding: 8px 0;
+}
+
+.invoice-footer-thanks p {
+  font-size: 10pt;
+  font-weight: bold;
+  color: #1a56db;
+  margin: 0;
+  letter-spacing: 0.3px;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm 15mm;
+  }
+  
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+  
+  body {
+    font-family: 'DejaVu Sans', 'Arial', sans-serif;
+    font-size: 9pt;
+    color: #1f2937;
+    line-height: 1.4;
+    padding: 15px 20px;
+    max-width: 100%;
+    background: white;
+  }
+  
+  /* Hide everything except the invoice */
+  body > *:not(#print_Invoice) {
+    display: none !important;
+  }
+  
+  #print_Invoice {
+    position: relative;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background: white;
+    display: block !important;
+  }
+  
+  .invoice-print {
+    padding: 15px 20px;
+    max-width: 100%;
+    font-size: 9pt;
+    background: white;
+    color: #1f2937;
+  }
+  
+  /* Hide non-printable elements */
+  .no-print {
+    display: none !important;
+  }
+  
+  /* Ensure colors print */
+  .invoice-logo,
+  .invoice-status-badge,
+  .invoice-box-header,
+  .invoice-products-header,
+  .invoice-summary-total-row,
+  .invoice-summary-paid-row,
+  .invoice-summary-due-row {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  
+  /* Prevent page breaks */
+  .invoice-header-table,
+  .invoice-billto-table,
+  .invoice-products-table,
+  .invoice-summary-wrapper,
+  .invoice-summary-table {
+    page-break-inside: avoid;
+  }
+  
+  .invoice-box,
+  .invoice-summary-table tr {
+    page-break-inside: avoid;
+  }
+}
+</style>

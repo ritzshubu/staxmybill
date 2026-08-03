@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css?family=Nunito:300,400,400i,600,700,800,900");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap");
 @import "functions/functions";
 @import "mixins/mixins";
 @import "colors";
@@ -216,11 +216,67 @@ blockquote {
   font-weight: bold;
 }
 
-.loading_page{
-  height: 80px;
-  width: 80px;
-  left: calc(50% - 50px);
-  margin-top: 5%;
+.loading_page,
+.loading_page.spinner,
+.loading_page.spinner.spinner-primary {
+  position: relative !important;
+  display: block !important;
+  width: 12px !important;
+  height: 12px !important;
+  border-radius: 50% !important;
+  border: none !important;
+  background: $primary !important;
+  background-color: $primary !important;
+  color: $primary;
+  margin: 5% auto 0 !important;
+  left: auto !important;
+  right: auto !important;
+  top: auto !important;
+  transform: none !important;
+  opacity: 1;
+  will-change: opacity;
+  animation: loading-dots-flash 1s infinite linear alternate !important;
+  -webkit-animation: loading-dots-flash 1s infinite linear alternate !important;
+  animation-delay: 0.2s !important;
+  -webkit-animation-delay: 0.2s !important;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: $primary;
+    will-change: opacity;
+  }
+
+  &::before {
+    left: -22px;
+    animation: loading-dots-flash 1s infinite linear alternate;
+    -webkit-animation: loading-dots-flash 1s infinite linear alternate;
+    animation-delay: 0s;
+    -webkit-animation-delay: 0s;
+  }
+
+  &::after {
+    left: 22px;
+    animation: loading-dots-flash 1s infinite linear alternate;
+    -webkit-animation: loading-dots-flash 1s infinite linear alternate;
+    animation-delay: 0.4s;
+    -webkit-animation-delay: 0.4s;
+  }
+}
+
+@keyframes loading-dots-flash {
+  0%        { opacity: 1; }
+  50%, 100% { opacity: 0.25; }
+}
+
+@-webkit-keyframes loading-dots-flash {
+  0%        { opacity: 1; }
+  50%, 100% { opacity: 0.25; }
 }
 
 .spinner.sm {

@@ -25,7 +25,7 @@ class CategoryExpenseController extends BaseController
         // Start displaying items from this number;
         $offSet = ($pageStart * $perPage) - $perPage;
         $order = $request->SortField;
-        $dir = $request->SortType;
+        $dir = strtolower((string) $request->input('SortType')) === 'asc' ? 'asc' : 'desc';
 
         // Check If User Has Permission View  All Records
         $ExpenseCategory = ExpenseCategory::where('deleted_at', '=', null)

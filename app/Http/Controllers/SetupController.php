@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\TestDbController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\ClientRepository;
 
@@ -149,12 +151,37 @@ class SetupController extends Controller
             ]);
 
             Artisan::call('config:clear');
-            Artisan::call('config:cache');
+
+            // The app booted with the OLD .env, so config() and the live DB
+            // connection still point at the pre-setup database. config:clear only
+            // wipes the on-disk cache — it does NOT refresh the running process.
+            // Push the just-written credentials into the runtime config and
+            // reconnect, otherwise migrate:fresh runs against the stale connection
+            // (tables land in the wrong DB while setup still reports success).
+            $connection = session('env.DB_CONNECTION') ?: config('database.default');
+
+            config([
+                "database.connections.{$connection}.host"     => session('env.DB_HOST'),
+                "database.connections.{$connection}.port"     => session('env.DB_PORT'),
+                "database.connections.{$connection}.database" => session('env.DB_DATABASE'),
+                "database.connections.{$connection}.username" => session('env.DB_USERNAME'),
+                "database.connections.{$connection}.password" => str_replace('"', '', session('env.DB_PASSWORD') ?? ''),
+                'database.default'                            => $connection,
+            ]);
+
+            DB::purge($connection);
+            DB::reconnect($connection);
 
             // Central DB schema only — no tenant seeding
-            Artisan::call('migrate:fresh', [
+            $migrateExit = Artisan::call('migrate:fresh', [
                 '--force' => true,
             ]);
+
+            if ($migrateExit !== 0) {
+                throw new \RuntimeException(
+                    'Migration failed (exit ' . $migrateExit . '): ' . trim(Artisan::output())
+                );
+            }
 
             // Remove leftover tenant storage from previous installations
             $tenantsPath = storage_path('tenants');
@@ -214,9 +241,15 @@ class SetupController extends Controller
                 $appUrl
             );
 
+            // Only mark the app installed once the schema is verifiably present.
+            // Guards against a silently misdirected migration locking the wizard.
+            if (!Schema::connection($connection)->hasTable('migrations')) {
+                throw new \RuntimeException('Setup ran but the expected schema is missing; not marking as installed.');
+            }
+
             Storage::disk('public')->put('installed', 'OK');
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             report($e);
 
             return redirect('/setup')
